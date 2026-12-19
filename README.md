@@ -1,96 +1,125 @@
 # JagaLamar
 
-**Pembantu pelamaran kerja JobStreet untuk DeepSeek Harness yang meminta izin sebelum bertindak.**
+**Pelamaran kerja JobStreet yang berjalan dengan aturan Anda, berhenti saat Anda minta, dan menyimpan bukti.**
 
-JagaLamar mencari lowongan berdasarkan kriteria Anda, menilai kecocokannya, menyiapkan surat lamaran, lalu mengirim dalam batas yang Anda tetapkan. Semua tindakan berisiko memerlukan persetujuan. Anda bisa menghentikannya kapan pun dan memeriksa bukti lamaran yang sudah dikirim.
+JagaLamar adalah plugin mandiri untuk DeepSeek Harness. Ia membaca CV untuk menyiapkan profil dan surat lamaran, mencari lowongan sesuai kriteria, menilai kecocokan, lalu mengirim lamaran dalam batas harian yang Anda tetapkan. Semua tindakan yang menyentuh akun JobStreet memerlukan persetujuan Anda.
 
-Versi **1.0.0** adalah rilis lokal yang sudah berjalan sebagai satu plugin mandiri. Mesin pencarian, pengisian formulir, pengiriman, dan laporan sudah ada di dalam paket plugin. Anda tidak perlu memasang aplikasi lain sebagai mesin pendamping.
+Rilis **1.0.0** · [Pasang dari GitHub](#pasang-dari-github) · [Mulai memakai](#mulai-memakai)
 
-> Status rilis: paket masih privat dan belum dipublikasikan ke npm atau GitHub. Pemasangan saat ini memakai salinan folder plugin ini melalui Plugin Manager DeepSeek Harness.
+## Yang dapat dilakukan
 
-## Apa yang bisa dilakukan JagaLamar
-
-| Kebutuhan Anda | Layanan di JagaLamar |
+| Kebutuhan Anda | JagaLamar membantu dengan cara |
 |---|---|
-| Tahu keadaan hari ini | Menampilkan status dijeda atau aktif, proses yang berjalan, jumlah lamaran terkirim hari ini, sisa batas, dan laporan terbaru. |
-| Mencari lowongan | Mencari berdasarkan kata kunci, kota awal, lokasi diterima, gaji, dan nilai kecocokan. Kandidat diperiksa sebelum ada pengiriman. |
-| Melihat peluang tanpa mengirim | Mode pratinjau menampilkan kandidat beserta nilainya. Mode uji formulir membuka browser dan berhenti di halaman tinjauan tanpa menekan kirim. |
-| Menyiapkan surat untuk bidang Anda | Agen membaca CV melalui koneksi DeepSeek Harness, mengisi draf profil, lalu membuat surat utama dan varian tambahan. Semua teks dapat disunting di Ruang Kendali. |
-| Mengirim dengan batas jelas | Mode pengiriman memakai profil dan surat tersimpan, dibatasi jumlah terkirim hari ini, dan dicegah melamar lowongan atau perusahaan yang sudah pernah dilamar. |
-| Menilai hasil | Membuat ringkasan Markdown, laporan Excel, dan dokumen Word. Pemeriksaan bukti membandingkan daftar terkirim hari ini dengan riwayat situs. |
-| Berhenti segera | Tombol **Jeda sekarang** langsung menutup status aktif. Jika proses sedang berjalan, mesin diminta berhenti di titik aman berikutnya. |
+| Bersiap melamar kerja | Agen membaca CV melalui koneksi DeepSeek Harness, lalu membuat draf profil, kriteria, surat utama, dan varian surat untuk bidang yang Anda kuasai. |
+| Mencari peluang | Mencari lowongan berdasarkan kata kunci, kota awal, lokasi yang diterima, gaji, dan nilai kecocokan Anda. |
+| Mencoba sebelum mengirim | Mode pratinjau menampilkan kandidat beserta nilainya. Mode uji formulir mengisi formulir nyata sampai halaman tinjauan tanpa menekan tombol kirim. |
+| Mengirim dengan kendali | Mengirim memakai profil dan surat tersimpan, berhenti pada batas maksimal harian, dan melewati lowongan atau perusahaan yang sudah pernah dilamar. |
+| Mengatur waktunya sendiri | Memilih jam jalan otomatis harian dalam WIB melalui Ringkasan atau agen. |
+| Melihat hasil | Menyusun ringkasan Markdown, laporan Excel, dan dokumen Word. Pemeriksaan bukti membandingkan lamaran terkirim hari ini dengan riwayat JobStreet. |
+| Mengambil alih kapan pun | **Jeda sekarang** menutup status aktif. Proses yang sedang berjalan berhenti di titik aman berikutnya; setelah batas waktu 45 detik, proses dihentikan paksa dan hal itu dilaporkan. |
 
-## Kelebihan JagaLamar
+## Kelebihan
 
-**Satu paket, satu perintah persiapan.** Mesin sudah ikut di dalam plugin. `npm run setup` menyiapkan pustaka Python dan browser yang dibutuhkan. Anda tidak perlu mengunduh atau mengonfigurasi repositori mesin lain.
+**Mandiri dalam satu paket.** Mesin pencarian, formulir, pengiriman, surat, dan laporan sudah berada di dalam plugin. Anda tidak perlu memasang aplikasi pendamping atau mengatur repositori mesin terpisah.
 
-**Surat mengikuti pengalaman Anda sendiri.** Templat tidak ditanam di dalam kode. Isi surat dibaca dari profil dan katalog milik pengguna, sehingga bisa dipakai oleh perawat, akuntan, teknisi, developer, atau bidang lain. Anda dapat membuat hingga delapan varian dan memilih varian berdasarkan kata kunci judul lowongan.
+**Surat ditulis dari pengalaman Anda sendiri.** Agen membantu menyusun profil dan beberapa draf surat dari CV. Semua teks dapat disunting di Ruang Kendali: tambah varian untuk bidang lain, pilih surat utama, dan atur kata kunci judul yang menentukan varian terpakai. Paket tidak membawa identitas atau templat pribadi siapa pun.
 
-**AI membantu saat penyiapan.** Agen dapat membaca CV lalu mengisi draf profil, mengusulkan kriteria, dan menulis draf surat melalui koneksi API DeepSeek Harness yang sedang aktif. Tidak ada kunci API tambahan khusus JagaLamar. Fakta yang tidak ada di CV dibiarkan kosong. Anda tetap memeriksa, menyunting, dan menyetujui sebelum disimpan.
+**AI membantu saat menyiapkan, bukan menulis ulang setiap lamaran.** Setelah profil dan surat disimpan, pengiriman merender templat yang sudah Anda setujui. Tidak ada panggilan model per lowongan, sehingga biaya dan hasilnya lebih dapat diulang.
 
-**Pengiriman tidak bergantung pada AI.** Saat melamar, mesin memakai templat yang sudah Anda setujui dan mengganti tempat isian seperti nama posisi serta perusahaan. Tidak ada panggilan model per lowongan, tidak ada biaya AI tambahan saat kirim, dan hasilnya dapat diuji ulang.
+**Batas maksimal tidak bias oleh target.** Target minimum hanya dicatat dan dilaporkan. Bila lowongan yang benar-benar cocok sedikit atau tidak ada, sistem berhenti di bawah target dan melaporkan kekurangannya. Ia tidak melonggarkan kriteria, mengarang jawaban formulir, atau melewati batas maksimal.
 
-**Batas maksimal tidak bisa dilonggarkan oleh target.** Target minimum hanya menjadi patokan laporan. Jika lowongan yang layak kurang, laporan menyebut kekurangannya. Mesin tidak melamar di luar kriteria atau melewati batas maksimal demi mengejar target.
+**Data milik Anda tetap di komputer Anda.** Profil, surat, kriteria, riwayat, laporan, cadangan, dan sesi browser tersimpan di folder data plugin. Log tidak dikirim ke server JagaLamar dan paket tidak memuat telemetri.
 
-**Data pengguna terpisah dan lokal.** Profil, surat, kriteria, riwayat, laporan, dan sesi browser tersimpan di folder data pengguna. Paket yang dibagikan hanya berisi kode dan contoh kosong, bukan CV, identitas, surat, atau riwayat lamaran milik pembuatnya.
+## Alur kerja
 
-**Jam jalan dapat disesuaikan.** Setiap pengguna dapat memilih jam otomatis harian dalam WIB melalui Ringkasan atau tool `jagalamar_schedule`. Jadwal yang ada diperbarui untuk kemunculan berikutnya, atau jadwal harian baru dibuat bila belum ada. Mengubah jam tidak mengaktifkan pelamaran dan tidak mengirim lamaran.
+```text
+CV Anda → profil dan surat yang Anda tinjau → kriteria dan batas harian
+        → pratinjau kandidat → uji formulir tanpa kirim → pengiriman berizin
+        → ringkasan, laporan, dan pemeriksaan bukti
+```
 
-## Apa yang harus disiapkan sebelum memasang
+AI dipakai pada tahap penyiapan. Anda dapat mengisi semuanya secara manual bila tidak ingin memakai bantuan AI.
 
-Periksa daftar ini lebih dulu agar pemasangan tidak terhenti di tengah jalan.
+## Yang perlu disiapkan
 
-| Kesiapan | Mengapa diperlukan | Cara memeriksa |
-|---|---|---|
-| Windows | Lingkungan yang diuji saat ini. macOS dan Linux belum diuji. | Gunakan komputer Windows. |
-| DeepSeek Harness desktop | Host halaman Ruang Kendali, tool agen, dan koneksi model. Versi yang diuji: `0.3.0-rc.4`. | Pastikan aplikasi dapat dibuka dan agen dapat menjawab. |
-| Koneksi model aktif | Diperlukan agen untuk membaca CV dan membantu pengisian awal. Pengiriman setelah templat tersimpan tidak memanggil model. | Pastikan akun/penyedia model DSH sudah dapat dipakai. |
-| Node.js 20 atau lebih baru | Menjalankan plugin dan pemasang `npm run setup`. | Jalankan `node --version`. |
-| Python 3.11 atau lebih baru | Menjalankan mesin dan membuat lingkungan pustaka terisolasi. | Jalankan `python --version` di PowerShell. |
-| Chrome | Browser sebaiknya terpasang. Bila tidak ada, pemasang mengunduh Chromium cadangan. | Cek apakah Chrome dapat dibuka. |
-| Koneksi internet | Mengunduh Playwright, pustaka laporan, Chromium, dan memproses CV oleh model. | Siapkan koneksi selama pemasangan. |
-| Akun JobStreet Indonesia | Tempat lamaran dikirim. Gunakan akun milik Anda sendiri. | Siapkan login manual di browser. |
+| Kebutuhan | Keterangan |
+|---|---|
+| Windows | Lingkungan yang diuji untuk rilis ini. macOS dan Linux belum diuji. |
+| DeepSeek Harness desktop | Versi yang diuji: `0.3.0-rc.4`. Pastikan agen dan Plugin Manager berjalan. |
+| Koneksi model aktif | Untuk agen membaca CV dan membantu penyiapan. Pengiriman memakai templat tersimpan tidak memerlukan panggilan model. |
+| Git | Diperlukan DeepSeek Harness untuk mengambil plugin dari alamat GitHub. |
+| Node.js 20 atau lebih baru | Menjalankan plugin dan perintah `npm run setup`. |
+| Python 3.11 atau lebih baru | Menjalankan mesin dan lingkungan pustaka terisolasi. |
+| Chrome | Cara terbaik untuk sesi JobStreet. Bila tidak terpasang, pemasang menyediakan Chromium cadangan. |
+| Internet dan akun JobStreet Indonesia | Untuk mengunduh kebutuhan, memproses CV oleh model, dan login manual sekali di browser plugin. |
 
-**Tidak perlu menyiapkan:** database, server, akun cloud JagaLamar, kunci API baru, atau `jobstreet-auto`. **Bladebro dan DonSeTch juga tidak wajib** untuk mulai memakai fitur inti; lihat bagian bawah untuk peran opsionalnya.
+Tidak perlu database, server, akun cloud JagaLamar, kunci API tambahan, atau `jobstreet-auto`. **Bladebro dan DonSeTch juga tidak wajib.** Keduanya alat MCP opsional di luar mesin inti.
 
-## Langkah memasang
+## Pasang dari GitHub
 
-1. **Dapatkan folder plugin lengkap** yang berisi `jagalamar-plugin`. Jangan hanya menyalin sebagian berkas dari folder terpasang.
-2. **Buka PowerShell di folder plugin**, lalu jalankan pemeriksaan atau langsung pemasangan:
+### 1. Siapkan mesin di komputer
 
-   ```powershell
-   cd jagalamar-plugin
-   npm run setup -- --check
-   npm run setup
-   ```
+Unduh salinan repositori sekali, lalu jalankan pemasang dari folder itu:
 
-   Mode `--check` hanya memeriksa Node dan Python dasar. `npm run setup` membuat lingkungan Python terisolasi di `~/.jagalamar/venv`, memasang `playwright`, `python-docx`, `openpyxl`, lalu mengunduh Chromium. Chrome sistem tetap dicoba lebih dulu. Tambahkan `-- --skip-browser` hanya bila Anda yakin Chrome sudah tersedia dan tidak ingin mengunduh Chromium.
+```powershell
+git clone https://github.com/DevgameTutorial/jaga-lamar.git
+cd jaga-lamar
+npm run setup
+```
 
-3. **Daftarkan plugin di DeepSeek Harness** melalui Plugin Manager, memakai folder `jagalamar-plugin` sebagai sumber bundle. Pastikan status pemasangan berhasil dan aplikasi dimuat ulang. Bila plugin sebelumnya sudah terpasang dari folder yang sama, minta DSH memuat ulang atau aktifkan kembali baris JagaLamar agar kode terbaru dipakai.
-4. **Periksa kesiapan tanpa membuka browser.** Buka sidebar **JagaLamar**, atau minta agen: “Periksa status JagaLamar.” Hasil yang diharapkan: versi `1.0.0`, mesin `embedded: true`, dan status **Dijeda**. Folder `~/.jagalamar` sekarang berisi pengaturan umum dan profil kosong.
-5. **Masuk ke JobStreet sekali secara manual** saat pertama kali menjalankan mode yang membuka browser. Login dilakukan di jendela Chrome yang dibuka JagaLamar, lalu simpan sesi di profil browser plugin. JagaLamar tidak meminta password atau OTP dan tidak memasukkan kredensial ke repositori.
+Perintah `npm run setup` membuat lingkungan Python terisolasi di `~/.jagalamar/venv`, memasang Playwright, `python-docx`, dan `openpyxl`, kemudian mengunduh Chromium. Chrome yang sudah terpasang di komputer tetap dicoba lebih dulu. Login tidak dilakukan di tahap ini dan tidak ada lamaran yang dikirim.
 
-Pemasangan tidak langsung mengaktifkan pelamaran. Jika mengunduh browser terhenti karena jaringan, ulangi `npm run setup`; lingkungan yang sudah dibuat akan dipakai kembali.
+Untuk memeriksa kesiapan tanpa memasang pustaka, gunakan `npm run setup -- --check`. Bila yakin Chrome sudah terpasang dan tidak ingin mengunduh Chromium, gunakan `npm run setup -- --skip-browser`. Bila unduhan terhenti, ulangi perintah yang sama; lingkungan yang sudah selesai tidak dibuat ulang.
 
-## Mengisi profil, kriteria, dan surat
+### 2. Pasang plugin di DeepSeek Harness
 
-Bagian ini tidak memerlukan browser atau pengiriman nyata. Buka tab **Profil & Surat** di sidebar.
+Buka **Plugins** di sidebar DeepSeek Harness, lalu masukkan alamat repositori:
 
-### Dengan bantuan AI
+```text
+https://github.com/DevgameTutorial/jaga-lamar.git
+```
 
-Di percakapan DeepSeek Harness, berikan lokasi CV PDF, DOCX, atau teks. Contoh permintaan yang jelas:
+Alternatifnya, minta langsung kepada agen di percakapan:
 
-> Baca CV saya di `Dokumen\CV-saya.pdf`. Buat draf profil JagaLamar, usulkan kriteria pencarian yang sesuai, dan tulis surat utama untuk bidang keperawatan. Tampilkan dulu hasilnya, jangan simpan sebelum saya setuju.
+> Pasang plugin JagaLamar dari https://github.com/DevgameTutorial/jaga-lamar.git lalu aktifkan.
 
-Agen memakai koneksi model DSH yang aktif. Ia boleh mengisi 11 isian profil berikut: nama, ringkasan, pendidikan, pengalaman, keterampilan, sertifikasi, portofolio, ketersediaan, kota, email, dan telepon. Fakta yang tidak tercantum di CV harus dibiarkan kosong. Gaji yang diharapkan, kesediaan shift, dan lokasi yang disukai merupakan keputusan pribadi, jadi agen hanya mengusulkannya.
+DeepSeek Harness mengambil paket `dsh-jagalamar` dari repositori itu, mendaftarkan plugin, tool agen, panduan **Job-Hunting-Agent**, serta halaman **Ruang Kendali** di sidebar. Setelah berhasil, entri JagaLamar akan tersedia tanpa perlu menyalin berkas ke folder profil dengan tangan. Bila DSH meminta persetujuan atau menerima hasil pemasangan, ikuti petunjuknya.
 
-Setelah membaca hasil, Anda dapat menyunting teks di **Profil & Surat**. Tombol **Tinjau perubahan** menampilkan ringkasan isian yang berubah. Tombol **Simpan perubahan** hanya ada di dialog tinjauan dan selalu membuat cadangan lebih dulu. Bila Anda tidak menyukai buatan agen, ubah langsung di kotak isian atau minta agen merevisinya. Suntingan Anda tidak ditimpa tanpa persetujuan.
+### 3. Periksa dan login sekali
 
-### Dengan mengisi sendiri
+Buka sidebar **JagaLamar**, atau minta agen: “Periksa status JagaLamar.” Keadaan yang benar untuk pemasangan baru adalah versi **1.0.0**, mesin siap, dan status **Dijeda**.
 
-Anda juga dapat mengabaikan AI dan menulis semua isian sendiri. Susun surat utama, lalu tambahkan varian untuk bidang yang memang Anda kuasai. Setiap varian memiliki nama dan isi surat. Aturan pemilihan berisi kata kunci judul lowongan dan varian yang dipakai. Aturan diperiksa dari atas ke bawah; bila tidak ada judul yang cocok, surat utama digunakan.
+Saat pertama kali menjalankan mode yang membuka browser, masuk ke JobStreet secara manual di jendela Chrome yang dibuka JagaLamar. Sesi tersimpan di profil browser plugin. JagaLamar tidak meminta password atau OTP.
 
-Tempat isian yang dikenali di badan surat:
+## Mulai memakai
+
+1. **Buka Profil & Surat.** Isi sendiri atau minta agen di percakapan:
+
+   > Baca CV saya di `Dokumen\CV-saya.pdf`. Buat draf profil JagaLamar, usulkan kriteria yang sesuai, dan tulis surat utama untuk bidang [bidang Anda]. Tampilkan dulu hasilnya, jangan simpan sebelum saya setuju.
+
+   Agen membaca CV melalui koneksi API DeepSeek Harness yang sudah aktif. Fakta yang tidak ada di CV dibiarkan kosong. Gaji yang diharapkan, lokasi, dan kesediaan shift merupakan keputusan Anda. Setelah puas, tinjau dan simpan di Ruang Kendali.
+
+2. **Atur Kriteria Lowongan.** Pilih kata kunci pekerjaan, satu kota awal, lokasi yang diterima, gaji yang diharapkan, gaji minimum yang tercantum, dan nilai kecocokan minimum. Panduan di halaman menjelaskan arti nilai 0, 5, dan 10.
+
+3. **Atur Batas Harian.** Tentukan batas maksimal dan target minimum. Pilih jam jalan otomatis dalam WIB pada kartu jadwal di Ringkasan, lalu tinjau dan simpan.
+
+4. **Tinjau sebelum mengirim.** Minta agen menampilkan pratinjau kandidat. Setelah yakin, coba satu formulir tanpa mengirim. Bila sudah siap, aktifkan pelamaran secara terpisah lalu berikan perintah kirim dengan batas yang jelas, misalnya: “Kirim paling banyak 1 lamaran hari ini.”
+
+Semua tindakan berisiko memerlukan persetujuan. Menyimpan profil, surat, pengaturan, atau jam jadwal tidak pernah mengaktifkan pelamaran.
+
+## Ruang Kendali
+
+| Tab | Isi |
+|---|---|
+| **Ringkasan** | Status dijeda atau aktif, pengiriman hari ini terhadap batas tersimpan dan berlaku, sisa sampai batas, target minimum, proses berjalan, pengatur jam jadwal harian, laporan terbaru. |
+| **Profil & Surat** | Profil untuk mengisi templat, surat utama, hingga delapan varian, aturan pemilihan varian berdasarkan judul, tinjau, simpan, dan batalkan. |
+| **Kriteria Lowongan** | Lowongan yang dicari, gaji, dan nilai kecocokan beserta panduan tingkat ketatnya. |
+| **Batas Harian** | Perbedaan batas maksimal dan target minimum, isian angka dengan penjelasan, contoh perhitungan, dan catatan cadangan. |
+| **Laporan** | Daftar laporan lokal dan pembaca ringkasan Markdown. Berkas Excel dan Word dibuka melalui agen sebagai kartu berkas. |
+
+## Surat yang fleksibel
+
+Isi surat berasal dari profil dan katalog milik pengguna, bukan dari teks pribadi yang tertanam di kode. Tempat isian yang dikenali:
 
 ```text
 {{nama}} {{kota}} {{email}} {{telepon}} {{ringkasan}} {{pendidikan}}
@@ -98,100 +127,71 @@ Tempat isian yang dikenali di badan surat:
 {{ketersediaan}} {{nama_posisi}} {{nama_perusahaan}}
 ```
 
-Isi surat boleh memiliki hingga delapan varian. Setiap isian wajib memakai nama tempat isian yang dikenali. Teks dengan tanda kurung tidak lengkap atau nama tempat isian asing ditolak saat tinjauan, sebelum berkas berubah.
+Setiap varian memiliki nama dan isi. Aturan pemilihan berisi kata kunci judul dan varian yang dipakai, diperiksa dari atas ke bawah. Bila tidak ada judul yang cocok, surat utama digunakan. Nama posisi dan perusahaan diisi dari lowongan saat melamar. Isian tidak dikenal atau tanda tempat isian yang rusak ditolak saat tinjauan, sebelum berkas berubah.
 
-### Mengatur kriteria dan batas harian
+## Batas harian dan nilai kecocokan
 
-Tab **Kriteria Lowongan** menyusun pertanyaan sesuai cara berpikir pencari kerja: lowongan apa dan di mana, berapa gaji yang diharapkan, lalu seberapa ketat kecocokannya. Isian yang didukung:
+**Batas maksimal** adalah aturan keras dari 0 sampai 5 lamaran per hari. Nilai 0 menghentikan seluruh pengiriman baru meskipun ada lowongan yang cocok. **Target minimum** adalah patokan laporan dari 0 sampai batas maksimal; nilai 0 berarti tanpa target minimum. Sistem tetap dapat mengirim lowongan yang benar-benar cocok sampai batas maksimal, tetapi tidak pernah mengirim lowongan yang tidak cocok untuk mengejar target.
 
-- Kata kunci pekerjaan, kota awal pencarian, dan lokasi yang diterima.
-- Gaji bulanan yang diharapkan dan gaji minimum yang tercantum di lowongan.
-- Nilai kecocokan minimum dari 0 sampai 10.
+Validasi menolak angka negatif, pecahan, batas maksimal di atas batas plugin, target di atas batas maksimal, dan penurunan batas maksimal di bawah target tersimpan. Halaman menurunkan target mengikuti batas saat Anda menurunkan batas maksimal dalam draf yang sama.
 
-Tab **Batas Harian** menjelaskan dua angka sebelum Anda mengubahnya. **Batas maksimal** adalah aturan keras dari 0 sampai batas plugin (bawaan 5) yang tidak boleh dilewati. Angka **0 berarti seluruh pengiriman baru dihentikan**, meskipun ada lowongan yang cocok. **Target minimum** adalah patokan laporan dari 0 sampai batas maksimal. Nilai target **0 berarti tanpa target minimum**: sistem tetap dapat mengirim lowongan yang benar-benar cocok sampai batas maksimal. Bila tidak ada lowongan yang cocok, tidak ada yang dikirim walaupun target lebih dari 0. Target tidak pernah memaksa pengiriman lowongan di luar kriteria.
+**Nilai kecocokan** adalah saringan tambahan setelah syarat wajib lokasi, kata kunci, dan gaji. Skornya 0 sampai 10, dihitung dari kata kunci pencarian serta gaji yang diharapkan. Kecocokan judul memberi nilai terbesar, lalu kecocokan bidang, isi lowongan, dan gaji menambah nilai.
 
-Contoh: batas maksimal 5 dan target minimum 3. Hari ini baru 2 lamaran terkirim, jadi Ringkasan menyebut kekurangan 1 dari target. Sisa sampai batas maksimal masih 3. Bila lowongan layak habis sebelum target tercapai, laporan menyebut kekurangannya dan tidak ada lamaran di luar kriteria yang dikirim untuk menutup angka.
+- **0** menghapus saringan skor. Lowongan yang lolos syarat wajib dapat diproses meski nilainya rendah.
+- **5** adalah titik seimbang yang disarankan untuk mulai. Umumnya kata kunci perlu muncul di judul.
+- **10** paling ketat. Hanya bukti kecocokan kuat di beberapa tanda yang lolos; banyak lowongan layak dapat dilewati.
 
-Semua perubahan di kedua tab masih berupa draf. Hanya isian yang berubah dikirim untuk ditinjau. Bila pengaturan berubah dari pihak lain setelah tinjauan dimulai, penyimpanan ditolak agar nilai baru tidak tertimpa.
-
-Validasi menolak angka negatif, pecahan, batas maksimal di atas batas plugin, target yang melebihi batas maksimal, dan penurunan batas maksimal yang menyisakan target lebih besar darinya. Draf halaman menurunkan target mengikuti batas maksimal saat Anda menurunkan batas tersebut.
-
-Tab Kriteria Lowongan juga memuat panduan tiga titik nilai kecocokan. **0** berarti tanpa saringan skor: lowongan yang lolos syarat wajib tetap boleh diproses meski skornya rendah. **5** adalah titik seimbang yang disarankan: umumnya kata kunci perlu muncul di judul, lalu kecocokan bidang, isi lowongan, atau gaji menambah nilai. **10** adalah saringan paling ketat: hanya lowongan dengan bukti kecocokan kuat di beberapa tanda yang lolos, sehingga banyak lowongan layak dapat dilewati. Nilai kecocokan bukan peluang diterima kerja. Skor dihitung dari kata kunci pencarian dan gaji yang Anda atur, dengan kecocokan judul sebagai bukti terbesar.
-
-## Mengaktifkan dan mencoba tanpa mengirim
-
-Pemasangan baru selalu **dijeda**. Setelah profil, surat, kriteria, dan batas harian Anda tinjau, aktifkan secara sadar lewat tombol **Aktifkan kembali…** di Ringkasan atau minta agen melakukannya secara eksplisit. Pengaktifan tidak mengirim lamaran dengan sendirinya.
-
-Untuk uji pertama, minta agen dengan kalimat konkret, misalnya: “Tampilkan pratinjau 5 kandidat lowongan. Jangan kirim lamaran.” Setelah Anda menilai hasilnya, Anda dapat meminta “Coba satu formulir tanpa mengirim.” Mode ini tetap membuka JobStreet dan mengisi formulir nyata sampai halaman tinjauan, tetapi tidak menekan tombol kirim. Semua mode browser memerlukan persetujuan eksplisit dan status plugin aktif.
-
-Setelah Anda yakin, pengiriman dilakukan dengan perintah jelas yang menyebut batasnya, misalnya: “Kirim paling banyak 1 lamaran hari ini.” Mesin memakai sisa batas maksimal, mencegah duplikat, dan melaporkan jumlah terkirim sebelum serta sesudah proses. Untuk keputusan yang lebih lebar, berikan izin sesuai lingkup yang Anda inginkan; JagaLamar tidak menganggap satu persetujuan percobaan sebagai izin permanen untuk semua tindakan.
-
-**Mengatur jam jalan.** Di kartu jadwal pada Ringkasan, pilih jam 24 jam WIB lalu tekan **Tinjau jam baru** atau **Buat jadwal harian**. Dialog menunjukkan perubahan jam sebelum disimpan. Bila jadwal JagaLamar belum ada, plugin membuat jadwal harian di DSH dengan instruksi yang tetap menghormati status jeda. Bila jadwal sudah ada, waktunya diperbarui untuk kemunculan berikutnya. Anda juga dapat meminta agen: “Ubah jam otomatis JagaLamar menjadi 19.30 WIB” atau memakai tool `jagalamar_schedule`.
-
-Mau berhenti? Tekan **Jeda sekarang** atau minta agen “Jeda pelamaran JagaLamar sekarang.” Jeda bersifat melindungi. Bila mesin sedang di tengah pengiriman, ia berhenti di titik aman berikutnya. Jika tidak selesai dalam batas waktu bawaan 45 detik, proses dihentikan paksa dan hasilnya dilaporkan jujur. Lamaran yang sudah masuk tahap kirim terakhir mungkin sudah selesai, jadi periksa bukti daripada menganggap semuanya belum terkirim.
-
-## Isi Ruang Kendali
-
-| Tab | Gunanya |
-|---|---|
-| **Ringkasan** | Status dijeda atau aktif, alasan, pengiriman hari ini terhadap batas maksimal yang tersimpan dan berlaku, sisa sampai batas, target minimum, proses berjalan, pengatur jam jadwal DSH, laporan terbaru. Tombol jeda dan aktif kembali ada di sini. |
-| **Profil & Surat** | Panduan penggunaan AI, sunting profil, surat utama, hingga delapan varian, aturan judul, serta tinjau dan simpan. |
-| **Kriteria Lowongan** | Tiga kelompok pengaturan: lowongan yang dicari, gaji, dan penilaian kecocokan. Panduan nilai kecocokan menjelaskan arti 0, 5, dan 10. Setiap isian memiliki penjelasan dan contoh. |
-| **Batas Harian** | Perbedaan batas maksimal dan target minimum, dua isian angka dengan tombol naik-turun, contoh perhitungan, dan catatan cadangan. |
-| **Laporan** | Daftar laporan lokal. Ringkasan Markdown dapat dibaca di halaman; berkas Excel dan Word dibuka melalui agen sebagai kartu berkas. |
-
-Halaman berbahasa Indonesia sehari-hari, memakai tema terang atau gelap DSH, dapat dioperasikan dengan keyboard, dan tidak menyediakan tombol untuk menjalankan atau mengirim lamaran. Pengiriman hanya melalui tool agen dengan permintaan yang jelas.
-
-## Bladebro dan DonSeTch: alat tambahan opsional
-
-Keduanya adalah alat MCP di DeepSeek Harness, bukan bagian dari mesin JagaLamar. **Anda tidak perlu memasangnya untuk mencari lowongan, menguji formulir, mengirim lamaran, atau membuat laporan.** Mesin tidak memanggil tool Bladebro dan tidak memakai folder profilnya. Mesin juga tidak bergantung pada DonSeTch.
-
-- **Bladebro opsional** dapat dipasang terpisah bila Anda ingin bantuan penjelajahan browser melalui agen. Ikuti petunjuk pemasangan MCP masing-masing alat di DSH.
-- **DonSeTch opsional** berguna untuk membaca halaman atau mendapatkan keterangan web melalui agen. Pengisian formulir tetap dikerjakan mesin JagaLamar sendiri.
-
-Mulailah tanpa keduanya. Tambahkan hanya jika Anda memahami kegunaannya dan sudah menyiapkan konfigurasi MCP-nya sendiri.
+Nilai kecocokan bukan peluang diterima kerja. Nilai bawaan instalasi baru adalah 5.
 
 ## Keamanan dan privasi
 
-- Status yang hilang, rusak, atau belum ada dianggap **dijeda**. Tidak ada berkas status yang dibuat diam-diam menjadi aktif.
-- Setiap mode browser, pengaktifan kembali, penyimpanan kriteria, dan penyimpanan profil atau surat memerlukan persetujuan pengguna. Menyimpan apa pun tidak mengaktifkan pelamaran.
-- Profil, surat, kriteria, riwayat, laporan, cadangan, dan sesi browser berada di `~/.jagalamar`, atau folder lain yang Anda atur lewat `stateDir`/`JAGALAMAR_HOME`. Tidak ada telemetri atau layanan awan milik plugin.
-- CV dan profil dapat memuat data pribadi. Saat Anda meminta agen membacanya, isi CV diproses penyedia model melalui koneksi DeepSeek Harness yang sudah aktif. Jangan menaruh password, OTP, cookie, data orang lain, atau berkas pribadi nyata ke dalam repositori dan laporan masalah.
-- Tempat isian surat hanya diganti teks biasa. Isi surat tidak dieksekusi sebagai kode. AI membuat draf, sedangkan templat yang sudah disimpan yang dipakai mengirim.
-- JagaLamar tidak menjanjikan wawancara, tawaran kerja, atau diterima bekerja. Laporan dan pemeriksaan bukti hanya menjelaskan apa yang tercatat.
+- Status baru, hilang, atau rusak selalu dianggap **dijeda**. Pengaktifan kembali memerlukan permintaan eksplisit.
+- Semua mode browser, pengaktifan, penyimpanan kriteria, dan penyimpanan profil atau surat memerlukan persetujuan. Halaman tidak memiliki tombol menjalankan atau mengirim.
+- Perubahan pengaturan, profil, surat, dan jam jadwal memakai tinjauan sebelum berlaku. Pengaturan dan profil memakai cadangan dan penjaga revisi agar perubahan bersamaan tidak tertimpa.
+- Mesin memeriksa status jeda di setiap titik aman. Penghentian paksa dilaporkan terpisah dan tidak pernah diklaim sebagai nol lamaran terkirim.
+- CV dan profil hanya dikirim ke penyedia model melalui koneksi DeepSeek Harness ketika Anda meminta agen membacanya. Jangan menaruh password, OTP, cookie, atau data orang lain di CV maupun repositori.
+- Folder data bawaan `~/.jagalamar` dapat dipindahkan lewat pengaturan `stateDir` atau `JAGALAMAR_HOME` untuk pemasang. Paket hanya memuat templat kosong, tanpa CV, identitas, surat, laporan, atau sesi JobStreet.
+
+## Alat opsional: Bladebro dan DonSeTch
+
+Keduanya alat MCP DeepSeek Harness, bukan bagian mesin JagaLamar. Mesin tidak memanggil tool Bladebro dan tidak memakai folder profilnya; mesin juga tidak bergantung pada DonSeTch.
+
+- **Bladebro** dapat dipasang terpisah untuk bantuan penelusuran browser oleh agen.
+- **DonSeTch** dapat dipasang terpisah untuk membaca halaman atau keterangan web melalui agen.
+
+Mulailah tanpa keduanya. Tambahkan hanya bila Anda memahami kegunaannya dan sudah mengatur MCP-nya.
 
 ## Batas kemampuan versi 1.0.0
 
-Beberapa hal sengaja belum diklaim sebagai fitur:
-
-- Pencarian hanya memakai satu kota awal. Filter bentuk pekerjaan, cara kerja, wilayah yang dikecualikan, dan beberapa kota sekaligus belum tersedia di mesin maupun halaman.
-- Halaman belum memiliki tombol unggah CV yang langsung memanggil AI. Jalur yang sudah berjalan adalah agen membaca CV melalui percakapan DSH lalu menyimpan draf dengan `jagalamar_setup`; Anda menyuntingnya di Profil & Surat.
-- Login, OTP, dan tantangan keamanan JobStreet tidak diotomatiskan. Pengguna harus masuk sekali secara manual.
-- Halaman JobStreet dapat berubah. Bila tombol, kartu lowongan, atau pertanyaan formulir berubah, sebagian lowongan bisa dilewati atau gagal. Pertanyaan tak dikenal tidak dijawab dengan tebakan.
-- Jam jadwal harian diatur dari Ringkasan atau tool jadwal. Plugin tidak membuat atau memindahkan jadwal tanpa tinjauan dan konfirmasi pengguna. Penggunaan di luar Windows dan penggunaan oleh banyak akun sekaligus pada satu profil belum diuji.
+- Pencarian memakai satu kota awal. Filter bentuk pekerjaan, cara kerja, wilayah dikecualikan, dan beberapa kota sekaligus belum tersedia.
+- Halaman belum memiliki tombol unggah CV yang langsung memanggil AI. Agen membaca CV melalui percakapan DSH lalu menyimpan draf dengan `jagalamar_setup`; Anda menyuntingnya di Profil & Surat.
+- Login, OTP, dan tantangan keamanan JobStreet tidak diotomatiskan.
+- Tampilan JobStreet dapat berubah. Perubahan tombol, kartu, atau pertanyaan formulir dapat membuat sebagian lowongan dilewati atau gagal. Pertanyaan tak dikenal tidak dijawab dengan tebakan.
+- Jadwal otomatis diatur dari Ringkasan dan tidak dibuat tanpa persetujuan. Dukungan macOS, Linux, dan banyak akun sekaligus pada satu profil belum diuji.
 - Pemulihan pengaturan otomatis dari halaman dan riwayat rinci per lowongan belum tersedia.
 
 ## Jika mengalami kendala
 
-| Gejala | Yang perlu diperiksa |
+| Gejala | Tindakan |
 |---|---|
-| `npm` atau `node` tidak dikenali | Node.js belum terpasang atau belum masuk PATH. Pasang Node.js 20+ lalu buka terminal baru. |
-| `npm run setup` gagal saat Python | Pastikan `python --version` berjalan. Bila lokasi Python khusus, atur `JAGALAMAR_PYTHON` ke lokasi tersebut lalu ulangi. |
-| Unduhan pustaka atau browser terhenti | Periksa koneksi, lalu ulangi `npm run setup`. Lingkungan yang sudah selesai tidak dibuat ulang. Bila Chrome sudah yakin terpasang, Anda bisa memakai `npm run setup -- --skip-browser`. |
-| Plugin belum muncul di sidebar | Periksa baris JagaLamar di Plugin Manager dan muat ulang atau aktifkan kembali plugin dari folder yang benar. |
-| Mode browser berhenti karena belum masuk akun | Login manual di jendela Chrome yang dibuka JagaLamar, selesaikan verifikasi bila ada, lalu jalankan kembali dengan izin. |
-| Status **Dijeda** padahal sudah memasang | Itu keadaan aman awal. Tinjau profil, surat, kriteria, dan batas lebih dulu, baru aktifkan secara sadar. |
-| Belum ada laporan | Laporan baru dibuat setelah ada proses yang berjalan. Pratinjau kandidat tidak mengirim dan tidak menambah lamaran terkirim. |
+| `node`, `npm`, atau `git` tidak dikenali | Pasang Node.js 20+ atau Git, lalu buka terminal baru. |
+| `npm run setup` gagal di Python | Pastikan `python --version` berjalan. Bila lokasi Python khusus, atur `JAGALAMAR_PYTHON` lalu ulangi. |
+| Unduhan pustaka atau browser terhenti | Periksa koneksi dan ulangi `npm run setup`. Bila Chrome sudah terpasang, opsi `-- --skip-browser` dapat dipakai. |
+| Plugin belum muncul di sidebar | Periksa entri JagaLamar di Plugins, pastikan pemasangan selesai, lalu muat ulang atau aktifkan plugin. |
+| Mode browser berhenti karena belum masuk akun | Login manual di jendela Chrome yang dibuka JagaLamar lalu jalankan kembali dengan izin. |
+| Status masih **Dijeda** | Itu keadaan aman awal. Tinjau profil, surat, kriteria, batas, lalu aktifkan secara sadar. |
 
-## Untuk pengembang
+## Untuk kontributor
 
 ```powershell
-cd jagalamar-plugin
+cd jaga-lamar
 npm run check
 npm test
 python -B -m unittest discover -s test -p "engine*.py" -v
 ```
 
-`npm run check` memeriksa sintaks JavaScript, mengompilasi Python mesin, dan memvalidasi daftar berkas paket. Tes JavaScript memakai Node test runner; tes Python memakai mesin asli dengan browser tiruan dan data sintetis. Tidak ada tes yang mengirim lamaran nyata. Arsitektur lengkap ada di [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), rencana pengembangan di [docs/ROADMAP.md](docs/ROADMAP.md), aturan kontribusi di [CONTRIBUTING.md](CONTRIBUTING.md), keamanan di [SECURITY.md](SECURITY.md), dan riwayat perubahan di [CHANGELOG.md](CHANGELOG.md).
+Tes JavaScript memeriksa layanan, delapan tool, route halaman, dan masukan pengguna dengan mesin tiruan. Tes Python menjalankan mesin asli terhadap browser tiruan untuk memeriksa batas percobaan, jeda, larangan kirim saat uji, penilaian kecocokan, laporan, dan templat surat. Tidak ada tes yang membuka akun JobStreet atau mengirim lamaran nyata.
 
-Angka versi **1.0.0** dibekukan sampai pemilik meminta perubahannya. Tidak ada remote, push, publikasi npm, atau CI GitHub yang dijalankan untuk rilis ini.
+Dokumentasi: [arsitektur](docs/ARCHITECTURE.md) · [peta pengembangan](docs/ROADMAP.md) · [keamanan](SECURITY.md) · [kontribusi](CONTRIBUTING.md) · [catatan perubahan](CHANGELOG.md).
+
+Versi plugin dibekukan pada **1.0.0** sampai pemilik meminta perubahannya. Lisensi MIT.
