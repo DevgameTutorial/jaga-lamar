@@ -2,6 +2,31 @@
 
 All notable changes to JagaLamar are documented here. The project follows semantic versioning once public.
 
+## 0.3.0 · 2026-12-19
+
+### Added
+
+- Native Ruang Kendali DSH client panel with sidebar entry and four tabs: Overview, Preferences, Daily limits, and Reports.
+- Guarded preference drafting shared across tabs, client and Host validation, focused error summary, inline field errors, discard, and before/after review before atomic save.
+- Confirmation dialog for gate activation; direct protective pause; active-run status; quota progress against minimum target and hard ceiling; legacy and optional DSH schedule status.
+- Markdown report preview and local report inventory from the real engine's reports folder.
+- Authenticated `/jagalamar/api/` browser routes that call the same Host functions as the tools. Owner Peer, client header, Origin/Sec-Fetch-Site, method, body-size, and confirmation checks are covered by the test suite.
+- Client bundle manifest, runtime dictionary through the Host locale service, and CSS using Host theme tokens with reduced-motion handling.
+
+### Fixed after independent UI/UX review
+
+- Review now sends only changed fields and carries the inspected config revision. A concurrent config change is rejected with `SETTINGS_STALE` before any write; the draft stays in place, the new baseline loads, and another review is required.
+- Preferences and Daily limits expose proper tabpanel IDs and labels. Discard moves focus to the form heading; successful saves and gate changes focus the status notice; unavailable modal openers no longer swallow focus.
+- Control failures use a gate-specific heading. Known Host error codes and field errors map to localized panel copy instead of showing raw Indonesian Host messages in the English UI.
+- Initial-load retry calls the data loader again instead of reloading the whole DSH window.
+- Loading hides the version footer until status is known, and engine failures map to localized copy.
+
+### Verified
+
+- Installed and recomposed live on DeepSeek Harness 0.3.0-rc.4 desktop profile.
+- Actual panel exercised through Windows UI Automation in dark and light themes. Real reports loaded and previewed; draft increment, review dialog, cancel, discard, invalid-field focus summary, and activation dialog cancel worked. Plugin gate stayed paused and no preferences were saved in the live config.
+- Tests include stale-review rejection at both the shared Host function and authenticated HTTP route, with the externally changed value preserved.
+
 ## 0.2.0 · 2026-12-19
 
 ### Added

@@ -1,0 +1,1128 @@
+/**
+ * JagaLamar · Ruang Kendali — native DSH client panel.
+ *
+ * Plain JavaScript on purpose: DSH loads client bundles as shipped. React is
+ * supplied by the Host module table. Styling uses only --dsw-alias-* tokens,
+ * so both Host themes supply the palette; no Client package is imported.
+ */
+(function () {
+  'use strict'
+
+  let React = null
+  const NS = 'jagalamar'
+  const PANEL_ID = 'jagalamar'
+  const API_PREFIX = '/jagalamar/api'
+  const CLIENT_HEADER = { 'x-jagalamar-client': 'ruang-kendali-v1' }
+
+  // Client locale dictionaries. DSH selects one by the active UI language.
+  const EN = {
+    panel: 'JagaLamar',
+    tagline: 'Automation that asks permission before taking a step.',
+    refresh: 'Refresh status',
+    refreshing: 'Refreshing…',
+    overview: 'Overview',
+    preferences: 'Preferences',
+    limits: 'Daily limits',
+    reports: 'Reports',
+    sections: 'JagaLamar sections',
+    statusPaused: 'Paused',
+    statusActive: 'Active',
+    gatePausedTitle: 'Application gate is paused',
+    gateActiveTitle: 'Application gate is active',
+    gatePausedDesc: 'New runs and scheduled tasks are blocked until you explicitly activate the gate.',
+    gateActiveDesc: 'Future confirmed runs and scheduled tasks may proceed within the daily quota.',
+    reviewActivation: 'Review activation',
+    pauseNow: 'Pause now',
+    activating: 'Activating…',
+    todayQuota: 'Today’s quota',
+    sentToday: 'sent today',
+    targetMin: 'Minimum target: {value}',
+    noMin: 'No minimum target set.',
+    remaining: '{value} remaining today',
+    policyCapped: 'The effective ceiling {effective} is lower than the configured {configured}.',
+    policyCeiling: 'Policy ceiling: {value}',
+    shortfall: 'Target shortfall: {value}. The engine does not relax filters to fill it.',
+    legacyTitle: 'Retired automation',
+    legacyState: 'Old state',
+    legacyPaused: 'Paused',
+    legacyNotPaused: 'Not paused',
+    legacyTask: 'Windows Task',
+    legacyDisabled: 'Disabled',
+    legacyEnabled: 'Enabled',
+    legacyMissing: 'Not found',
+    legacyBots: 'Bot processes',
+    none: 'None',
+    legacyQuiet: 'Legacy automation is fully quiescent. JagaLamar may run.',
+    legacyBusy: 'Legacy automation is not quiescent. Activation and runs are refused.',
+    scheduleTitle: 'DSH daily task',
+    scheduleNext: 'Next local run: {time}',
+    scheduleNo: 'No JagaLamar task was returned by the Host. The plugin never creates schedules for you.',
+    scheduleActive: 'Active',
+    schedulePaused: 'Paused',
+    scheduleNone: 'Not found',
+    reportsTitle: 'Latest reports',
+    reportsDate: '{count} files for {date}',
+    reportsNone: 'No report files yet.',
+    viewReports: 'Open reports',
+    activeRun: 'Run in progress: {mode}',
+    activeRunDesc: 'The engine is still running. Pause asks it to stop at the next safe checkpoint; if it does not, the plugin force-stops it after the grace period.',
+    stopping: 'Pause requested. Waiting for a safe checkpoint…',
+    loading: 'Loading JagaLamar state…',
+    loadFailed: 'JagaLamar state could not be loaded.',
+    retry: 'Try again',
+    apiProtocol: 'The Host returned an unreadable response.',
+    stale: 'Could not refresh. Showing the last known state.',
+    pauseDone: 'The plugin gate is paused.',
+    resumeDone: 'The plugin gate is active. No application was sent by this action.',
+    resumeTitle: 'Activate the application gate?',
+    resumeDesc: 'This lets future explicitly confirmed agent runs and your DSH schedules send applications within the hard daily quota. This button does not send anything itself. The retired Windows Task stays disabled.',
+    resumeLegacyBlock: 'The legacy automation is not fully quiescent. Resolve that first.',
+    cancel: 'Cancel',
+    activate: 'Activate gate',
+    preferencesTitle: 'Search preferences',
+    preferencesDesc: 'Change criteria used by the existing engine. Nothing changes until you review and save the draft.',
+    limitsTitle: 'Daily boundary',
+    limitsDesc: 'The hard ceiling caps applications. The minimum is a reporting target and never overrides filters or the ceiling.',
+    fieldKeywords: 'Search keywords',
+    hintKeywords: 'Roles or skills the engine searches for. Add one at a time.',
+    fieldAreas: 'Accepted locations',
+    hintAreas: 'Location text fragments that may match a job.',
+    fieldCenter: 'Search center city',
+    hintCenter: 'One city on v0.2. The engine searches from the first center only.',
+    fieldExpected: 'Expected monthly salary (IDR)',
+    hintExpected: 'A positive whole number in rupiah.',
+    fieldMinScore: 'Minimum fitness score',
+    hintMinScore: 'Whole number from 0 to 10.',
+    fieldMinListed: 'Minimum listed salary (IDR)',
+    hintMinListed: 'Jobs below this listed monthly salary are skipped. Use 0 for no floor.',
+    fieldMax: 'Hard daily ceiling',
+    hintMax: 'Whole number from 0 to {policy}. The plugin refuses values above its policy ceiling.',
+    fieldMin: 'Daily minimum target',
+    hintMin: 'Whole number from 0 to {max}. Reported as reached or short. It never raises the ceiling.',
+    addKeyword: 'Add keyword',
+    inputKeyword: 'New keyword',
+    removeKeyword: 'Remove keyword {value}',
+    addArea: 'Add location',
+    inputArea: 'New accepted location',
+    removeArea: 'Remove location {value}',
+    decrease: 'Decrease {field}',
+    increase: 'Increase {field}',
+    draftDirty: 'You have unsaved draft changes.',
+    draftClean: 'No unsaved changes.',
+    discard: 'Discard draft',
+    review: 'Review changes',
+    checking: 'Checking changes…',
+    noChanges: 'There is nothing to save.',
+    changesTitle: 'Save these preference changes?',
+    changesDesc: 'The current engine config is backed up, then replaced atomically. This action never activates the gate or sends applications.',
+    saveChanges: 'Save changes',
+    saving: 'Saving…',
+    saved: 'Preferences saved. They apply to the next run.',
+    saveFailed: 'Preferences could not be saved.',
+    controlFailed: 'The gate could not be changed.',
+    settingsStale: 'Settings changed after this review started. Your draft was kept and the latest baseline was loaded. Review the changes again before saving.',
+    errConfirmationRequired: 'This action needs explicit confirmation from the owner.',
+    errLegacyActive: 'Legacy automation is still active or running. Its Windows Task must be disabled, its state paused, and no old bot running before the gate can open or a run can start.',
+    errRunInProgress: 'A run is still active. Wait for it to stop before changing the gate or settings.',
+    errPluginPaused: 'The plugin gate is paused. Activate it with confirmation first.',
+    errQuotaFull: 'Today’s application quota is full. Nothing was started.',
+    errPolicyCeiling: 'The requested daily ceiling is above the plugin policy limit ({policy}).',
+    errSettingsInvalid: 'Some preference values were rejected by the Host.',
+    errValidationField: 'Check this value.',
+    errEngineUnavailable: 'The local engine or its Python bridge is unavailable. Check the engine folder and Python executable.',
+    errNetwork: 'Ruang Kendali could not reach the Host.',
+    errProtocol: 'The Host returned an unreadable response.',
+    errUnknown: 'The Host could not complete the request.',
+    validationSummary: 'Check the highlighted fields.',
+    validationKeywords: 'Add at least one keyword.',
+    validationAreas: 'Add at least one accepted location.',
+    validationCenter: 'Enter one search center city.',
+    validationInteger: 'Enter a whole number.',
+    validationExpected: 'Enter a positive whole number.',
+    validationScore: 'Enter a whole number from 0 to 10.',
+    validationMax: 'Enter a whole number from 0 to {policy}.',
+    validationMin: 'Enter a whole number from 0 to {max}.',
+    validationNonNegative: 'Enter zero or a positive whole number.',
+    changeFrom: 'Before',
+    changeTo: 'After',
+    emptyList: 'None',
+    applyLimitations: 'Not supported yet: structured employment type, work arrangement, excluded areas, multiple search centers, and the advanced rules tab.',
+    backupNote: 'A backup and history entry are kept outside the repository in the plugin state directory.',
+    reportsDesc: 'Local evidence produced by the engine. Read a Markdown summary here; Excel and Word files stay available to the agent as file cards.',
+    loadingReports: 'Loading reports…',
+    reportsFailed: 'Reports could not be loaded.',
+    readSummary: 'Read summary',
+    reading: 'Reading…',
+    summaryFor: 'Summary for {date}',
+    closePreview: 'Close preview',
+    previewTruncated: 'The preview is truncated to the first {count} characters.',
+    reportsEmpty: 'No reports match yet.',
+    reportTypeSummary: 'Markdown summary',
+    reportTypeExcel: 'Excel workbook',
+    reportTypeWord: 'Word document',
+    reportNoPreview: 'Open through the agent as a file.',
+    previewTitle: 'Report preview',
+    footer: '{plugin} {version} · Skill {skill} · Engine {state}',
+    engineConnected: 'connected',
+    engineUnknown: 'unavailable',
+  }
+
+  const CSS = `
+.jlm-page { height:100%; overflow:auto; box-sizing:border-box; background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-primary); font-family:var(--dsw-font-family,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif); font-size:14px; line-height:1.5; }
+.jlm-page *, .jlm-page *::before, .jlm-page *::after { box-sizing:border-box; }
+.jlm-shell { max-width:960px; margin:0 auto; padding:28px clamp(20px,4vw,48px) 56px; }
+.jlm-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:24px; }
+.jlm-brand { display:flex; align-items:center; gap:14px; min-width:0; }
+.jlm-brandmark { width:44px; height:44px; flex:none; display:grid; place-items:center; border-radius:var(--dsw-radius-md,12px); color:var(--dsw-alias-state-business-primary); background:var(--dsw-alias-state-business-tertiary); }
+.jlm-brand h1 { margin:0; font-size:24px; line-height:32px; font-weight:600; letter-spacing:-0.02em; }
+.jlm-tagline { margin:2px 0 0; color:var(--dsw-alias-label-secondary); font-size:13px; line-height:20px; }
+.jlm-header-side { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+.jlm-pill { display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0 10px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-card-fill); color:var(--dsw-alias-label-primary); font-size:12px; font-weight:600; white-space:nowrap; }
+.jlm-dot { width:8px; height:8px; flex:none; border-radius:50%; background:var(--dsw-alias-state-idle-primary); }
+.jlm-dot--paused { background:var(--dsw-alias-state-warn-primary); }
+.jlm-dot--active { background:var(--dsw-alias-state-success-primary); }
+.jlm-dot--busy { background:var(--dsw-alias-state-warn-secondary); }
+.jlm-btn { appearance:none; display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:34px; padding:0 12px; border:1px solid transparent; border-radius:var(--dsw-radius-sm,8px); background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; font-weight:600; line-height:1.2; cursor:pointer; transition:background-color var(--ds-transition-duration-fast,.1s), border-color var(--ds-transition-duration-fast,.1s), color var(--ds-transition-duration-fast,.1s); }
+.jlm-btn:hover:not(:disabled) { background:var(--dsw-alias-interactive-bg-hover); }
+.jlm-btn:focus-visible, .jlm-link:focus-visible, .jlm-tab:focus-visible, .jlm-chip-remove:focus-visible, .jlm-step:focus-visible { outline:2px solid var(--dsw-alias-link); outline-offset:2px; }
+.jlm-btn:disabled { opacity:.48; cursor:not-allowed; }
+.jlm-btn--primary { background:var(--dsw-alias-button-primary-fill); color:var(--dsw-alias-label-primary-foreground); }
+.jlm-btn--primary:hover:not(:disabled) { background:var(--dsw-alias-button-primary-hover); }
+.jlm-btn--secondary { background:var(--dsw-alias-bg-layer-1); border-color:var(--dsw-alias-border-l3); color:var(--dsw-alias-label-primary); }
+.jlm-btn--ghost { color:var(--dsw-alias-label-secondary); }
+.jlm-btn--ghost:hover:not(:disabled) { color:var(--dsw-alias-label-primary); }
+.jlm-btn--icon { width:34px; padding:0; }
+.jlm-tabs { display:flex; gap:4px; margin-bottom:24px; overflow-x:auto; border-bottom:1px solid var(--dsw-alias-border-l2); }
+.jlm-tab { appearance:none; display:inline-flex; align-items:center; gap:6px; min-height:40px; margin-bottom:-1px; padding:8px 12px; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--dsw-alias-label-secondary); font:inherit; font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.jlm-tab:hover { color:var(--dsw-alias-label-primary); background:var(--dsw-alias-interactive-bg-hover); }
+.jlm-tab[aria-selected='true'] { color:var(--dsw-alias-label-primary); border-bottom-color:var(--dsw-alias-state-business-primary); }
+.jlm-dirty-dot { width:6px; height:6px; border-radius:50%; background:var(--dsw-alias-state-warn-primary); }
+.jlm-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.jlm-card { min-width:0; padding:20px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-lg,16px); background:var(--dsw-alias-card-fill); }
+.jlm-card--wide { grid-column:1/-1; }
+.jlm-card-title { margin:0; font-size:14px; line-height:20px; font-weight:600; }
+.jlm-form-title:focus-visible { outline:2px solid var(--dsw-alias-link); outline-offset:2px; }
+.jlm-card-desc { margin:4px 0 0; color:var(--dsw-alias-label-secondary); font-size:13px; line-height:20px; }
+.jlm-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.jlm-hero { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:16px; }
+.jlm-state { display:flex; align-items:flex-start; gap:14px; min-width:0; flex:1 1 360px; }
+.jlm-state-icon { width:44px; height:44px; flex:none; display:grid; place-items:center; border-radius:50%; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); border:1px solid var(--dsw-alias-border-l2); }
+.jlm-state-title { margin:0; font-size:18px; line-height:26px; font-weight:600; letter-spacing:-0.01em; }
+.jlm-state-desc { margin:4px 0 0; color:var(--dsw-alias-label-secondary); font-size:13px; line-height:20px; max-width:58ch; }
+.jlm-state-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.jlm-quota-head { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.jlm-quota-number { margin:0; font-size:28px; line-height:36px; font-weight:600; letter-spacing:-0.02em; font-variant-numeric:tabular-nums; }
+.jlm-quota-unit { margin-left:6px; font-size:13px; font-weight:400; color:var(--dsw-alias-label-secondary); }
+.jlm-progress { position:relative; height:10px; margin:4px 0 12px; overflow:hidden; border-radius:999px; background:var(--dsw-alias-bg-layer-2); border:1px solid var(--dsw-alias-border-l1); }
+.jlm-progress-fill { height:100%; border-radius:inherit; background:var(--dsw-alias-state-business-primary); transition:width var(--ds-transition-duration-slow,.3s) ease; }
+.jlm-progress-marker { position:absolute; top:0; bottom:0; width:2px; background:var(--dsw-alias-label-primary); opacity:.8; }
+.jlm-quota-meta { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; font-size:12px; color:var(--dsw-alias-label-secondary); }
+.jlm-kv { margin:0; }
+.jlm-kv > div { display:flex; justify-content:space-between; align-items:baseline; gap:16px; padding:9px 0; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.jlm-kv > div:last-child { border-bottom:0; padding-bottom:0; }
+.jlm-kv dt { color:var(--dsw-alias-label-secondary); font-size:13px; }
+.jlm-kv dd { margin:0; color:var(--dsw-alias-label-primary); font-size:13px; font-weight:500; text-align:right; overflow-wrap:anywhere; }
+.jlm-inline { display:inline-flex; align-items:center; gap:5px; }
+.jlm-alert { display:flex; align-items:flex-start; gap:10px; margin-bottom:16px; padding:12px 14px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md,12px); background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.jlm-alert:focus-visible { outline:2px solid var(--dsw-alias-link); outline-offset:2px; }
+.jlm-alert svg { flex:none; margin-top:1px; color:var(--dsw-alias-label-primary); }
+.jlm-alert--error { border-color:var(--dsw-alias-state-error-primary); background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); }
+.jlm-alert--success { border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); }
+.jlm-alert--warn { border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 55%,var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 10%,var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); }
+.jlm-alert strong { display:block; color:var(--dsw-alias-label-primary); font-weight:600; margin-bottom:2px; }
+.jlm-alert a { color:var(--dsw-alias-link); }
+.jlm-spinner { width:14px; height:14px; flex:none; display:inline-block; border:2px solid var(--dsw-alias-border-l3); border-top-color:var(--dsw-alias-label-primary); border-radius:50%; animation:jlm-spin .8s linear infinite; }
+.jlm-loading { display:flex; align-items:center; justify-content:center; gap:10px; min-height:260px; color:var(--dsw-alias-label-secondary); font-size:13px; }
+.jlm-empty-state { padding:42px 24px; text-align:center; }
+.jlm-empty-state .jlm-state-icon { margin:0 auto 12px; }
+.jlm-empty-state p { max-width:46ch; margin:0 auto 16px; color:var(--dsw-alias-label-secondary); font-size:13px; }
+.jlm-footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 16px; margin-top:24px; padding-top:16px; border-top:1px solid var(--dsw-alias-border-l2); color:var(--dsw-alias-label-tertiary); font-size:12px; }
+.jlm-form { padding:24px; }
+.jlm-form .jlm-card-head { margin-bottom:20px; }
+.jlm-form-title { margin:0; font-size:18px; line-height:26px; font-weight:600; }
+.jlm-fieldset { min-width:0; margin:0; padding:0; border:0; }
+.jlm-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; }
+.jlm-field { display:flex; flex-direction:column; gap:6px; min-width:0; margin-bottom:20px; }
+.jlm-field--wide { grid-column:1/-1; }
+.jlm-label { font-size:13px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.jlm-hint { margin:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-secondary); }
+.jlm-input { width:100%; height:38px; padding:0 10px; border:1px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-sm,8px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; }
+.jlm-input::placeholder { color:var(--dsw-alias-label-tertiary); opacity:1; }
+.jlm-input[aria-invalid='true'] { border-color:var(--dsw-alias-state-error-primary); }
+.jlm-input:focus-visible, .jlm-chip-add .jlm-input:focus-visible { outline:2px solid var(--dsw-alias-link); outline-offset:1px; }
+.jlm-chips { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-height:46px; padding:8px; border:1px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-sm,8px); background:var(--dsw-alias-bg-layer-1); }
+.jlm-chips[aria-invalid='true'] { border-color:var(--dsw-alias-state-error-primary); }
+.jlm-chips:focus-visible { outline:2px solid var(--dsw-alias-link); outline-offset:2px; }
+.jlm-chip { display:inline-flex; align-items:center; gap:2px; min-height:26px; padding:0 3px 0 9px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-primary); font-size:12px; line-height:1.2; }
+.jlm-chip-remove { appearance:none; width:24px; height:24px; padding:0; display:grid; place-items:center; border:0; border-radius:50%; background:transparent; color:var(--dsw-alias-label-secondary); cursor:pointer; }
+.jlm-chip-remove:hover:not(:disabled) { color:var(--dsw-alias-label-primary); background:var(--dsw-alias-interactive-bg-hover); }
+.jlm-chip-add { display:flex; gap:6px; margin-top:6px; }
+.jlm-chip-add .jlm-input { height:34px; flex:1; min-width:0; }
+.jlm-btn--small { min-height:30px; padding:0 10px; font-size:12px; }
+.jlm-error-text { margin:0; color:var(--dsw-alias-state-error-primary); font-size:12px; line-height:18px; }
+.jlm-stepper { display:inline-flex; align-items:center; width:max-content; max-width:100%; height:38px; overflow:hidden; border:1px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-sm,8px); background:var(--dsw-alias-bg-layer-1); }
+.jlm-stepper[data-invalid='true'] { border-color:var(--dsw-alias-state-error-primary); }
+.jlm-step { appearance:none; width:36px; height:36px; flex:none; display:grid; place-items:center; padding:0; border:0; background:transparent; color:var(--dsw-alias-label-secondary); cursor:pointer; }
+.jlm-step:hover:not(:disabled) { color:var(--dsw-alias-label-primary); background:var(--dsw-alias-interactive-bg-hover); }
+.jlm-step:disabled { opacity:.4; cursor:not-allowed; }
+.jlm-step-input { appearance:textfield; width:76px; height:36px; padding:0 4px; border:0; border-left:1px solid var(--dsw-alias-border-l1); border-right:1px solid var(--dsw-alias-border-l1); background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:14px; font-weight:600; text-align:center; }
+.jlm-step-input::-webkit-inner-spin-button, .jlm-step-input::-webkit-outer-spin-button { appearance:none; margin:0; }
+.jlm-step-input:focus-visible { outline:2px solid var(--dsw-alias-link); outline-offset:-2px; }
+.jlm-form-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:8px; padding-top:18px; border-top:1px solid var(--dsw-alias-border-l2); }
+.jlm-draft-state { display:inline-flex; align-items:center; gap:7px; margin:0; color:var(--dsw-alias-label-secondary); font-size:12px; }
+.jlm-form-buttons { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto; }
+.jlm-validation { margin-bottom:20px; }
+.jlm-validation ul { margin:6px 0 0; padding-left:18px; }
+.jlm-validation li { margin-top:2px; }
+.jlm-report-list { margin:0; padding:0; list-style:none; }
+.jlm-report-row { display:grid; grid-template-columns:96px minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.jlm-report-row:last-child { border-bottom:0; padding-bottom:0; }
+.jlm-report-date { color:var(--dsw-alias-label-secondary); font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.jlm-report-name { min-width:0; display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px; overflow-wrap:anywhere; font-size:13px; color:var(--dsw-alias-label-primary); }
+.jlm-report-type { display:inline-flex; min-height:20px; align-items:center; padding:0 6px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-xs,4px); background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font-size:11px; font-weight:600; }
+.jlm-report-size { color:var(--dsw-alias-label-tertiary); font-size:12px; }
+.jlm-report-action { text-align:right; }
+.jlm-report-note { color:var(--dsw-alias-label-tertiary); font-size:12px; }
+.jlm-preview { margin-top:18px; padding:16px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md,12px); background:var(--dsw-alias-bg-layer-2); }
+.jlm-preview-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
+.jlm-preview h3 { margin:0; font-size:13px; font-weight:600; }
+.jlm-preview pre { max-height:380px; overflow:auto; margin:0; color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; line-height:20px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.jlm-dialog-scrim { position:fixed; inset:0; z-index:1000; display:flex; align-items:center; justify-content:center; padding:24px; background:var(--dsw-alias-bg-mask-3); }
+.jlm-dialog { width:min(540px,100%); max-height:calc(100vh - 48px); overflow:auto; padding:24px; border:1px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-xl,20px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); }
+.jlm-dialog h2 { margin:0 0 8px; font-size:18px; line-height:26px; font-weight:600; }
+.jlm-dialog p { margin:0; color:var(--dsw-alias-label-secondary); font-size:13px; line-height:20px; }
+.jlm-dialog-changes { margin:16px 0 4px; border-top:1px solid var(--dsw-alias-border-l2); }
+.jlm-change { padding:12px 0; border-bottom:1px solid var(--dsw-alias-border-l2); }
+.jlm-change-name { margin:0 0 5px; color:var(--dsw-alias-label-primary); font-size:13px; font-weight:600; }
+.jlm-change-values { display:flex; flex-wrap:wrap; gap:6px 12px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; overflow-wrap:anywhere; }
+.jlm-before { text-decoration:line-through; opacity:.8; }
+.jlm-after { color:var(--dsw-alias-label-primary); font-weight:500; }
+.jlm-dialog-note { margin-top:16px !important; font-size:12px !important; color:var(--dsw-alias-label-tertiary) !important; }
+.jlm-dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:20px; }
+.jlm-link { color:var(--dsw-alias-link); text-decoration:underline; text-underline-offset:2px; }
+@keyframes jlm-spin { to { transform:rotate(360deg); } }
+@media (max-width:760px) { .jlm-grid { grid-template-columns:minmax(0,1fr); } .jlm-card--wide { grid-column:auto; } .jlm-fields { grid-template-columns:minmax(0,1fr); } .jlm-report-row { grid-template-columns:minmax(0,1fr); gap:4px; } .jlm-report-action { text-align:left; } .jlm-header { flex-wrap:wrap; } .jlm-hero { flex-direction:column; } .jlm-state-actions { width:100%; } }
+@media (prefers-reduced-motion:reduce) { .jlm-page *, .jlm-page *::before, .jlm-page *::after { animation:none !important; transition:none !important; } }
+`
+
+  const ICONS = {
+    shield: [
+      ['path', { d: 'M12 3 4.5 6v5.4c0 4.7 3.1 7.9 7.5 9.6 4.4-1.7 7.5-4.9 7.5-9.6V6L12 3Z' }],
+      ['path', { d: 'm8.6 12 2.4 2.4 4.5-5' }],
+    ],
+    refresh: [
+      ['path', { d: 'M20 11a8 8 0 0 0-14.3-4.9L4 8' }],
+      ['path', { d: 'M4 4v4h4' }],
+      ['path', { d: 'M4 13a8 8 0 0 0 14.3 4.9L20 16' }],
+      ['path', { d: 'M20 20v-4h-4' }],
+    ],
+    pause: [
+      ['rect', { x: 6, y: 5, width: 4, height: 14, rx: 1 }],
+      ['rect', { x: 14, y: 5, width: 4, height: 14, rx: 1 }],
+    ],
+    play: [['path', { d: 'M8 5v14l11-7L8 5Z' }]],
+    check: [['path', { d: 'm5 12 4 4L19 6' }]],
+    alert: [
+      ['path', { d: 'M12 4 3.5 19h17L12 4Z' }],
+      ['path', { d: 'M12 10v4' }],
+      ['path', { d: 'M12 17h.01' }],
+    ],
+    file: [
+      ['path', { d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z' }],
+      ['path', { d: 'M14 3v5h5' }],
+      ['path', { d: 'M8.5 13h7' }],
+      ['path', { d: 'M8.5 16.5h5' }],
+    ],
+    close: [['path', { d: 'm6 6 12 12' }], ['path', { d: 'M18 6 6 18' }]],
+    plus: [['path', { d: 'M12 5v14' }], ['path', { d: 'M5 12h14' }]],
+    minus: [['path', { d: 'M5 12h14' }]],
+    clock: [['circle', { cx: 12, cy: 12, r: 8 }], ['path', { d: 'M12 8v4l2.5 1.5' }]],
+  }
+
+  function Glyph({ name, size = 16, strokeWidth = 1.8 }) {
+    const parts = ICONS[name] || ICONS.shield
+    return React.createElement('svg', {
+      viewBox: '0 0 24 24', width: size, height: size, fill: 'none', stroke: 'currentColor',
+      strokeWidth, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false',
+    }, parts.map((part, index) => React.createElement(part[0], { key: index, ...part[1] })))
+  }
+
+  function Spinner() {
+    return React.createElement('span', { className: 'jlm-spinner', 'aria-hidden': 'true' })
+  }
+
+  function Button({ variant = 'secondary', icon, children, busy = false, disabled = false, className = '', type = 'button', ...rest }) {
+    return React.createElement('button', {
+      type, className: `jlm-btn jlm-btn--${variant}${className ? ` ${className}` : ''}`, disabled: disabled || busy, ...rest,
+    }, busy ? React.createElement(Spinner) : icon ? React.createElement(Glyph, { name: icon, size: 15 }) : null, children)
+  }
+
+  function Alert({ kind = 'info', title, children, alertRef, role, className = '' }) {
+    const icon = kind === 'success' ? 'check' : kind === 'info' ? 'shield' : 'alert'
+    return React.createElement('div', {
+      className: `jlm-alert jlm-alert--${kind}${className ? ` ${className}` : ''}`,
+      role: role || (kind === 'error' ? 'alert' : 'status'), ref: alertRef, tabIndex: alertRef ? -1 : undefined,
+    }, React.createElement(Glyph, { name: icon, size: 16 }),
+      React.createElement('div', null, title ? React.createElement('strong', null, title) : null, children))
+  }
+
+  function fill(template, values) {
+    return String(template).replace(/\{(\w+)\}/g, (_, key) => values[key] === undefined ? `{${key}}` : String(values[key]))
+  }
+
+  function formatNumber(value) {
+    return new Intl.NumberFormat('en-US').format(value ?? 0)
+  }
+
+  function formatBytes(value) {
+    if (!Number.isFinite(value)) return ''
+    return value >= 1024 ? `${(value / 1024).toFixed(value >= 10240 ? 0 : 1)} KB` : `${value} B`
+  }
+
+  function formatLocalTime(value) {
+    if (typeof value !== 'string') return ''
+    return value.replace('T', ' ').replace(/([+-]\d\d:\d\d|Z)$/, '').slice(0, 16)
+  }
+
+  function safeMessage(error, fallback) {
+    return error && typeof error.message === 'string' && error.message ? error.message : fallback
+  }
+
+  function translateError(error, t, policy = 5) {
+    switch (error?.code) {
+      case 'CONFIRMATION_REQUIRED': return t('errConfirmationRequired')
+      case 'LEGACY_AUTOMATION_ACTIVE': return t('errLegacyActive')
+      case 'RUN_IN_PROGRESS': return t('errRunInProgress')
+      case 'PLUGIN_PAUSED': return t('errPluginPaused')
+      case 'QUOTA_FULL': return t('errQuotaFull')
+      case 'POLICY_CEILING': return fill(t('errPolicyCeiling'), { policy })
+      case 'SETTINGS_INVALID': return t('errSettingsInvalid')
+      case 'SETTINGS_STALE': return t('settingsStale')
+      case 'NETWORK_ERROR': return t('errNetwork')
+      case 'API_PROTOCOL': return t('errProtocol')
+      case 'ENGINE_NOT_FOUND':
+      case 'ENGINE_STATUS_FAILED':
+      case 'ENGINE_CONFIG_UNREADABLE':
+      case 'BRIDGE_UNAVAILABLE':
+      case 'BRIDGE_PROTOCOL':
+      case 'STATUS_TIMEOUT':
+        return t('errEngineUnavailable')
+      default: return safeMessage(error, t('errUnknown'))
+    }
+  }
+
+  function localizedFieldMessage(field, t) {
+    switch (field) {
+      case 'keywords': return t('validationKeywords')
+      case 'areas': return t('validationAreas')
+      case 'areaSearchCenters': return t('validationCenter')
+      case 'expectedSalary': return t('validationExpected')
+      case 'minScore': return t('validationScore')
+      case 'minListedSalary': return t('validationNonNegative')
+      default: return t('errValidationField')
+    }
+  }
+
+  async function apiRequest(path, options = {}) {
+    const init = { method: options.method || 'GET', credentials: 'same-origin', headers: { ...CLIENT_HEADER } }
+    if (options.body !== undefined) {
+      init.headers['content-type'] = 'application/json'
+      init.body = JSON.stringify(options.body)
+    }
+    let response
+    try {
+      response = await fetch(`${API_PREFIX}${path}`, init)
+    } catch {
+      const error = new Error('Ruang Kendali could not reach the Host.')
+      error.code = 'NETWORK_ERROR'
+      throw error
+    }
+    let data
+    try {
+      data = await response.json()
+    } catch {
+      const error = new Error('The Host returned an unreadable response.')
+      error.code = 'API_PROTOCOL'
+      throw error
+    }
+    if (!response.ok || data?.ok === false) {
+      const error = new Error(data?.error?.message || `Ruang Kendali request failed (${response.status}).`)
+      error.code = data?.error?.code || 'HTTP_ERROR'
+      error.details = data?.error?.details
+      throw error
+    }
+    return data
+  }
+
+  function cloneDraft(value) {
+    return { ...value, keywords: [...value.keywords], areas: [...value.areas] }
+  }
+
+  function toDraft(settings) {
+    return {
+      keywords: Array.isArray(settings.keywords) ? [...settings.keywords] : [],
+      areas: Array.isArray(settings.areas) ? [...settings.areas] : [],
+      center: Array.isArray(settings.areaSearchCenters) ? String(settings.areaSearchCenters[0] ?? '') : '',
+      expectedSalary: String(settings.expectedSalary ?? ''),
+      minScore: String(settings.minScore ?? ''),
+      minListedSalary: String(settings.minListedSalary ?? ''),
+      maxPerDay: String(settings.maxPerDay ?? ''),
+      minPerDay: String(settings.minPerDay ?? 0),
+    }
+  }
+
+  function numeric(value) {
+    const text = String(value ?? '').trim()
+    if (text === '') return NaN
+    const parsed = Number(text)
+    return Number.isFinite(parsed) ? parsed : NaN
+  }
+
+  function normalizedDraft(draft) {
+    return {
+      keywords: draft.keywords.map(item => item.trim()).filter(Boolean),
+      areas: draft.areas.map(item => item.trim()).filter(Boolean),
+      areaSearchCenters: draft.center.trim() ? [draft.center.trim()] : [],
+      expectedSalary: numeric(draft.expectedSalary),
+      minScore: numeric(draft.minScore),
+      minListedSalary: numeric(draft.minListedSalary),
+      maxPerDay: numeric(draft.maxPerDay),
+      minPerDay: numeric(draft.minPerDay),
+    }
+  }
+
+  function changedDraftFields(draft, baseline) {
+    const current = normalizedDraft(draft)
+    const original = normalizedDraft(baseline)
+    const patch = {}
+    for (const key of Object.keys(current)) {
+      if (JSON.stringify(current[key]) !== JSON.stringify(original[key])) patch[key] = current[key]
+    }
+    return patch
+  }
+
+  function validateDraft(draft, policy, t) {
+    const errors = []
+    const add = (field, message) => errors.push({ field, message })
+    if (!draft.keywords.length) add('keywords', t('validationKeywords'))
+    if (!draft.areas.length) add('areas', t('validationAreas'))
+    if (!draft.center.trim()) add('areaSearchCenters', t('validationCenter'))
+    const expected = numeric(draft.expectedSalary)
+    if (!Number.isInteger(expected) || expected < 1 || expected > 1_000_000_000_000) add('expectedSalary', t('validationExpected'))
+    const score = numeric(draft.minScore)
+    if (!Number.isInteger(score) || score < 0 || score > 10) add('minScore', t('validationScore'))
+    const listed = numeric(draft.minListedSalary)
+    if (!Number.isInteger(listed) || listed < 0 || listed > 1_000_000_000_000) add('minListedSalary', t('validationNonNegative'))
+    const max = numeric(draft.maxPerDay)
+    if (!Number.isInteger(max) || max < 0 || max > policy) add('maxPerDay', fill(t('validationMax'), { policy }))
+    const min = numeric(draft.minPerDay)
+    if (!Number.isInteger(min) || min < 0 || (Number.isInteger(max) && min > max)) add('minPerDay', fill(t('validationMin'), { max: Number.isInteger(max) ? max : policy }))
+    return errors
+  }
+
+  function FieldError({ id, error }) {
+    if (!error) return null
+    return React.createElement('p', { className: 'jlm-error-text', id: `${id}-error`, role: 'alert' }, error)
+  }
+
+  function TagEditor({ t, id, label, hint, values, onChange, addLabel, inputLabel, removeTemplate, error, disabled }) {
+    const [input, setInput] = React.useState('')
+    const labelId = `${id}-label`
+    const hintId = `${id}-hint`
+    const add = () => {
+      const value = input.trim()
+      if (!value || disabled) return
+      if (!values.some(item => item.toLocaleLowerCase() === value.toLocaleLowerCase())) onChange([...values, value])
+      setInput('')
+    }
+    return React.createElement('div', { className: 'jlm-field jlm-field--wide', id, tabIndex: -1 },
+      React.createElement('span', { className: 'jlm-label', id: labelId }, label),
+      React.createElement('p', { className: 'jlm-hint', id: hintId }, hint),
+      React.createElement('div', {
+        className: 'jlm-chips', role: 'group', 'aria-labelledby': labelId,
+        'aria-describedby': `${hintId}${error ? ` ${id}-error` : ''}`, 'aria-invalid': error ? 'true' : undefined,
+      }, values.map(value => React.createElement('span', { className: 'jlm-chip', key: value },
+        React.createElement('span', null, value),
+        React.createElement('button', {
+          type: 'button', className: 'jlm-chip-remove', disabled,
+          'aria-label': fill(removeTemplate, { value }), onClick: () => onChange(values.filter(item => item !== value)),
+        }, React.createElement(Glyph, { name: 'close', size: 13 }))))),
+      React.createElement('div', { className: 'jlm-chip-add' },
+        React.createElement('input', {
+          className: 'jlm-input', type: 'text', value: input, placeholder: inputLabel,
+          'aria-label': inputLabel, disabled, onChange: event => setInput(event.target.value),
+          onKeyDown: event => { if (event.key === 'Enter') { event.preventDefault(); add() } },
+        }),
+        React.createElement(Button, { variant: 'secondary', className: 'jlm-btn--small', icon: 'plus', onClick: add, disabled: disabled || !input.trim() }, addLabel)),
+      React.createElement(FieldError, { id, error }))
+  }
+
+  function TextField({ t, id, label, hint, value, onChange, error, disabled, type = 'text', min, max, step }) {
+    const hintId = `${id}-hint`
+    return React.createElement('div', { className: 'jlm-field' },
+      React.createElement('label', { className: 'jlm-label', htmlFor: id }, label),
+      React.createElement('p', { className: 'jlm-hint', id: hintId }, hint),
+      React.createElement('input', {
+        className: 'jlm-input', id, name: id, type, value, min, max, step, disabled, inputMode: 'numeric',
+        'aria-invalid': error ? 'true' : undefined, 'aria-describedby': `${hintId}${error ? ` ${id}-error` : ''}`,
+        onChange: event => onChange(event.target.value),
+      }),
+      React.createElement(FieldError, { id, error }))
+  }
+
+  function StepperField({ t, id, label, hint, value, onChange, min, max, error, disabled }) {
+    const hintId = `${id}-hint`
+    const current = numeric(value)
+    const step = delta => {
+      const base = Number.isFinite(current) ? current : min
+      onChange(String(Math.min(max, Math.max(min, base + delta))))
+    }
+    return React.createElement('div', { className: 'jlm-field' },
+      React.createElement('label', { className: 'jlm-label', htmlFor: id }, label),
+      React.createElement('p', { className: 'jlm-hint', id: hintId }, hint),
+      React.createElement('div', { className: 'jlm-stepper', 'data-invalid': error ? 'true' : undefined },
+        React.createElement('button', {
+          type: 'button', className: 'jlm-step', 'aria-label': fill(t('decrease'), { field: label }), disabled: disabled || (Number.isFinite(current) && current <= min), onClick: () => step(-1),
+        }, React.createElement(Glyph, { name: 'minus', size: 15 })),
+        React.createElement('input', {
+          className: 'jlm-step-input', id, name: id, type: 'number', min, max, step: 1, value, disabled,
+          'aria-invalid': error ? 'true' : undefined, 'aria-describedby': `${hintId}${error ? ` ${id}-error` : ''}`,
+          onChange: event => onChange(event.target.value),
+        }),
+        React.createElement('button', {
+          type: 'button', className: 'jlm-step', 'aria-label': fill(t('increase'), { field: label }), disabled: disabled || (Number.isFinite(current) && current >= max), onClick: () => step(1),
+        }, React.createElement(Glyph, { name: 'plus', size: 15 }))),
+      React.createElement(FieldError, { id, error }))
+  }
+
+  function Modal({ t, title, description, children, onClose, onConfirm, confirmLabel, busy, busyLabel }) {
+    const ref = React.useRef(null)
+    const closeRef = React.useRef(onClose)
+    const busyRef = React.useRef(busy)
+    closeRef.current = onClose
+    busyRef.current = busy
+    React.useEffect(() => {
+      const previous = document.activeElement
+      const node = ref.current
+      const focusables = () => Array.from(node.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(el => !el.hasAttribute('hidden'))
+      const first = node.querySelector('[data-autofocus]') || focusables()[0]
+      first?.focus?.()
+      const onKey = event => {
+        if (event.key === 'Escape') {
+          if (!busyRef.current) { event.preventDefault(); closeRef.current?.() }
+          return
+        }
+        if (event.key !== 'Tab') return
+        const items = focusables()
+        if (!items.length) { event.preventDefault(); return }
+        const start = items[0], end = items[items.length - 1]
+        if (event.shiftKey && (document.activeElement === start || document.activeElement === node)) { event.preventDefault(); end.focus() }
+        else if (!event.shiftKey && document.activeElement === end) { event.preventDefault(); start.focus() }
+      }
+      document.addEventListener('keydown', onKey, true)
+      return () => {
+        document.removeEventListener('keydown', onKey, true)
+        if (previous && typeof previous.focus === 'function' && previous.isConnected && !previous.disabled && previous.getAttribute?.('aria-disabled') !== 'true') previous.focus()
+      }
+    }, [])
+    return React.createElement('div', { className: 'jlm-dialog-scrim', onMouseDown: event => { if (event.target === event.currentTarget && !busy) onClose() } },
+      React.createElement('div', { className: 'jlm-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'jlm-dialog-title', 'aria-describedby': 'jlm-dialog-desc', ref },
+        React.createElement('h2', { id: 'jlm-dialog-title' }, title),
+        React.createElement('p', { id: 'jlm-dialog-desc' }, description),
+        children,
+        React.createElement('div', { className: 'jlm-dialog-actions' },
+          React.createElement(Button, { variant: 'secondary', onClick: onClose, disabled: busy, 'data-autofocus': true }, t('cancel')),
+          React.createElement(Button, { variant: 'primary', onClick: onConfirm, busy: busy, disabled: busy }, busy ? busyLabel : confirmLabel))))
+  }
+
+  function SettingsEditor({ t, title, description, error, dirty, busy, onReview, onDiscard, children }) {
+    const errorRef = React.useRef(null)
+    const headingRef = React.useRef(null)
+    React.useEffect(() => { if (error) errorRef.current?.focus?.() }, [error])
+    const disabled = busy === 'plan' || busy === 'applySettings'
+    const discard = () => {
+      onDiscard()
+      requestAnimationFrame(() => headingRef.current?.focus?.())
+    }
+    return React.createElement('form', { className: 'jlm-card jlm-form', noValidate: true, onSubmit: event => { event.preventDefault(); if (!disabled) onReview() } },
+      React.createElement('div', { className: 'jlm-card-head' },
+        React.createElement('div', null, React.createElement('h2', { className: 'jlm-form-title', tabIndex: -1, ref: headingRef }, title), React.createElement('p', { className: 'jlm-card-desc' }, description))),
+      error ? React.createElement('div', { className: 'jlm-validation' },
+        React.createElement(Alert, { kind: 'error', alertRef: errorRef, title: error.message },
+          error.errors?.length ? React.createElement('ul', null, error.errors.map((item, index) => React.createElement('li', { key: index },
+            React.createElement('a', { className: 'jlm-link', href: `#jlm-field-${item.field}` }, `${fieldName(item.field, t)}: ${item.message}`)))) : null)) : null,
+      React.createElement('fieldset', { className: 'jlm-fieldset', disabled },
+        React.createElement('div', { className: 'jlm-fields' }, ...children)),
+      React.createElement('div', { className: 'jlm-form-actions' },
+        React.createElement('p', { className: 'jlm-draft-state' }, dirty ? React.createElement('span', { className: 'jlm-dirty-dot', 'aria-hidden': 'true' }) : null, dirty ? t('draftDirty') : t('draftClean')),
+        React.createElement('div', { className: 'jlm-form-buttons' },
+          React.createElement(Button, { variant: 'ghost', onClick: discard, disabled: !dirty || Boolean(busy) }, t('discard')),
+          React.createElement(Button, { variant: 'primary', type: 'submit', icon: 'check', busy: busy === 'plan', disabled: !dirty || Boolean(busy) }, busy === 'plan' ? t('checking') : t('review')))))
+  }
+
+  function fieldName(field, t) {
+    return {
+      keywords: t('fieldKeywords'), areas: t('fieldAreas'), areaSearchCenters: t('fieldCenter'),
+      expectedSalary: t('fieldExpected'), minScore: t('fieldMinScore'), minListedSalary: t('fieldMinListed'),
+      maxPerDay: t('fieldMax'), minPerDay: t('fieldMin'),
+    }[field] || field
+  }
+
+  function formatChangeValue(value, t) {
+    if (Array.isArray(value)) return value.length ? value.join(', ') : t('emptyList')
+    if (value === null || value === undefined || value === '') return '—'
+    return typeof value === 'number' ? formatNumber(value) : String(value)
+  }
+
+  function OverviewTab({ t, status, busy, onReviewActivation, onPause, onViewReports }) {
+    const { plugin, engine, effectiveQuota, policy, ui } = status
+    const paused = plugin.state.paused
+    const active = plugin.activeRun
+    const legacy = engine.legacy
+    const quota = effectiveQuota
+    const max = Math.max(0, quota.maxPerDay ?? 0)
+    const pct = max > 0 ? Math.min(100, (quota.sentToday / max) * 100) : 0
+    const targetPct = max > 0 && quota.targetMinPerDay > 0 ? Math.min(100, (quota.targetMinPerDay / max) * 100) : null
+    const legacyRows = [
+      [t('legacyState'), legacy.paused ? t('legacyPaused') : t('legacyNotPaused'), legacy.paused ? 'check' : 'alert'],
+      [t('legacyTask'), legacy.task.exists ? (legacy.task.enabled ? t('legacyEnabled') : t('legacyDisabled')) : t('legacyMissing'), legacy.task.exists && !legacy.task.enabled ? 'check' : 'alert'],
+      [t('legacyBots'), legacy.runningPids.length ? legacy.runningPids.join(', ') : t('none'), legacy.runningPids.length ? 'alert' : 'check'],
+    ]
+    const reports = engine.reports || []
+    const latestReport = reports[0]
+    const latestDate = latestReport ? (/(\d{4}-\d{2}-\d{2})/.exec(latestReport.name) || [])[1] : null
+    const latestFiles = latestDate ? reports.filter(item => item.name.includes(latestDate)) : []
+    const schedule = ui?.schedule
+    return React.createElement('div', { className: 'jlm-grid', role: 'tabpanel', id: 'jlm-panel-overview', 'aria-labelledby': 'jlm-tab-overview' },
+      React.createElement('section', { className: 'jlm-card jlm-card--wide' },
+        React.createElement('div', { className: 'jlm-hero' },
+          React.createElement('div', { className: 'jlm-state' },
+            React.createElement('div', { className: 'jlm-state-icon' }, React.createElement(Glyph, { name: paused ? 'pause' : 'shield', size: 22 })),
+            React.createElement('div', null,
+              React.createElement('h2', { className: 'jlm-state-title' }, paused ? t('gatePausedTitle') : t('gateActiveTitle')),
+              React.createElement('p', { className: 'jlm-state-desc' }, paused ? t('gatePausedDesc') : t('gateActiveDesc')),
+              paused && plugin.state.reason ? React.createElement('p', { className: 'jlm-state-desc', style: { marginTop: '6px' } }, plugin.state.reason) : null)),
+          React.createElement('div', { className: 'jlm-state-actions' },
+            paused ? React.createElement(Button, {
+              variant: 'primary', icon: 'play', onClick: onReviewActivation, disabled: Boolean(active) || !legacy.quiescent || Boolean(busy),
+              title: !legacy.quiescent ? t('resumeLegacyBlock') : undefined,
+            }, t('reviewActivation')) : React.createElement(Button, { variant: 'secondary', icon: 'pause', onClick: onPause, disabled: Boolean(busy) }, t('pauseNow')))),
+        active ? React.createElement('div', { style: { marginTop: '16px', marginBottom: '0' } },
+          React.createElement(Alert, { kind: 'warn', title: fill(t('activeRun'), { mode: active.mode }) },
+            React.createElement('span', null, paused ? t('stopping') : t('activeRunDesc')))) : null),
+
+      React.createElement('section', { className: 'jlm-card' },
+        React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('todayQuota')), React.createElement('span', { className: 'jlm-report-date' }, engine.quota.date)),
+        React.createElement('div', { className: 'jlm-quota-head' },
+          React.createElement('p', { className: 'jlm-quota-number' }, formatNumber(quota.sentToday), React.createElement('span', { className: 'jlm-quota-unit' }, `/ ${formatNumber(quota.maxPerDay)} ${t('sentToday')}`)),
+          React.createElement('span', { className: 'jlm-report-date' }, fill(t('remaining'), { value: formatNumber(quota.remaining) }))),
+        React.createElement('div', {
+          className: 'jlm-progress', role: 'progressbar', 'aria-label': t('todayQuota'), 'aria-valuemin': 0,
+          'aria-valuemax': quota.maxPerDay, 'aria-valuenow': Math.min(quota.sentToday, quota.maxPerDay), 'aria-valuetext': `${quota.sentToday} of ${quota.maxPerDay} sent`,
+        }, React.createElement('div', { className: 'jlm-progress-fill', style: { width: `${pct}%` } }), targetPct === null ? null : React.createElement('span', { className: 'jlm-progress-marker', style: { left: `${targetPct}%` }, 'aria-hidden': 'true' })),
+        React.createElement('div', { className: 'jlm-quota-meta' },
+          React.createElement('span', null, quota.targetMinPerDay > 0 ? fill(t('targetMin'), { value: formatNumber(quota.targetMinPerDay) }) : t('noMin')),
+          React.createElement('span', null, fill(t('policyCeiling'), { value: policy.maxPerDay }))),
+        quota.configuredMaxPerDay > policy.maxPerDay ? React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'warn' }, fill(t('policyCapped'), { effective: quota.maxPerDay, configured: quota.configuredMaxPerDay }))) : null,
+        quota.targetMinPerDay > 0 && !quota.targetReached ? React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'warn' }, fill(t('shortfall'), { value: quota.shortfall }))) : null),
+
+      React.createElement('section', { className: 'jlm-card' },
+        React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('legacyTitle'))),
+        React.createElement('dl', { className: 'jlm-kv' }, legacyRows.map(([label, value, icon]) => React.createElement('div', { key: label },
+          React.createElement('dt', null, label), React.createElement('dd', null, React.createElement('span', { className: 'jlm-inline' }, React.createElement('span', { style: { display: 'inline-flex' } }, React.createElement(Glyph, { name: icon, size: 14 })), value))))),
+        React.createElement('div', { style: { marginTop: '14px' } }, React.createElement(Alert, { kind: legacy.quiescent ? 'success' : 'error' }, legacy.quiescent ? t('legacyQuiet') : t('legacyBusy')))),
+
+      React.createElement('section', { className: 'jlm-card' },
+        React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('scheduleTitle')),
+          schedule ? React.createElement('span', { className: 'jlm-pill' }, React.createElement('span', { className: `jlm-dot ${schedule.status === 'active' ? 'jlm-dot--active' : 'jlm-dot--paused'}`, 'aria-hidden': 'true' }), schedule.status === 'active' ? t('scheduleActive') : t('schedulePaused')) : null),
+        schedule ? React.createElement('dl', { className: 'jlm-kv' },
+          React.createElement('div', null, React.createElement('dt', null, t('scheduleTitle')), React.createElement('dd', null, schedule.title)),
+          schedule.scheduledAtLocal && schedule.status === 'active' ? React.createElement('div', null, React.createElement('dt', null, t('scheduleNext')), React.createElement('dd', null, formatLocalTime(schedule.scheduledAtLocal))) : null) : React.createElement('p', { className: 'jlm-card-desc' }, t('scheduleNo'))),
+
+      React.createElement('section', { className: 'jlm-card' },
+        React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('reportsTitle')), React.createElement(Glyph, { name: 'file', size: 18 })),
+        latestDate ? React.createElement('div', null,
+          React.createElement('p', { className: 'jlm-card-title' }, latestDate),
+          React.createElement('p', { className: 'jlm-card-desc' }, fill(t('reportsDate'), { count: latestFiles.length, date: latestDate })),
+          React.createElement('div', { style: { marginTop: '14px' } }, React.createElement(Button, { variant: 'secondary', icon: 'file', onClick: onViewReports }, t('viewReports')))) : React.createElement('p', { className: 'jlm-card-desc' }, t('reportsNone'))))
+  }
+
+  function ReportsTab({ t }) {
+    const [data, setData] = React.useState(null)
+    const [loading, setLoading] = React.useState(true)
+    const [error, setError] = React.useState(null)
+    const [preview, setPreview] = React.useState(null)
+    const [previewLoading, setPreviewLoading] = React.useState(null)
+    const alive = React.useRef(true)
+    const load = React.useCallback(async () => {
+      setLoading(true); setError(null)
+      try {
+        const result = await apiRequest('/reports?limit=50')
+        if (alive.current) setData(result)
+      } catch (cause) {
+        if (alive.current) setError(translateError(cause, t))
+      } finally {
+        if (alive.current) setLoading(false)
+      }
+    }, [])
+    React.useEffect(() => { alive.current = true; load(); return () => { alive.current = false } }, [load])
+    const openPreview = async date => {
+      setPreviewLoading(date); setError(null)
+      try {
+        const result = await apiRequest(`/reports/markdown?date=${encodeURIComponent(date)}`)
+        setPreview(result)
+      } catch (cause) {
+        setError(translateError(cause, t))
+      } finally {
+        setPreviewLoading(null)
+      }
+    }
+    if (loading && !data) return React.createElement('div', { className: 'jlm-card' }, React.createElement('div', { className: 'jlm-loading', role: 'status' }, React.createElement(Spinner), t('loadingReports')))
+    return React.createElement('div', { role: 'tabpanel', id: 'jlm-panel-reports', 'aria-labelledby': 'jlm-tab-reports' },
+      error ? React.createElement(Alert, { kind: 'error' }, error) : null,
+      React.createElement('section', { className: 'jlm-card' },
+        React.createElement('div', { className: 'jlm-card-head' },
+          React.createElement('div', null, React.createElement('h2', { className: 'jlm-card-title' }, t('reports')), React.createElement('p', { className: 'jlm-card-desc' }, t('reportsDesc'))),
+          React.createElement(Button, { variant: 'secondary', className: 'jlm-btn--icon', icon: 'refresh', 'aria-label': t('refresh'), busy: loading, onClick: load })),
+        !data?.reports?.length ? React.createElement('p', { className: 'jlm-card-desc' }, t('reportsEmpty')) : React.createElement('ul', { className: 'jlm-report-list' }, data.reports.map(report => React.createElement('li', { className: 'jlm-report-row', key: report.name },
+          React.createElement('span', { className: 'jlm-report-date' }, report.date),
+          React.createElement('span', { className: 'jlm-report-name' }, report.name,
+            React.createElement('span', { className: 'jlm-report-type' }, report.type === 'summary' ? t('reportTypeSummary') : report.type === 'excel' ? t('reportTypeExcel') : t('reportTypeWord')),
+            React.createElement('span', { className: 'jlm-report-size' }, formatBytes(report.bytes))),
+          React.createElement('span', { className: 'jlm-report-action' }, report.type === 'summary'
+            ? React.createElement(Button, { variant: 'secondary', className: 'jlm-btn--small', icon: 'file', busy: previewLoading === report.date, onClick: () => preview?.report?.date === report.date ? setPreview(null) : openPreview(report.date) }, preview?.report?.date === report.date ? t('closePreview') : t('readSummary'))
+            : React.createElement('span', { className: 'jlm-report-note' }, t('reportNoPreview'))))))),
+      preview ? React.createElement('section', { className: 'jlm-preview', 'aria-label': t('previewTitle') },
+        React.createElement('div', { className: 'jlm-preview-head' },
+          React.createElement('h3', null, fill(t('summaryFor'), { date: preview.report.date })),
+          React.createElement(Button, { variant: 'ghost', className: 'jlm-btn--small', icon: 'close', onClick: () => setPreview(null) }, t('closePreview'))),
+        preview.truncated ? React.createElement(Alert, { kind: 'warn' }, fill(t('previewTruncated'), { count: preview.text.length })) : null,
+        React.createElement('pre', null, preview.text)) : null)
+  }
+
+  function JagaLamarApp({ t }) {
+    const [status, setStatus] = React.useState(null)
+    const [baseline, setBaseline] = React.useState(null)
+    const [draft, setDraft] = React.useState(null)
+    const [loading, setLoading] = React.useState(true)
+    const [refreshing, setRefreshing] = React.useState(false)
+    const [loadError, setLoadError] = React.useState(null)
+    const [notice, setNotice] = React.useState(null)
+    const [actionError, setActionError] = React.useState(null)
+    const [formError, setFormError] = React.useState(null)
+    const [busy, setBusy] = React.useState(null)
+    const [dialog, setDialog] = React.useState(null)
+    const [tab, setTab] = React.useState('overview')
+    const mounted = React.useRef(true)
+    const tabRefs = React.useRef({})
+    const noticeRef = React.useRef(null)
+    const actionErrorRef = React.useRef(null)
+    const [, setRevision] = React.useState(null)
+
+    const applySettingsResult = React.useCallback((result, { resetDraft = true } = {}) => {
+      const next = toDraft(result.settings)
+      setBaseline(next)
+      if (resetDraft) setDraft(cloneDraft(next))
+      if (typeof result.revision === 'string') setRevision(result.revision)
+    }, [])
+
+    const loadInitial = React.useCallback(async () => {
+      if (!mounted.current) return
+      setLoading(true); setLoadError(null)
+      try {
+        const [nextStatus, settingsResult] = await Promise.all([apiRequest('/status'), apiRequest('/settings')])
+        if (!mounted.current) return
+        setStatus(nextStatus)
+        applySettingsResult(settingsResult)
+      } catch (error) {
+        if (mounted.current) setLoadError(translateError(error, t))
+      } finally {
+        if (mounted.current) setLoading(false)
+      }
+    }, [applySettingsResult, t])
+
+    React.useEffect(() => {
+      mounted.current = true
+      loadInitial()
+      return () => { mounted.current = false }
+    }, [loadInitial])
+
+    React.useEffect(() => { if (notice) noticeRef.current?.focus?.() }, [notice])
+    React.useEffect(() => { if (actionError) actionErrorRef.current?.focus?.() }, [actionError])
+
+    const refreshStatus = React.useCallback(async () => {
+      setRefreshing(true)
+      try {
+        const next = await apiRequest('/status')
+        if (mounted.current) { setStatus(next); setLoadError(null) }
+      } catch (error) {
+        if (mounted.current) setLoadError(`${t('stale')} ${translateError(error, t)}`.trim())
+      } finally {
+        if (mounted.current) setRefreshing(false)
+      }
+    }, [t])
+
+    const runSignature = status?.plugin?.activeRun?.childPid ?? null
+    React.useEffect(() => {
+      if (!runSignature) return undefined
+      const timer = setInterval(() => { refreshStatus() }, 2000)
+      return () => clearInterval(timer)
+    }, [runSignature, refreshStatus])
+
+    const normalized = draft ? normalizedDraft(draft) : null
+    const baselineNormalized = baseline ? normalizedDraft(baseline) : null
+    const dirty = Boolean(normalized && baselineNormalized) && JSON.stringify(normalized) !== JSON.stringify(baselineNormalized)
+    const fieldErrors = React.useMemo(() => {
+      const map = {}
+      for (const item of formError?.errors || []) if (item?.field && !map[item.field]) map[item.field] = item.message
+      return map
+    }, [formError])
+
+    const changeDraft = changes => setDraft(previous => previous ? { ...previous, ...changes } : previous)
+    const switchTab = next => { setTab(next); setFormError(null) }
+
+    function apiErrorToForm(error) {
+      const code = error?.code
+      const errors = code === 'SETTINGS_INVALID' && Array.isArray(error?.details?.errors)
+        ? error.details.errors.filter(item => item && typeof item.field === 'string').map(item => ({ field: item.field, message: localizedFieldMessage(item.field, t) }))
+        : []
+      return { code, message: translateError(error, t, status?.policy?.maxPerDay ?? 5), errors }
+    }
+
+    async function reviewSettings() {
+      if (!draft || !baseline || busy) return
+      setNotice(null); setActionError(null); setFormError(null)
+      const policy = status?.policy?.maxPerDay ?? 5
+      const errors = validateDraft(draft, policy, t)
+      if (errors.length) {
+        setFormError({ message: t('validationSummary'), errors })
+        return
+      }
+      setBusy('plan')
+      try {
+        const patch = changedDraftFields(draft, baseline)
+        const plan = await apiRequest('/settings/plan', { method: 'POST', body: { patch } })
+        if (!plan.changes?.length) { setNotice({ kind: 'info', message: t('noChanges') }); return }
+        setDialog({ kind: 'settings', plan, patch, revision: plan.revision })
+      } catch (error) {
+        setFormError(apiErrorToForm(error))
+      } finally {
+        if (mounted.current) setBusy(null)
+      }
+    }
+
+    async function saveSettings(patch, expectedRevision) {
+      setBusy('applySettings'); setActionError(null); setNotice(null)
+      try {
+        const result = await apiRequest('/settings/apply', { method: 'POST', body: { patch, expectedRevision, confirm: true } })
+        setDialog(null)
+        applySettingsResult(result)
+        setFormError(null)
+        setNotice({ kind: 'success', message: result.applied === false ? t('noChanges') : t('saved') })
+        refreshStatus()
+      } catch (error) {
+        setDialog(null)
+        setFormError(apiErrorToForm(error))
+        if (error?.code === 'SETTINGS_STALE') {
+          try {
+            const latest = await apiRequest('/settings')
+            if (mounted.current) applySettingsResult(latest, { resetDraft: false })
+          } catch {}
+        }
+      } finally {
+        if (mounted.current) setBusy(null)
+      }
+    }
+
+    async function performControl(action, confirm) {
+      setBusy(action); setActionError(null); setNotice(null); setFormError(null)
+      try {
+        const result = await apiRequest('/control', { method: 'POST', body: { action, confirm: Boolean(confirm) } })
+        setDialog(null)
+        setStatus(previous => previous ? { ...previous, plugin: { ...previous.plugin, state: result.state } } : previous)
+        setNotice({ kind: 'success', message: action === 'pause' ? t('pauseDone') : t('resumeDone') })
+        refreshStatus()
+      } catch (error) {
+        setDialog(null)
+        setActionError({ context: 'control', message: translateError(error, t, status?.policy?.maxPerDay ?? 5) })
+      } finally {
+        if (mounted.current) setBusy(null)
+      }
+    }
+
+    function confirmDialog() {
+      if (!dialog || busy) return
+      if (dialog.kind === 'resume') performControl('resume', true)
+      else if (dialog.kind === 'settings') saveSettings(dialog.patch, dialog.revision)
+    }
+
+    const tabs = [['overview', t('overview')], ['preferences', t('preferences')], ['limits', t('limits')], ['reports', t('reports')]]
+    const onTabKeyDown = event => {
+      const index = tabs.findIndex(item => item[0] === tab)
+      let next = null
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length
+      else if (event.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length
+      else if (event.key === 'Home') next = 0
+      else if (event.key === 'End') next = tabs.length - 1
+      if (next === null) return
+      event.preventDefault()
+      const id = tabs[next][0]
+      switchTab(id)
+      tabRefs.current[id]?.focus()
+    }
+
+    const plugin = status?.plugin
+    const paused = plugin?.state?.paused ?? true
+    const active = plugin?.activeRun
+    const policy = status?.policy?.maxPerDay ?? 5
+    const maxDraft = numeric(draft?.maxPerDay)
+    const maxForTarget = Number.isInteger(maxDraft) && maxDraft >= 0 ? maxDraft : policy
+
+    let content = null
+    if (!loading && !status && loadError) content = React.createElement('section', { className: 'jlm-card jlm-empty-state', role: 'alert' },
+      React.createElement('div', { className: 'jlm-state-icon' }, React.createElement(Glyph, { name: 'alert', size: 22 })),
+      React.createElement('p', null, loadError), React.createElement(Button, { variant: 'secondary', icon: 'refresh', onClick: loadInitial }, t('retry')))
+    if (status) {
+      if (tab === 'overview') content = React.createElement(OverviewTab, {
+        t, status, busy,
+        onReviewActivation: () => setDialog({ kind: 'resume' }),
+        onPause: () => performControl('pause', false),
+        onViewReports: () => switchTab('reports'),
+      })
+      if (tab === 'preferences' || tab === 'limits') {
+        const idPrefix = 'jlm-field'
+        const err = field => fieldErrors[field]
+        let fields
+        if (tab === 'preferences') {
+          fields = [
+            React.createElement(TagEditor, {
+              key: 'keywords', t, id: `${idPrefix}-keywords`, label: t('fieldKeywords'), hint: t('hintKeywords'),
+              values: draft?.keywords || [], onChange: values => changeDraft({ keywords: values }), addLabel: t('addKeyword'),
+              inputLabel: t('inputKeyword'), removeTemplate: t('removeKeyword'), error: err('keywords'), disabled: Boolean(busy),
+            }),
+            React.createElement(TagEditor, {
+              key: 'areas', t, id: `${idPrefix}-areas`, label: t('fieldAreas'), hint: t('hintAreas'),
+              values: draft?.areas || [], onChange: values => changeDraft({ areas: values }), addLabel: t('addArea'),
+              inputLabel: t('inputArea'), removeTemplate: t('removeArea'), error: err('areas'), disabled: Boolean(busy),
+            }),
+            React.createElement(TextField, {
+              key: 'center', t, id: `${idPrefix}-areaSearchCenters`, label: t('fieldCenter'), hint: t('hintCenter'),
+              value: draft?.center ?? '', onChange: value => changeDraft({ center: value }), error: err('areaSearchCenters'), disabled: Boolean(busy),
+            }),
+            React.createElement(TextField, {
+              key: 'expected', t, id: `${idPrefix}-expectedSalary`, label: t('fieldExpected'), hint: t('hintExpected'), type: 'number', min: 1, step: 100000,
+              value: draft?.expectedSalary ?? '', onChange: value => changeDraft({ expectedSalary: value }), error: err('expectedSalary'), disabled: Boolean(busy),
+            }),
+            React.createElement(TextField, {
+              key: 'score', t, id: `${idPrefix}-minScore`, label: t('fieldMinScore'), hint: t('hintMinScore'), type: 'number', min: 0, max: 10, step: 1,
+              value: draft?.minScore ?? '', onChange: value => changeDraft({ minScore: value }), error: err('minScore'), disabled: Boolean(busy),
+            }),
+            React.createElement(TextField, {
+              key: 'listed', t, id: `${idPrefix}-minListedSalary`, label: t('fieldMinListed'), hint: t('hintMinListed'), type: 'number', min: 0, step: 100000,
+              value: draft?.minListedSalary ?? '', onChange: value => changeDraft({ minListedSalary: value }), error: err('minListedSalary'), disabled: Boolean(busy),
+            }),
+          ]
+        } else {
+          fields = [
+            React.createElement(StepperField, {
+              key: 'max', t, id: `${idPrefix}-maxPerDay`, label: t('fieldMax'), hint: fill(t('hintMax'), { policy }),
+              value: draft?.maxPerDay ?? '', min: 0, max: policy, error: err('maxPerDay'), disabled: Boolean(busy),
+              onChange: value => {
+                const next = numeric(value)
+                const changes = { maxPerDay: value }
+                if (Number.isInteger(next) && numeric(draft?.minPerDay) > next) changes.minPerDay = String(Math.max(0, next))
+                changeDraft(changes)
+              },
+            }),
+            React.createElement(StepperField, {
+              key: 'min', t, id: `${idPrefix}-minPerDay`, label: t('fieldMin'), hint: fill(t('hintMin'), { max: maxForTarget }),
+              value: draft?.minPerDay ?? '', min: 0, max: maxForTarget, error: err('minPerDay'), disabled: Boolean(busy),
+              onChange: value => changeDraft({ minPerDay: value }),
+            }),
+          ]
+        }
+        content = React.createElement('div', { role: 'tabpanel', id: `jlm-panel-${tab}`, 'aria-labelledby': `jlm-tab-${tab}` },
+          React.createElement(SettingsEditor, {
+            t, title: tab === 'preferences' ? t('preferencesTitle') : t('limitsTitle'),
+            description: tab === 'preferences' ? t('preferencesDesc') : t('limitsDesc'),
+            error: formError, dirty, busy, onReview: reviewSettings,
+            onDiscard: () => { setDraft(baseline ? cloneDraft(baseline) : null); setFormError(null); setNotice(null) },
+          }, fields),
+          React.createElement('p', { className: 'jlm-hint', style: { marginTop: '14px' } }, tab === 'preferences' ? t('applyLimitations') : t('backupNote')))
+      }
+      if (tab === 'reports') content = React.createElement(ReportsTab, { t })
+    }
+
+    return React.createElement('div', { className: 'jlm-page' },
+      React.createElement('div', { className: 'jlm-shell' },
+        React.createElement('header', { className: 'jlm-header' },
+          React.createElement('div', { className: 'jlm-brand' },
+            React.createElement('div', { className: 'jlm-brandmark' }, React.createElement(Glyph, { name: 'shield', size: 24 })),
+            React.createElement('div', null, React.createElement('h1', null, t('panel')), React.createElement('p', { className: 'jlm-tagline' }, t('tagline')))),
+          React.createElement('div', { className: 'jlm-header-side' },
+            status ? React.createElement('span', { className: 'jlm-pill' }, React.createElement('span', { className: `jlm-dot ${active ? 'jlm-dot--busy' : paused ? 'jlm-dot--paused' : 'jlm-dot--active'}`, 'aria-hidden': 'true' }), paused ? t('statusPaused') : t('statusActive')) : null,
+            React.createElement(Button, { variant: 'ghost', className: 'jlm-btn--icon', icon: 'refresh', 'aria-label': t('refresh'), title: t('refresh'), busy: refreshing, disabled: Boolean(busy) || loading, onClick: refreshStatus }))),
+
+        notice ? React.createElement(Alert, { kind: notice.kind, alertRef: noticeRef }, notice.message) : null,
+        actionError ? React.createElement(Alert, { kind: 'error', title: t('controlFailed'), alertRef: actionErrorRef }, actionError.message) : null,
+        loadError && status ? React.createElement(Alert, { kind: 'warn' }, loadError) : null,
+
+        status ? React.createElement('div', { className: 'jlm-tabs', role: 'tablist', 'aria-label': t('sections') }, tabs.map(([id, label]) => React.createElement('button', {
+          key: id, type: 'button', role: 'tab', id: `jlm-tab-${id}`, className: 'jlm-tab', 'aria-selected': tab === id ? 'true' : 'false', 'aria-controls': `jlm-panel-${id}`,
+          tabIndex: tab === id ? 0 : -1, ref: node => { tabRefs.current[id] = node }, onClick: () => switchTab(id), onKeyDown: onTabKeyDown,
+        }, label, (id === 'preferences' || id === 'limits') && dirty ? React.createElement('span', { className: 'jlm-dirty-dot', role: 'img', 'aria-label': t('draftDirty') }) : null))) : null,
+
+        loading && !status ? React.createElement('div', { className: 'jlm-loading', role: 'status' }, React.createElement(Spinner), t('loading')) : content,
+
+        status ? React.createElement('footer', { className: 'jlm-footer' },
+          React.createElement('span', null, fill(t('footer'), { plugin: 'JagaLamar', version: plugin?.version ?? '', skill: plugin?.skill?.displayName ?? 'Job-Hunting-Agent', state: t('engineConnected') })),
+          React.createElement('span', null, `Ruang Kendali · ${plugin?.version ?? ''}`)) : null,
+
+        dialog ? React.createElement(Modal, {
+          t, title: dialog.kind === 'resume' ? t('resumeTitle') : t('changesTitle'),
+          description: dialog.kind === 'resume' ? t('resumeDesc') : t('changesDesc'),
+          onClose: () => { if (!busy) setDialog(null) }, onConfirm: confirmDialog,
+          confirmLabel: dialog.kind === 'resume' ? t('activate') : t('saveChanges'),
+          busy: busy === 'resume' || busy === 'applySettings', busyLabel: dialog.kind === 'resume' ? t('activating') : t('saving'),
+        }, dialog.kind === 'settings' ? React.createElement(React.Fragment, null,
+          React.createElement('div', { className: 'jlm-dialog-changes' }, dialog.plan.changes.map(change => React.createElement('div', { className: 'jlm-change', key: change.field },
+            React.createElement('p', { className: 'jlm-change-name' }, fieldName(change.field, t)),
+            React.createElement('div', { className: 'jlm-change-values' },
+              React.createElement('span', { className: 'jlm-before' }, `${t('changeFrom')}: ${formatChangeValue(change.before, t)}`),
+              React.createElement('span', { 'aria-hidden': 'true' }, '→'),
+              React.createElement('span', { className: 'jlm-after' }, `${t('changeTo')}: ${formatChangeValue(change.after, t)}`))))),
+          React.createElement('p', { className: 'jlm-dialog-note' }, t('backupNote'))) : null) : null))
+  }
+
+  window.__ModuleLoader__.load({
+    id: 'dsh-jagalamar',
+    factory(require) {
+      React = require('react')
+      const exports = {}
+      exports.name = NS
+      exports.inject = ['slots', 'locale']
+      exports.apply = function apply(ctx) {
+        ctx.effect(() => {
+          const style = document.createElement('style')
+          style.dataset.plugin = NS
+          style.textContent = CSS
+          document.head.appendChild(style)
+          return () => style.remove()
+        }, 'jagalamar: Ruang Kendali styles')
+        ctx.effect(() => ctx.locale.register(NS, { en: EN }), 'jagalamar: Ruang Kendali dictionary')
+        const t = ctx.locale.bind(NS)
+        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist', id: PANEL_ID, order: 12, label: () => t('panel'), locale: NS,
+        }, function JagaLamarPanelIcon({ size }) {
+          return React.createElement(Glyph, { name: 'shield', size: size ?? 18 })
+        }))
+        ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main', key: PANEL_ID, locale: NS,
+        }, function JagaLamarPanel() {
+          return React.createElement(JagaLamarApp, { t })
+        }))
+      }
+      return exports
+    },
+  })
+})()

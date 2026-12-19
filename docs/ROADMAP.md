@@ -23,7 +23,7 @@ This roadmap follows the internal design record v1.3 and public whitepaper v1.1.
 - [x] Installed into the owner's desktop profile and verified read-only against the real engine.
 - [x] New DSH daily automation task authored for the replacement path, with legacy tasks left off.
 
-## M2 · Trusted controls and reporting v0.2.0 · current
+## M2 · Trusted controls and reporting v0.2.0 · completed baseline
 
 - [x] Checkpoint-aware in-flight pause for `jagalamar_run`: the bridge reads the plugin gate at engine checkpoints, raises the engine's normal pause exception, and reports `stoppedByPause`; grace expiry force-stops the process tree and reports `forcedStop`.
 - [x] `jagalamar_reports`: list recognizable local Markdown/Excel/Word reports by date/type/size and read dated or latest Markdown summaries; binary documents stay for normal present/document tools.
@@ -33,16 +33,21 @@ This roadmap follows the internal design record v1.3 and public whitepaper v1.1.
 - [ ] Settings restore from backup via a new draft and review; never silent rollback.
 - [ ] Windows Task preflight tests on a copied fixture and explicit operator diagnostics.
 
-## M3 · Ruang Kendali v1
+## M3 · Ruang Kendali v1 in v0.3.0 · current
 
 Build the actual DSH client UI, not a mock:
 
-- Native DSH slot/panel using host theme tokens and locale; no iframe or raw host DOM.
-- Ringkasan: plugin and legacy state, active run, progress to target/ceiling, next schedule, recent report/files.
-- Preferensi: keyword chips, supported job filters, location centers/areas, salary, draft badge, before/after review.
-- Batas harian: min/max steppers, hard policy ceiling, explanatory examples.
-- Validation summary with focus management, inline errors, no color-only status, keyboard and screen-reader labels.
-- Preference changes only via draft → review → apply; never resume automation from a settings action.
+- [x] Native DSH `main` panel and `sidebar.panellist` entry using Host theme tokens and the locale service; no iframe, Harness Client package import, or raw host DOM.
+- [x] Ringkasan: plugin and legacy state, active-run status, progress to target/ceiling, the DSH task when exposed by the Host, and the latest report date.
+- [x] Preferensi: keyword and location chips, one search center, supported salary/score fields, shared draft indicator, and before/after review.
+- [x] Batas harian: min/max steppers, hard policy ceiling, target explanation, and minimum clamping when the ceiling drops.
+- [x] Validation summary with focus management, inline errors, `aria-invalid`, field links, text plus shape status labels, keyboard-operable tabs and steppers, labelled dialogs with a focus trap, and reduced-motion CSS.
+- [x] Preference changes only via draft → review → apply; saving never resumes automation. Activation has its own confirmation and cannot start a run.
+- [x] Optimistic review protection: the plan returns a config revision, the browser sends only dirty fields with that revision, and apply rejects a changed config as `SETTINGS_STALE` without overwriting it. The panel keeps the draft and reloads the latest baseline for another review.
+- [x] Settings views expose matching `tabpanel` relationships. Discard and successful actions move focus to a stable heading or status notice. Errors use localized panel copy and action-specific headings instead of raw Host messages, and initial-load retry re-fetches inside the panel without reloading DSH.
+- [x] Authenticated browser routes share the Host operations; owner, client-header, Origin, method, body-size, confirmation, and stale-review checks covered by tests.
+- [x] Live local review in dark and light themes against the real engine and report files. Only drafts and read-only previews were exercised; no live save, activation, browser run, or application.
+- [ ] Dedicated Aktivitas history and Aturan lanjutan views. The overview shows active-run state and the Preferences tab links unsupported advanced capabilities to the roadmap.
 
 ## M4 · Engine capabilities behind the remaining controls
 

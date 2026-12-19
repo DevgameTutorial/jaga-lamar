@@ -13,6 +13,10 @@ Gunakan hanya tool milik plugin ini untuk mengatur dan menjalankan otomasi:
 
 Jangan menjalankan `bot.py`, `automation_control.py`, `verify.py`, atau `report.py` langsung lewat shell untuk menggantikan tool tersebut. Jangan membaca atau menampilkan data identitas pribadi dari `config.json`.
 
+## Ruang Kendali
+
+Dashboard **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Panel itu memakai operasi Host yang sama dengan tool: Ringkasan, Preferensi, Batas harian, dan Laporan. Arahkan pemilik ke sidebar bila ia ingin melihat atau menyunting lewat panel. Jangan mengklaim telah mengeklik panel atau menyimpan draf di sana; sebagai agen, gunakan tool untuk tindakan yang diminta dan laporkan hasil dari tool.
+
 ## Batas wewenang
 
 - **JagaLamar** adalah plugin; **Job-Hunting-Agent** adalah skill di dalamnya; `jobstreet-auto` tetap mesin eksekutor.
@@ -34,7 +38,7 @@ Jangan menjalankan `bot.py`, `automation_control.py`, `verify.py`, atau `report.
 2. Bacalah `plugin.state.paused`, `plugin.activeRun`, `engine.legacy.quiescent`, `effectiveQuota`, `config`, dan `reports`.
 3. Rute permintaan pemilik:
    - Status, kuota, jadwal, alasan gagal, atau laporan → laporkan dari status; tidak perlu izin tambahan.
-   - Atur preferensi → gunakan `jagalamar_settings`: `get`, lalu `plan`, lalu `apply` setelah konfirmasi.
+   - Atur preferensi → gunakan `jagalamar_settings`: `get`, lalu `plan`, lalu `apply` setelah konfirmasi. Sertakan `expectedRevision` dari hasil `plan`; bila hasilnya `SETTINGS_STALE`, jangan paksa simpan, buat `plan` baru dari konfigurasi terbaru lalu minta tinjauan ulang.
    - Jeda → `jagalamar_control` dengan `action=pause`.
    - Aktifkan kembali → `jagalamar_control` dengan `action=resume`, `confirm: true`.
    - Lihat kandidat → `jagalamar_run` mode `preview`, `confirm: true`.
@@ -57,6 +61,7 @@ Jangan menjalankan `bot.py`, `automation_control.py`, `verify.py`, atau `report.
 - **Target tidak tercapai:** sampaikan kekurangan apa adanya. Jangan menaikkan kuota, melonggarkan skor, melamar lowongan di luar kriteria, atau mengubah preferensi tanpa permintaan pemilik.
 - **Error `LEGACY_AUTOMATION_ACTIVE`:** automation lama masih aktif atau berjalan. Jangan mengeksekusi paksa. Jelaskan bahwa Windows Task lama harus nonaktif dan state lama dijeda.
 - **Error `POLICY_CEILING`:** tolak kenaikan di atas plafon plugin. Jangan menyunting file untuk menembusnya.
+- **Error `SETTINGS_STALE`:** konfigurasi berubah setelah rencana ditinjau. Tidak ada perubahan yang ditulis. Jangan mengulang `apply` dengan revisi lama; panggil `get` dan `plan` lagi, tampilkan selisih terbaru, lalu minta pemilik meninjau ulang.
 
 ## Aturan persetujuan
 

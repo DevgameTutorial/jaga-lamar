@@ -2,9 +2,9 @@
 
 **Guarded JobStreet application automation for DeepSeek Harness.**
 
-JagaLamar is a Host-only DSH bundle. It registers the runtime skill **Job-Hunting-Agent** and four tools that let the agent inspect, control, configure, and run an existing local [`jobstreet-auto`](../jobstreet-auto) engine without turning the conversation into an unguarded button marked “send”.
+JagaLamar is a DSH bundle with a Host half and a native browser panel. It registers the runtime skill **Job-Hunting-Agent**, six tools, and the Ruang Kendali dashboard for an existing local [`jobstreet-auto`](../jobstreet-auto) engine. The tools let the agent inspect, control, configure, and run that engine without turning the conversation into an unguarded button marked “send”.
 
-The plugin is real and installable. Version **0.2.0** is the installed Host foundation with checkpoint-aware pause, local reporting access, and read-only site verification. It is not the finished public release. The Ruang Kendali client UI described in the concept papers is not implemented yet; see [docs/ROADMAP.md](docs/ROADMAP.md).
+The plugin is real and installable. Version **0.3.0** adds the native Ruang Kendali panel to the Host foundation: checkpoint-aware pause, local reporting access, and read-only site verification. It is not the finished public release; see [docs/ROADMAP.md](docs/ROADMAP.md) for the remaining engine capabilities and release checks.
 
 ## Names and identifiers
 
@@ -16,9 +16,9 @@ The plugin is real and installable. Version **0.2.0** is the installed Host foun
 
 `Job-Hunting-Agent` remains the display name. Call `skill` with `name: "job-hunting-agent"`.
 
-## What v0.2 installs
+## What v0.3 installs
 
-The bundle inserts one Host plugin row `jagalamar` and registers:
+The bundle inserts one Host plugin row `jagalamar`, loads its client half into the DSH web shell, and registers:
 
 | Tool | Purpose |
 |---|---|
@@ -31,12 +31,29 @@ The bundle inserts one Host plugin row `jagalamar` and registers:
 
 The runtime skill is registered under `job-hunting-agent` with both model and user invocation enabled. It instructs the agent to use only these plugin tools and to ask for explicit confirmation before any consequential mode.
 
-## Safety model in v0.2
+## Ruang Kendali
+
+Select **JagaLamar** in the DSH sidebar. The main panel is a native client-slot plugin styled with Host theme tokens, so it follows light and dark themes. Its strings come from the Host locale service.
+
+| Tab | What it shows and does |
+|---|---|
+| Overview | Plugin gate and pause/activation action, today's sent count against hard ceiling and target, retired automation status, the DSH daily task when the Host exposes one, and the latest report date. |
+| Preferences | Editable keyword and accepted-location chips, one search center, expected salary, minimum score, and minimum listed salary. Changes stay in a local draft. |
+| Daily limits | Hard daily ceiling and minimum target steppers. The ceiling cannot rise above the policy limit; lowering it clamps a higher minimum. |
+| Reports | Lists local Markdown, Excel, and Word reports from the engine. Reads a Markdown summary in a preview card. Binary files stay available through the agent as file cards. |
+
+Preferences and limits share one draft. **Review changes** validates locally, sends only fields that differ from the loaded baseline, asks the Host for a plan, and shows a before/after dialog. That plan returns a config revision. **Save changes** sends `confirm: true` and the reviewed revision only from that dialog. The Host backs up the old config and replaces it atomically. If the config changed after review, the save returns `SETTINGS_STALE`; the panel keeps the draft, reloads the latest baseline, and asks for another review. Discard restores the baseline and moves focus to the stable form heading. Invalid fields produce a focused error summary, inline errors, `aria-invalid`, and field links.
+
+Pause is protective and available directly on Overview when the gate is active. Activation opens a confirmation dialog that explains the consequence and cannot proceed if legacy automation is not quiescent or a run is active. The dialog traps Tab focus, closes on Escape or Cancel when idle, and returns focus to the invoking control when that control is still available. Successful gate changes and saves move focus to the status notice so keyboard and screen-reader users hear the result. No run or submit button is exposed in the panel; actual sending remains with confirmed agent tools.
+
+Browser requests go to authenticated Host routes under `/jagalamar/api/`. They require a live owner Peer through the Host's default admission, a custom `x-jagalamar-client` header, and matching Origin or same-site fetch metadata. They call the same Host functions as the tools. There is no second settings or pause implementation in the browser.
+
+## Safety model in v0.3
 
 - **Fail-safe gate.** Missing, unreadable, or invalid plugin state means paused. A fresh install is paused until the owner explicitly resumes it.
 - **Legacy automation remains untouched and off.** The old Windows Task and its state file are never enabled or modified by the plugin. `jagalamar_run` and `resume` refuse unless the old state is paused, the old task is disabled, and no old bot process is running.
 - **Plugin-scoped bridge.** Only the Python bridge process neutralizes the old in-process gate after verifying legacy quiescence. That lets the old engine run as the new executor while the old scheduler stays retired. The bridge does not modify the legacy state file or task.
-- **Confirmation at the point of impact.** `apply`, `dry_run`, and even read-only-site `preview` require `confirm: true`; every mode opens a browser. The tool rejects missing confirmation.
+- **Confirmation at the point of impact.** `apply`, `dry_run`, and even read-only-site `preview` require `confirm: true`; every mode opens a browser. The tool rejects missing confirmation. The panel confirms activation and preference saves with dialogs and never calls a run mode.
 - **Hard daily cap.** `apply` passes `min(requestedLimit, remainingEffectiveQuota)`. Effective quota is `min(config.max_per_day, policyMaxPerDay)` with default policy ceiling **5/day**. A full quota returns `QUOTA_FULL`.
 - **Target is not a guarantee.** `min_per_day` is stored as a target and reported as reached/shortfall. It never relaxes filters and never authorizes extra applications beyond the ceiling.
 - **Atomic preferences.** `settings apply` validates first, backs up the old config under the plugin state directory, replaces `config.json` atomically, and records an audit entry. Failure leaves old settings intact. It never resumes automation.
@@ -45,7 +62,7 @@ The runtime skill is registered under `job-hunting-agent` with both model and us
 
 - **Checkpoint-aware pause.** `jagalamar_control action=pause` closes the plugin gate immediately and signals an in-flight bridge. The existing engine checks that plugin gate at its safe checkpoints and raises its normal pause exception before the next search or submission step. The bridge catches it and reports `stoppedByPause: true`. If the process does not reach a checkpoint within `pauseGraceMs` (default 45 seconds), the plugin force-terminates its process tree and reports `forcedStop: true`. An application already in the final submit round may have completed; verify evidence instead of assuming zero sent.
 
-Version 0.2 covers the normal run action and its checkpoint-aware pause. A separate browser-only `verify.py` process does not expose checkpoints; pausing it closes the gate for new work and falls back to the same grace-period process-tree stop.
+Version 0.3 covers the normal run action and its checkpoint-aware pause. A separate browser-only `verify.py` process does not expose checkpoints; pausing it closes the gate for new work and falls back to the same grace-period process-tree stop.
 
 ## Prerequisites
 
@@ -91,20 +108,20 @@ Typical read-only request:
 
 The agent loads `job-hunting-agent`, calls `jagalamar_status`, and answers from the structured status. It does not need to open a browser.
 
-Tunable preferences in v0.2:
+Tunable preferences in v0.3:
 
 | Request field | Engine mapping | Notes |
 |---|---|---|
 | `keywords` | `keywords` | At least one; whitespace-normalized and deduplicated. |
 | `areas` | `areas` | Location text fragments, at least one. |
-| `areaSearchCenters` | `area_search_centers` | Exactly one city on v0.2; the engine still uses the first center. |
+| `areaSearchCenters` | `area_search_centers` | Exactly one city on v0.3; the engine still uses the first center. |
 | `expectedSalary` | `expected_salary` | Monthly rupiah. |
 | `maxPerDay` | `max_per_day` | 0 through `policyMaxPerDay` (5). |
 | `minPerDay` | `min_per_day` | 0 through `maxPerDay`; reporting target only. |
 | `minScore` | `selection.min_score` | 0 through 10. |
 | `minListedSalary` | `selection.min_listed_salary` | Monthly rupiah; listed salary below this is skipped by the engine. |
 
-Structured work type, work arrangement, excluded areas, multi-center search, and the Ruang Kendali UI are intentionally not exposed yet. See the roadmap.
+Structured employment type, work arrangement, excluded areas, multi-center search, and the advanced-rules tab are not exposed yet. The Ruang Kendali form states this beside the supported fields. See the roadmap.
 
 ## Daily task replacement
 
@@ -127,12 +144,14 @@ From the repository root:
 
 ```powershell
 node --check index.js
+node --check client.js
 node --check src/core.js
+node --check src/ui-api.js
 python -m py_compile runtime/jagamalar_bridge.py
 node --test
 ```
 
-The test suite uses a fake engine fixture and never opens JobStreet or sends a real application. Read-only `jagalamar_status` can be exercised against the real engine without opening a browser.
+The test suite uses a fake engine fixture and never opens JobStreet or sends a real application. It covers the Host tools, bridge, and authenticated Ruang Kendali routes. Read-only `jagalamar_status` can be exercised against the real engine without opening a browser.
 
 ## Privacy
 
@@ -140,7 +159,7 @@ The repo excludes `.env`, credentials, cookies, browser profiles, personal confi
 
 ## Status and distribution
 
-Version 0.2.0 is the current Host foundation. No remote, npm publication, or GitHub push has been performed. Public release remains gated on the roadmap, tests, documentation accuracy, and owner approval.
+Version 0.3.0 is the current local build. No remote, npm publication, or GitHub push has been performed. Public release remains gated on the roadmap, tests, documentation accuracy, and owner approval.
 
 ## License
 

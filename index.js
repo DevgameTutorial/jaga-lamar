@@ -1,9 +1,10 @@
 /**
- * JagaLamar — Host-only DeepSeek Harness plugin.
+ * JagaLamar — DeepSeek Harness Host half.
  *
  * Registers one runtime skill (canonical kebab-case id `job-hunting-agent`,
- * displayed as Job-Hunting-Agent) and four explicit-confirmation tools.
- * No client bundle or third-party module is required.
+ * displayed as Job-Hunting-Agent), six explicit-confirmation tools, and the
+ * authenticated HTTP surface used by the native Ruang Kendali client panel.
+ * The browser half lives in client.js and imports no Harness Client package.
  */
 
 import { readFileSync } from 'node:fs'
@@ -12,9 +13,10 @@ import {
   JagaLamarError, PLUGIN_NAME, PLUGIN_VERSION, SKILL_DISPLAY_NAME, SKILL_ID,
   control, getStatus, normalizeConfig, reports, runAutomation, settings, skillFilePath, verifySite,
 } from './src/core.js'
+import { registerUiRoutes } from './src/ui-api.js'
 
 export const name = 'jagalamar'
-export const inject = ['tools', 'skills']
+export const inject = ['tools', 'skills', 'webServer']
 
 const TEXT_OUTPUT = {
   schema: {
@@ -72,12 +74,13 @@ export function createTools(options, logger) {
 
   const settingsTool = {
     name: 'jagalamar_settings',
-    description: 'Read, plan, or atomically apply supported JagaLamar preferences. get returns sanitized settings (no identity/contact fields). plan validates one patch and shows before/after without writing. apply writes the same patch only with confirm:true, creates a backup, and never activates the plugin or sends applications. Supported fields: keywords[], areas[], areaSearchCenters[] (one city on v0.1), expectedSalary (IDR), maxPerDay (0..policy ceiling), minPerDay (0..max, target/reporting only), minScore, minListedSalary.',
+    description: 'Read, plan, or atomically apply supported JagaLamar preferences. get returns sanitized settings (no identity/contact fields) plus a config revision. plan validates one patch and shows before/after without writing and returns that revision. apply writes the same patch only with confirm:true, creates a backup, and never activates the plugin or sends applications. Pass expectedRevision from the reviewed plan to reject a save if the config changed after review. Supported fields: keywords[], areas[], areaSearchCenters[] (one city on v0.2), expectedSalary (IDR), maxPerDay (0..policy ceiling), minPerDay (0..max, target/reporting only), minScore, minListedSalary.',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['get', 'plan', 'apply'], description: 'get = read; plan = validate a draft; apply = write after explicit confirmation.' },
         confirm: { type: 'boolean', description: 'Required true only for action=apply.' },
+        expectedRevision: { type: 'string', description: 'Optional config revision returned by the reviewed plan; apply refuses if the live config changed.' },
         keywords: { type: 'array', items: { type: 'string' }, description: 'Desired search roles/keywords.' },
         areas: { type: 'array', items: { type: 'string' }, description: 'Accepted job-location text fragments.' },
         areaSearchCenters: { type: 'array', items: { type: 'string' }, description: 'One search-center city on v0.1.' },
@@ -154,16 +157,36 @@ export function apply(ctx, rawConfig = {}) {
 
   const skillFile = skillFilePath()
   const content = readFileSync(skillFile, 'utf8')
-  const description = 'Use Job-Hunting-Agent (canonical skill id job-hunting-agent) through the JagaLamar plugin for JobStreet application automation: check guarded status, preview candidates, dry-run the real form without submitting, pause or resume the plugin gate, tune supported preferences, and send within quota only with explicit confirmation.'
+  const description = 'Use Job-Hunting-Agent (canonical skill id job-hunting-agent) through the JagaLamar plugin for JobStreet application automation: check guarded status, preview candidates, dry-run the real form without submitting, pause or resume the plugin gate, tune supported preferences, read reports, verify evidence, and send within quota only with explicit confirmation. Ruang Kendali is the matching sidebar dashboard.'
   ctx.skills.register({
     name: SKILL_ID,
     description,
-    whenToUse: 'Load when the user asks about JagaLamar or Job-Hunting-Agent, JobStreet Auto Apply status, candidates, preview, dry-run, pause/resume, preference changes, or daily guarded application runs.',
+    whenToUse: 'Load when the user asks about JagaLamar, Ruang Kendali, Job-Hunting-Agent, JobStreet Auto Apply status, candidates, preview, dry-run, pause/resume, preference changes, reports, verification, or daily guarded application runs.',
     content,
     source: 'custom',
     path: skillFile,
     resourceBase: { kind: 'directory', path: path.dirname(skillFile) },
     invocation: { modelInvocable: true, userInvocable: true },
   })
+
+  async function readSchedule() {
+    const schedule = ctx.get?.('schedule')
+    if (!schedule || typeof schedule.catalog !== 'function') return null
+    const rows = await schedule.catalog()
+    if (!Array.isArray(rows)) return null
+    const row = rows.find(item => typeof item?.title === 'string' && item.title.toLowerCase().includes('jagalamar'))
+    if (!row) return null
+    return {
+      id: row.id,
+      title: row.title,
+      status: row.status ?? null,
+      scheduledAt: row.scheduledAt ?? null,
+      scheduledAtLocal: row.scheduledAtLocal ?? null,
+    }
+  }
+
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => registerUiRoutes(ctx, options, { readSchedule }), 'jagalamar: Ruang Kendali routes')
+  }
   ctx.logger?.info?.(`[jagalamar] ${PLUGIN_NAME} ${PLUGIN_VERSION}: registered ${tools.map(tool => tool.name).join(', ')} and skill ${SKILL_DISPLAY_NAME} (${SKILL_ID}); gate=${options.stateDir}`)
 }

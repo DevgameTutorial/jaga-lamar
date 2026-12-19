@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { apply } from '../index.js'
+import { buildUiRoutes, UI_CLIENT_VALUE, UI_ORIGIN_HEADER, UI_API_PREFIX } from '../src/ui-api.js'
 import {
   JagaLamarError, SKILL_ID, control, getStatus, normalizeConfig, readPluginState, readRunLock, reports, runAutomation, settings, verifySite,
 } from '../src/core.js'
@@ -45,9 +47,13 @@ test('registers six unique Host tools and the kebab-case runtime skill', async (
   try {
     const tools = new Map()
     const skills = []
+    const routes = []
     const ctx = {
       tools: { register(tool) { tools.set(tool.name, tool); return () => {} } },
       skills: { register(skill) { skills.push(skill); return () => {} } },
+      webServer: { getOrigin: () => 'http://127.0.0.1:53668', register(route) { routes.push(route); return () => {} } },
+      effect(fn) { return fn() },
+      get() { return undefined },
       logger: { info() {}, warn() {} },
     }
     apply(ctx, { engineDir: env.engineDir, stateDir: env.stateDir })
@@ -59,6 +65,9 @@ test('registers six unique Host tools and the kebab-case runtime skill', async (
     assert.match(skills[0].content, /jagalamar_run/)
     assert.match(skills[0].content, /jagalamar_reports/)
     assert.equal(skills[0].invocation.modelInvocable, true)
+    assert.equal(routes.length, 7)
+    assert.ok(routes.every(route => route.auth === 'required' && route.kind === 'exact'))
+    assert.ok(routes.some(route => route.path === `${UI_API_PREFIX}/status`))
     const status = await tools.get('jagalamar_status').execute({}, {})
     assert.equal(status.ok, true)
     assert.equal(status.plugin.state.paused, true)
@@ -136,6 +145,7 @@ test('settings validate drafts atomically and applying preferences never resumes
     assert.equal(before.ok, true)
     assert.equal(before.settings.maxPerDay, 5)
     assert.equal(before.settings.minPerDay, 0)
+    assert.match(before.revision, /^[a-f0-9]{64}$/)
     assert.doesNotMatch(JSON.stringify(before), /private@example\.invalid|Test Person/)
     assert.equal(before.settings.identity, undefined)
 
@@ -147,16 +157,26 @@ test('settings validate drafts atomically and applying preferences never resumes
     const original = readFileSync(path.join(env.engineDir, 'config.json'), 'utf8')
     const draft = await settings(env.options, { action: 'plan', maxPerDay: 4, minPerDay: 3, keywords: ['IT Support', 'Web Developer', 'Laravel'] })
     assert.equal(draft.applied, false)
+    assert.equal(draft.revision, before.revision)
     assert.deepEqual(draft.proposed.keywords, ['IT Support', 'Web Developer', 'Laravel'])
     assert.equal(readFileSync(path.join(env.engineDir, 'config.json'), 'utf8'), original)
     assert.ok(draft.changes.some(change => change.field === 'maxPerDay'))
     assert.ok(draft.changes.some(change => change.field === 'minPerDay'))
     assert.equal(readPluginState(env.options).paused, true)
 
+    const externallyChanged = JSON.parse(original)
+    externallyChanged.max_per_day = 3
+    writeFileSync(path.join(env.engineDir, 'config.json'), JSON.stringify(externallyChanged), 'utf8')
+    await expectCode(settings(env.options, { action: 'apply', confirm: true, expectedRevision: draft.revision, maxPerDay: 4, minPerDay: 3, keywords: ['IT Support', 'Web Developer', 'Laravel'] }), 'SETTINGS_STALE')
+    assert.equal(JSON.parse(readFileSync(path.join(env.engineDir, 'config.json'), 'utf8')).max_per_day, 3)
+    writeFileSync(path.join(env.engineDir, 'config.json'), original, 'utf8')
+
     await expectCode(settings(env.options, { action: 'apply', maxPerDay: 4 }), 'CONFIRMATION_REQUIRED')
-    const applied = await settings(env.options, { action: 'apply', confirm: true, maxPerDay: 4, minPerDay: 3, keywords: ['IT Support', 'Web Developer', 'Laravel'] })
+    const applied = await settings(env.options, { action: 'apply', confirm: true, expectedRevision: draft.revision, maxPerDay: 4, minPerDay: 3, keywords: ['IT Support', 'Web Developer', 'Laravel'] })
     assert.equal(applied.ok, true)
     assert.equal(applied.applied, true)
+    assert.match(applied.revision, /^[a-f0-9]{64}$/)
+    assert.notEqual(applied.revision, draft.revision)
     assert.ok(existsSync(applied.backup))
     const next = JSON.parse(readFileSync(path.join(env.engineDir, 'config.json'), 'utf8'))
     assert.equal(next.max_per_day, 4)
@@ -315,6 +335,143 @@ test('verify requires confirmation and active gate, and never marks applications
     assert.equal(status.effectiveQuota.sentToday, 0)
     assert.equal(status.plugin.activeRun, null)
   } finally {
+    cleanup(env)
+  }
+})
+
+test('Ruang Kendali API enforces owner, client header, origin, confirmation, and shares Host operations', async () => {
+  const env = workspace()
+  let server
+  try {
+    const folder = path.join(env.engineDir, 'reports')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(path.join(folder, '2026-12-18.md'), '# Ringkasan\nTerkirim: 2 lamaran.\n', 'utf8')
+    const routes = []
+    server = createServer((req, res) => {
+      const pathname = new URL(req.url, 'http://test.invalid').pathname
+      const route = routes.find(item => item.path === pathname)
+      if (!route) { res.statusCode = 404; res.end('{}'); return }
+      const peer = req.headers['x-test-peer'] === 'guest'
+        ? { principal: { kind: 'guest' } }
+        : { principal: { kind: 'owner' } }
+      void route.handler(req, res, peer)
+    })
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    const origin = `http://127.0.0.1:${server.address().port}`
+    routes.push(...buildUiRoutes(env.options, {
+      origin,
+      readSchedule: async () => ({ id: 's1', title: 'JagaLamar — test schedule', status: 'active', scheduledAtLocal: '2026-12-20T05:00:00+07:00' }),
+    }))
+    const base = `${origin}${UI_API_PREFIX}`
+    const headers = { [UI_ORIGIN_HEADER]: UI_CLIENT_VALUE }
+    const jsonHeaders = { ...headers, 'content-type': 'application/json' }
+    const getJson = async (path, extra = {}) => {
+      const response = await fetch(`${base}${path}`, { headers: { ...headers, ...extra.headers } })
+      return { status: response.status, data: await response.json(), headers: response.headers }
+    }
+    const postJson = async (path, body, extra = {}) => {
+      const response = await fetch(`${base}${path}`, {
+        method: 'POST', headers: { ...jsonHeaders, ...extra.headers }, body: extra.raw ?? JSON.stringify(body),
+      })
+      return { status: response.status, data: await response.json(), headers: response.headers }
+    }
+
+    const status = await getJson('/status')
+    assert.equal(status.status, 200)
+    assert.equal(status.headers.get('cache-control'), 'no-store')
+    assert.equal(status.data.plugin.version, '0.3.0')
+    assert.equal(status.data.plugin.state.paused, true)
+    assert.equal(status.data.ui.version, '0.3.0')
+    assert.match(status.data.ui.schedule.title, /test schedule/)
+    assert.equal(status.data.effectiveQuota.maxPerDay, 5)
+
+    assert.equal((await getJson('/status', { headers: { [UI_ORIGIN_HEADER]: '' } })).data.error.code, 'CLIENT_HEADER_REQUIRED')
+    assert.equal((await getJson('/status', { headers: { [UI_ORIGIN_HEADER]: 'wrong' } })).status, 403)
+    assert.equal((await getJson('/status', { headers: { origin: 'https://evil.example' } })).data.error.code, 'ORIGIN_REJECTED')
+    assert.equal((await getJson('/status', { headers: { 'sec-fetch-site': 'cross-site' } })).data.error.code, 'ORIGIN_REJECTED')
+    assert.equal((await getJson('/status', { headers: { origin, 'sec-fetch-site': 'same-origin' } })).status, 200)
+    assert.equal((await getJson('/status', { headers: { 'x-test-peer': 'guest' } })).data.error.code, 'OWNER_REQUIRED')
+
+    const settingsBefore = await getJson('/settings')
+    assert.equal(settingsBefore.status, 200)
+    assert.equal(settingsBefore.data.settings.maxPerDay, 5)
+    assert.doesNotMatch(JSON.stringify(settingsBefore.data), /private@example\.invalid|Test Person/)
+
+    const original = readFileSync(path.join(env.engineDir, 'config.json'), 'utf8')
+    const plan = await postJson('/settings/plan', { patch: { maxPerDay: 4, minPerDay: 3 } })
+    assert.equal(plan.status, 200)
+    assert.equal(plan.data.applied, false)
+    assert.match(plan.data.revision, /^[a-f0-9]{64}$/)
+    assert.deepEqual(plan.data.changes.map(item => item.field).sort(), ['maxPerDay', 'minPerDay'])
+    assert.equal(readFileSync(path.join(env.engineDir, 'config.json'), 'utf8'), original)
+
+    const refused = await postJson('/settings/apply', { patch: { maxPerDay: 4 } })
+    assert.equal(refused.status, 403)
+    assert.equal(refused.data.error.code, 'CONFIRMATION_REQUIRED')
+    assert.equal(readFileSync(path.join(env.engineDir, 'config.json'), 'utf8'), original)
+
+    const missingRevision = await postJson('/settings/apply', { patch: { maxPerDay: 4 }, confirm: true })
+    assert.equal(missingRevision.status, 409)
+    assert.equal(missingRevision.data.error.code, 'SETTINGS_STALE')
+    assert.equal(readFileSync(path.join(env.engineDir, 'config.json'), 'utf8'), original)
+
+    const applied = await postJson('/settings/apply', { patch: { maxPerDay: 4, minPerDay: 3 }, expectedRevision: plan.data.revision, confirm: true })
+    assert.equal(applied.status, 200)
+    assert.equal(applied.data.applied, true)
+    assert.notEqual(applied.data.revision, plan.data.revision)
+    assert.equal(existsSync(applied.data.backup), true)
+    assert.equal(readPluginState(env.options).paused, true)
+    const afterConfig = JSON.parse(readFileSync(path.join(env.engineDir, 'config.json'), 'utf8'))
+    assert.equal(afterConfig.max_per_day, 4)
+    assert.equal(afterConfig.min_per_day, 3)
+    assert.equal(afterConfig.identity.name, 'Test Person')
+
+    const stale = await postJson('/settings/apply', { patch: { minScore: 5 }, expectedRevision: plan.data.revision, confirm: true })
+    assert.equal(stale.status, 409)
+    assert.equal(stale.data.error.code, 'SETTINGS_STALE')
+    const unchanged = JSON.parse(readFileSync(path.join(env.engineDir, 'config.json'), 'utf8'))
+    assert.equal(unchanged.max_per_day, 4)
+    assert.equal(unchanged.selection.min_score, 4)
+
+    const policy = await postJson('/settings/plan', { patch: { maxPerDay: 6 } })
+    assert.equal(policy.status, 400)
+    assert.equal(policy.data.error.code, 'POLICY_CEILING')
+    const invalid = await postJson('/settings/plan', { patch: { minScore: 42 } })
+    assert.equal(invalid.status, 400)
+    assert.equal(invalid.data.error.code, 'SETTINGS_INVALID')
+    assert.ok(Array.isArray(invalid.data.error.details.errors))
+
+    const resumeRefused = await postJson('/control', { action: 'resume' })
+    assert.equal(resumeRefused.status, 403)
+    assert.equal(resumeRefused.data.error.code, 'CONFIRMATION_REQUIRED')
+    assert.equal(readPluginState(env.options).paused, true)
+    const resumed = await postJson('/control', { action: 'resume', confirm: true })
+    assert.equal(resumed.status, 200)
+    assert.equal(resumed.data.state.paused, false)
+    assert.equal(readPluginState(env.options).paused, false)
+    const paused = await postJson('/control', { action: 'pause', reason: 'via Ruang Kendali' })
+    assert.equal(paused.status, 200)
+    assert.equal(paused.data.state.paused, true)
+    assert.match(paused.data.state.reason, /Ruang Kendali/)
+
+    const listed = await getJson('/reports?limit=10')
+    assert.equal(listed.status, 200)
+    assert.equal(listed.data.reports[0].name, '2026-12-18.md')
+    const markdown = await getJson('/reports/markdown?date=2026-12-18')
+    assert.equal(markdown.status, 200)
+    assert.match(markdown.data.text, /Terkirim: 2 lamaran/)
+    assert.equal((await getJson('/reports/markdown?date=2026-01-01')).status, 404)
+
+    const wrongMethod = await getJson('/control')
+    assert.equal(wrongMethod.status, 405)
+    assert.equal(wrongMethod.headers.get('allow'), 'POST')
+    assert.equal((await postJson('/settings/plan', null, { headers: { 'content-type': 'text/plain' }, raw: '{}' })).status, 415)
+    assert.equal((await postJson('/settings/plan', null, { raw: '{broken' })).data.error.code, 'INVALID_JSON')
+    assert.equal((await postJson('/control', { action: 'resume', confirm: false })).data.error.code, 'CONFIRMATION_REQUIRED')
+    assert.equal((await getJson('/reports?limit=0')).status, 400)
+    assert.equal((await getJson('/status', { headers: { origin: 'null' } })).status, 200)
+  } finally {
+    if (server) await new Promise(resolve => server.close(resolve))
     cleanup(env)
   }
 })

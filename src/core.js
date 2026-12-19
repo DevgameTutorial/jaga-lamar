@@ -9,6 +9,7 @@
  */
 
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync,
   renameSync, statSync, unlinkSync, writeFileSync, writeSync,
@@ -18,7 +19,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const PLUGIN_NAME = 'JagaLamar'
-export const PLUGIN_VERSION = '0.2.0'
+export const PLUGIN_VERSION = '0.3.0'
 export const SKILL_ID = 'job-hunting-agent'
 export const SKILL_DISPLAY_NAME = 'Job-Hunting-Agent'
 
@@ -472,6 +473,10 @@ function readRawConfig(options) {
   }
 }
 
+function configRevision(raw) {
+  return createHash('sha256').update(JSON.stringify(raw)).digest('hex')
+}
+
 function planChanges(options, raw, patch) {
   const next = structuredClone(raw)
   const changes = []
@@ -543,10 +548,11 @@ export async function settings(options, args = {}) {
       ok: true,
       action: 'get',
       settings: publicSettings(raw),
+      revision: configRevision(raw),
       editableFields: EDITABLE_FIELDS,
       policy: { maxPerDay: options.policyMaxPerDay },
       limitations: [
-        'areaSearchCenters menerima satu kota pada v0.1 karena engine masih memakai pusat pertama.',
+        'areaSearchCenters menerima satu kota pada v0.3 karena engine masih memakai pusat pertama.',
         'minPerDay disimpan sebagai target dan pelaporan kekurangan; engine tetap mengirim hanya kandidat yang lolos dan berhenti di batas maksimum.',
         'Bentuk pekerjaan, cara kerja, area larangan, dan keyword pencarian terstruktur belum diterapkan mesin; lihat docs/ROADMAP.md.',
       ],
@@ -566,6 +572,7 @@ export async function settings(options, args = {}) {
       action: 'plan',
       changes,
       proposed: publicSettings(next),
+      revision: configRevision(raw),
       applied: false,
       note: changes.length ? 'Draf belum diterapkan. Panggil action apply dengan confirm: true untuk menerapkan paket yang sama.' : 'Tidak ada perubahan.',
     }
@@ -573,10 +580,17 @@ export async function settings(options, args = {}) {
   if (args.confirm !== true) {
     throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Menerapkan preferensi memerlukan confirm: true dari pemilik akun.')
   }
+  const revision = configRevision(raw)
+  if (args.expectedRevision !== undefined && args.expectedRevision !== revision) {
+    throw new JagaLamarError(
+      'SETTINGS_STALE',
+      'Konfigurasi berubah setelah draf ditinjau. Muat ulang keadaan terbaru lalu tinjau kembali sebelum menyimpan.',
+    )
+  }
   const active = readRunLock(options)
   if (active?.alive) throw new JagaLamarError('RUN_IN_PROGRESS', 'Preferensi tidak dapat diterapkan saat eksekusi berjalan.')
   if (changes.length === 0) {
-    return { ok: true, action: 'apply', applied: false, changes: [], note: 'Tidak ada perubahan untuk ditulis.' }
+    return { ok: true, action: 'apply', applied: false, changes: [], revision, note: 'Tidak ada perubahan untuk ditulis.' }
   }
   const backupDir = path.join(options.stateDir, 'backups')
   mkdirSync(backupDir, { recursive: true })
@@ -584,7 +598,7 @@ export async function settings(options, args = {}) {
   const backup = path.join(backupDir, `config-${stamp}.json`)
   writeFileSync(backup, `${JSON.stringify(raw, null, 2)}\n`, 'utf8')
   writeJsonAtomic(path.join(engineDir, 'config.json'), next)
-  const record = { at: new Date().toISOString(), changes, backup }
+  const record = { at: new Date().toISOString(), changes, backup, revisionBefore: revision, revisionAfter: configRevision(next) }
   const history = path.join(options.stateDir, 'settings-history.jsonl')
   writeFileSync(history, `${JSON.stringify(record)}\n`, { encoding: 'utf8', flag: 'a' })
   return {
@@ -594,6 +608,7 @@ export async function settings(options, args = {}) {
     changes,
     backup,
     settings: publicSettings(next),
+    revision: configRevision(next),
     note: 'Preferensi diterapkan secara atomik dan berlaku pada eksekusi berikutnya. Penerapan tidak mengaktifkan gerbang plugin maupun jadwal.',
   }
 }

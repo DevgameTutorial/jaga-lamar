@@ -1,32 +1,43 @@
 {
   "name": "dsh-jagalamar",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "JagaLamar: guarded JobStreet application automation for DeepSeek Harness, brought by the Job-Hunting-Agent skill and explicit-confirmation tools.",
   "type": "module",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
-    "src",
-    "runtime",
-    "skills",
+    "client.js",
+    "src/*.js",
+    "runtime/jagamalar_bridge.py",
+    "skills/job-hunting-agent/SKILL.md",
     "locale",
     "cordis.patch.yml",
     "icon.svg",
     "README.md",
     "CHANGELOG.md",
     "SECURITY.md",
-    "docs",
+    "docs/ROADMAP.md",
     "LICENSE"
   ],
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-locale"
+      ]
     }
   },
   "engines": {
