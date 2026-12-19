@@ -77,6 +77,46 @@ test('registers six unique Host tools and the kebab-case runtime skill', async (
   }
 })
 
+test('Ruang Kendali memakai bahasa Indonesia yang umum dan mengelompokkan pengaturan dengan urutan yang dijelaskan', () => {
+  const source = readFileSync(path.join(HERE, '..', 'client.js'), 'utf8')
+  const dictionarySource = /const ID = (\{[\s\S]*?\n  \})\n\n  const CSS/.exec(source)
+  assert.ok(dictionarySource, 'kamus bahasa Indonesia harus ditemukan')
+  const copy = new Function(`return ${dictionarySource[1]}`)()
+  const values = Object.values(copy)
+  assert.equal(copy.overview, 'Ringkasan')
+  assert.equal(copy.preferences, 'Kriteria Lowongan')
+  assert.equal(copy.limits, 'Batas Harian')
+  assert.equal(copy.reports, 'Laporan')
+  assert.equal(copy.fieldMax, 'Batas maksimal lamaran per hari')
+  assert.equal(copy.fieldMin, 'Target minimum lamaran per hari')
+  assert.match(copy.hintMax, /tidak boleh dilewati|batas tertinggi/)
+  assert.match(copy.hintMin, /hanya patokan laporan|tidak akan melamar lowongan di luar kriteria/)
+  assert.match(copy.limitsGuideExample, /batas maksimal 5 dan target minimum 3/)
+  for (const value of values) {
+    assert.doesNotMatch(value, /\b(gate|legacy|quota|hard ceiling|fitness score)\b/i, `istilah asing tersisa: ${value}`)
+  }
+  const keysInUse = [...new Set([...source.matchAll(/\bt\('([^']+)'\)/g)].map(match => match[1]))]
+  assert.deepEqual(keysInUse.filter(key => !(key in copy)), [])
+  assert.match(source, /ctx\.locale\.register\(NS, \{ id: ID, en: ID \}\)/)
+
+  const marker = (needle, from = 0) => {
+    const index = source.indexOf(needle, from)
+    assert.ok(index >= 0, `penanda urutan tidak ditemukan: ${needle}`)
+    return index
+  }
+  const preferenceStart = marker("if (tab === 'preferences') {\n          fields = [")
+  const preferenceOrder = [
+    "key: 'group-search'", "key: 'keywords'", "key: 'center'", "key: 'areas'",
+    "key: 'group-salary'", "key: 'expected'", "key: 'listed'", "key: 'group-score'", "key: 'score'",
+  ]
+  let cursor = preferenceStart
+  for (const needle of preferenceOrder) cursor = marker(needle, cursor) + needle.length
+  const limitStart = marker("fields = [\n            React.createElement(LimitsGuide", preferenceStart)
+  const maxPosition = marker("key: 'max'", limitStart)
+  const minPosition = marker("key: 'min'", maxPosition)
+  assert.ok(limitStart < maxPosition && maxPosition < minPosition, 'penjelasan batas harian harus tampil sebelum kedua isian')
+})
+
 test('read-only status is fail-safe, quota-aware, and never exposes identity fields', async () => {
   const env = workspace()
   try {
@@ -108,7 +148,7 @@ test('corrupt or missing plugin state is treated as paused', async () => {
     writeFileSync(path.join(env.stateDir, 'state.json'), '{broken', 'utf8')
     const state = readPluginState(env.options)
     assert.equal(state.paused, true)
-    assert.match(state.reason, /default aman/i)
+    assert.match(state.reason, /dianggap sedang dijeda/i)
     await expectCode(runAutomation(env.options, { mode: 'preview', confirm: true }), 'PLUGIN_PAUSED')
   } finally {
     cleanup(env)
@@ -379,9 +419,9 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     const status = await getJson('/status')
     assert.equal(status.status, 200)
     assert.equal(status.headers.get('cache-control'), 'no-store')
-    assert.equal(status.data.plugin.version, '0.3.0')
+    assert.equal(status.data.plugin.version, '1.0.0')
     assert.equal(status.data.plugin.state.paused, true)
-    assert.equal(status.data.ui.version, '0.3.0')
+    assert.equal(status.data.ui.version, '1.0.0')
     assert.match(status.data.ui.schedule.title, /test schedule/)
     assert.equal(status.data.effectiveQuota.maxPerDay, 5)
 

@@ -1,35 +1,35 @@
-# Contributing to JagaLamar
+# Ikut mengembangkan JagaLamar
 
-JagaLamar is local-first job-application automation. Keep changes small enough to review, and keep the safety boundary intact.
+JagaLamar adalah plugin pelamaran kerja yang berjalan lokal. Jaga perubahan tetap kecil agar mudah ditinjau dan jangan melemahkan batas keselamatan.
 
-## Before changing code
+## Sebelum mengubah kode
 
-- Open a GitHub issue for a behaviour change or new engine capability. Security reports go through [SECURITY.md](SECURITY.md), not a public issue.
-- Never paste cookies, account credentials, contact details, real application history, reports from a personal account, or screenshots of a signed-in JobStreet page. Use a reproduction based on `test/fixtures/fake-engine`.
-- Confirm that the change belongs in the plugin. Scoring, browser form filling, letter generation, and legacy pause controls live in `jobstreet-auto`. The plugin owns the gate, agent tools, Ruang Kendali, supported settings validation, and evidence presentation.
+- Buka masalah GitHub untuk perubahan perilaku. Laporan keamanan mengikuti [SECURITY.md](SECURITY.md), bukan masalah publik.
+- Jangan menempel cookie, kredensial, kontak, riwayat lamaran nyata, laporan akun pribadi, atau tangkapan layar JobStreet yang sedang masuk akun. Gunakan contoh dari `test/fixtures/fake-engine`.
+- Pastikan perubahan memang milik plugin. Penilaian lowongan, pengisian formulir, pembuatan surat, dan kendali otomasi lama berada di `jobstreet-auto`. Plugin memiliki status jeda, tool agen, Ruang Kendali, pemeriksaan pengaturan, dan penyajian bukti.
 
-## Local setup
+## Penyiapan lokal
 
-The plugin has no npm runtime dependencies. Use Node.js 24 or later and Python 3.13 or later. On Windows, `python` must resolve to the interpreter that runs the engine bridge.
+Plugin tidak memiliki dependensi runtime npm. Gunakan Node.js 24 atau lebih baru dan Python 3.13 atau lebih baru. Di Windows, `python` harus menunjuk penerjemah yang menjalankan penghubung aplikasi.
 
 ```powershell
 npm run check
 npm test
 ```
 
-`npm run check` checks JavaScript syntax, compiles the Python bridge, validates the bundle manifest, and inspects the `npm pack --dry-run` file list. `npm test` uses Node's test runner and a fake engine. It does not open a browser, launch the real engine, change the real config, or send applications.
+`npm run check` memeriksa sintaks JavaScript, mengompilasi penghubung Python, memvalidasi manifes plugin, dan meninjau daftar berkas `npm pack --dry-run`. `npm test` memakai test runner Node dan aplikasi tiruan. Tes tidak membuka browser, tidak menjalankan aplikasi nyata, tidak mengubah pengaturan nyata, dan tidak mengirim lamaran.
 
-To load the plugin in a local DSH profile, follow the installation steps in [README.md](README.md). Let DSH's Plugin Manager install the bundle. Do not copy packages into the profile by hand or commit profile files.
+Untuk memuat plugin di profil DSH lokal, ikuti langkah pemasangan di [README.md](README.md). Biarkan Plugin Manager DSH memasang paket. Jangan menyalin paket ke folder profil dengan tangan atau mengirim berkas profil ke repositori.
 
-## Change rules
+## Aturan perubahan
 
-- Agent tools and Ruang Kendali call the same Host functions in `src/core.js`. Do not duplicate pause or settings logic in `client.js`.
-- Real application submissions and gate activation remain explicit actions. A preference save, page refresh, or retry must never resume automation.
-- UI text goes through the Host locale service. Use `--dsw-alias-*` theme tokens for colors and inherit the Host font. Do not import a DSH Client package or add an iframe.
-- Keep the legacy state file and Windows Task untouched. The bridge verifies legacy quiescence before starting an engine run.
-- Add tests for behaviour changes. For stale settings review, keep the revision guard and confirm that an external config value survives the rejected write.
-- Update [CHANGELOG.md](CHANGELOG.md), [README.md](README.md), and [docs/ROADMAP.md](docs/ROADMAP.md) when behaviour or scope changes. State only what you verified.
+- Tool agen dan Ruang Kendali memanggil fungsi layanan yang sama di `src/core.js`. Jangan menggandakan aturan jeda atau pengaturan di `client.js`.
+- Pengiriman nyata dan pengaktifan kembali tetap tindakan eksplisit. Menyimpan pengaturan, memuat ulang halaman, atau mencoba lagi tidak boleh mengaktifkan pelamaran otomatis.
+- Teks halaman berbahasa Indonesia sehari-hari melalui layanan bahasa DSH. Gunakan token tema `--dsw-alias-*` dan warisi huruf DSH. Jangan memasang paket klien DSH atau iframe.
+- Jangan mengubah berkas status lama atau jadwal Windows lama. Penghubung memastikan otomasi lama sudah berhenti sebelum menjalankan aplikasi.
+- Tambahkan tes untuk setiap perubahan perilaku. Untuk tinjauan pengaturan yang basi, pertahankan pemeriksaan revisi dan pastikan nilai yang diubah pihak lain tidak tertimpa.
+- Perbarui [CHANGELOG.md](CHANGELOG.md), [README.md](README.md), dan [docs/ROADMAP.md](docs/ROADMAP.md) bila perilaku atau cakupan berubah. Tulis hanya yang sudah diperiksa.
 
-## Pull requests
+## Pull request
 
-Describe the problem, the change, the safety effect, and the commands you ran. Include screenshots only when they contain fixture data or no account information. A pull request does not authorize a push to a remote, npm publication, or enabling live job applications; the repository owner handles publication and activation.
+Jelaskan masalah, perubahan, akibat keamanannya, dan perintah yang sudah dijalankan. Sertakan tangkapan layar hanya berisi data contoh atau tanpa informasi akun. Pull request tidak berarti izin melakukan push, publikasi npm, atau mengaktifkan lamaran nyata. Pemilik repositori yang memutuskan publikasi dan pengaktifan. Angka versi plugin dibekukan pada 1.0.0 sampai pemilik meminta perubahan.

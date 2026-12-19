@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JagaLamar",
-    "description": "Guarded JobStreet application automation. The bundled Job-Hunting-Agent skill reads live status, previews or dry-runs candidates, pauses or resumes the plugin gate, tunes supported preferences, and sends real applications only with explicit confirmation and an active plugin state."
+    "description": "Bantuan pelamaran kerja JobStreet untuk DeepSeek Harness. Panduan Job-Hunting-Agent membaca keadaan terbaru, menampilkan kandidat atau mencoba formulir tanpa mengirim, menjeda atau mengaktifkan kembali pelamaran otomatis, mengubah pengaturan yang didukung, dan hanya mengirim lamaran nyata setelah Anda memberikan izin eksplisit ketika pelamaran otomatis sedang aktif. Halaman Ruang Kendali tersedia dalam bahasa Indonesia."
   }
 }

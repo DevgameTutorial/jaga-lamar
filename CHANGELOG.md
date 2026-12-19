@@ -1,62 +1,67 @@
-# Changelog
+# Catatan perubahan
 
-All notable changes to JagaLamar are documented here. The project follows semantic versioning once public.
+Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapkan, penomoran mengikuti versi rilis.
 
-## 0.3.0 · 2026-12-19
+## 1.0.0 · 2026-12-19
 
-### Added
+Versi rilis lokal dengan antarmuka berbahasa Indonesia. Angka versi ditetapkan atas keputusan pemilik dan dibekukan sampai ada instruksi eksplisit untuk mengubahnya.
 
-- Native Ruang Kendali DSH client panel with sidebar entry and four tabs: Overview, Preferences, Daily limits, and Reports.
-- Guarded preference drafting shared across tabs, client and Host validation, focused error summary, inline field errors, discard, and before/after review before atomic save.
-- Confirmation dialog for gate activation; direct protective pause; active-run status; quota progress against minimum target and hard ceiling; legacy and optional DSH schedule status.
-- Markdown report preview and local report inventory from the real engine's reports folder.
-- Authenticated `/jagalamar/api/` browser routes that call the same Host functions as the tools. Owner Peer, client header, Origin/Sec-Fetch-Site, method, body-size, and confirmation checks are covered by the test suite.
-- Client bundle manifest, runtime dictionary through the Host locale service, and CSS using Host theme tokens with reduced-motion handling.
-- Release engineering: `npm run check` with a dependency-free package/manifest/file-allow-list verifier, GitHub Actions CI for `windows-latest`, contribution rules, issue forms, pull-request privacy checklist, and architecture notes.
+### Ditambahkan
 
-### Fixed after independent UI/UX review
+- Halaman **Ruang Kendali** di jendela DeepSeek Harness dengan entri sidebar dan empat tab: **Ringkasan**, **Kriteria Lowongan**, **Batas Harian**, dan **Laporan**.
+- Kriteria Lowongan disusun menjadi tiga kelompok berurutan: lowongan yang dicari, gaji, lalu penilaian kecocokan. Setiap isian memiliki penjelasan dan contoh.
+- Batas Harian menjelaskan perbedaan batas maksimal dan target minimum sebelum angka diubah. Batas maksimal tidak boleh dilewati; target minimum hanya dicatat dan dilaporkan. Contoh perhitungan ditampilkan di halaman.
+- Draf pengaturan bersama untuk beberapa tab, pemeriksaan di browser dan di layanan aplikasi, ringkasan kesalahan yang menerima fokus, keterangan kesalahan di dekat isian, tombol batalkan, serta tinjauan sebelum dan sesudah sebelum penyimpanan atomik.
+- Dialog konfirmasi untuk mengaktifkan kembali pelamaran otomatis, tombol jeda langsung yang melindungi akun, tampilan proses yang sedang berjalan, kemajuan pengiriman terhadap target minimum dan batas maksimal, keadaan otomasi lama, serta jadwal otomatis DSH.
+- Pratinjau laporan Markdown dan daftar laporan lokal dari folder laporan aplikasi.
+- Route `/jagalamar/api/` yang memerlukan izin, memanggil fungsi layanan yang sama dengan tool. Pemeriksaan pemilik, header klien, Origin atau metadata situs, metode, ukuran badan permintaan, konfirmasi, dan revisi tinjauan dicakup tes.
+- Manifes bagian halaman, kamus bahasa Indonesia melalui layanan bahasa DSH, dan CSS dengan token tema DeepSeek Harness serta pengurangan gerak.
+- Pemeriksaan rilis `npm run check` tanpa dependensi, alur GitHub Actions untuk `windows-latest`, aturan kontribusi, formulir laporan masalah, daftar periksa privasi pull request, dan catatan arsitektur.
 
-- Review now sends only changed fields and carries the inspected config revision. A concurrent config change is rejected with `SETTINGS_STALE` before any write; the draft stays in place, the new baseline loads, and another review is required.
-- Preferences and Daily limits expose proper tabpanel IDs and labels. Discard moves focus to the form heading; successful saves and gate changes focus the status notice; unavailable modal openers no longer swallow focus.
-- Control failures use a gate-specific heading. Known Host error codes, report/internal failures, and field errors map to localized panel copy instead of showing raw Indonesian Host messages in the English UI; list-length validation is checked before calling the Host.
-- Initial-load retry calls the data loader again instead of reloading the whole DSH window. A stale-save baseline reload that also fails reports that failure instead of claiming the baseline was refreshed.
-- Loading hides the version footer until status is known, and engine failures map to localized copy.
+### Diperbaiki setelah tinjauan UI/UX independen
 
-### Verified
+- Tinjauan hanya mengirim isian yang berubah beserta revisi pengaturan yang diperiksa. Perubahan bersamaan ditolak dengan `SETTINGS_STALE` sebelum ada penulisan. Draf tetap tersimpan, data terbaru dimuat ulang, dan pengguna diminta meninjau lagi.
+- Tab Kriteria Lowongan dan Batas Harian memakai ID dan label panel tab yang sesuai. Tombol Batalkan memindahkan fokus ke judul formulir. Penyimpanan dan perubahan status yang berhasil memindahkan fokus ke pemberitahuan. Tombol pembuka dialog yang sudah tidak tersedia tidak lagi menelan fokus.
+- Kegagalan mengubah status memakai judul khusus. Kode kesalahan yang dikenal, kegagalan laporan atau kesalahan internal, dan kesalahan isian dipetakan ke pesan berbahasa Indonesia. Panjang daftar kata kunci atau lokasi diperiksa sebelum memanggil layanan aplikasi.
+- Tombol Coba lagi memuat ulang data di dalam halaman tanpa memuat ulang jendela DSH. Kegagalan memuat data terbaru setelah tinjauan basi dilaporkan, tidak diklaim berhasil.
+- Kaki halaman tidak menampilkan versi selama data belum siap, dan kegagalan aplikasi memakai pesan berbahasa Indonesia.
+- Seluruh teks halaman memakai bahasa Indonesia sehari-hari. Istilah teknis asing yang kurang dikenal tidak lagi muncul di antarmuka, teks tool, atau panduan agen. Halaman memakai satu salinan bahasa Indonesia untuk semua locale DSH karena DSH versi ini belum memiliki pilihan bahasa Indonesia.
 
-- Installed and recomposed live on DeepSeek Harness 0.3.0-rc.4 desktop profile.
-- Actual panel exercised through Windows UI Automation in dark and light themes. Real reports loaded and previewed; draft increment, review dialog, cancel, discard, invalid-field focus summary, and activation dialog cancel worked. Plugin gate stayed paused and no preferences were saved in the live config.
-- Tests include stale-review rejection at both the shared Host function and authenticated HTTP route, with the externally changed value preserved.
-- Uninstalled and reinstalled the local bundle in the active desktop profile. Removal unregistered six tools and the runtime skill; reinstall returned `application: applied`, and status, skill catalog, and Ruang Kendali returned with the gate still paused.
+### Diverifikasi
+
+- Terpasang dan dimuat di profil desktop DeepSeek Harness 0.3.0-rc.4.
+- Halaman diuji melalui Windows UI Automation dalam tema gelap dan terang. Laporan nyata dimuat dan pratinjaunya dibaca. Penambahan draf, dialog tinjauan, pembatalan, pengembalian draf, ringkasan galat yang menerima fokus, dan pembatalan dialog aktivasi bekerja. Status tetap dijeda dan tidak ada pengaturan nyata yang disimpan pada pengujian itu.
+- Tes mencakup penolakan tinjauan basi pada fungsi layanan maupun route HTTP, dan memastikan nilai yang diubah dari luar tidak tertimpa.
+- Paket dicopot dan dipasang ulang di profil desktop aktif. Pencopotan mengeluarkan enam tool dan panduan dari katalog; pemasangan ulang mengembalikan `application: applied`, dan tool, panduan, serta Ruang Kendali kembali tersedia dengan status masih dijeda.
 
 ## 0.2.0 · 2026-12-19
 
-### Added
+### Ditambahkan
 
-- Six-tool surface including read-only `jagalamar_reports` (dated local report inventory and Markdown summary reader) and `jagalamar_verify` (confirmed read-only `verify.py` wrapper with local log).
-- Checkpoint-aware in-flight pause for `jagalamar_run`: the Python bridge reads the plugin gate at engine checkpoints, raises the engine's own pause exception, and reports `stoppedByPause`/`forcedStop`/`completed`.
-- Configurable pause grace period (45s default) with process-tree termination fallback on timeout.
-- Tests for in-flight checkpoint pause, report listing/reading, and verified non-sending site-check authorization.
+- Enam tool, termasuk `jagalamar_reports` untuk membaca daftar laporan lokal dan ringkasan Markdown, serta `jagalamar_verify` untuk menjalankan `verify.py` hanya-baca dengan konfirmasi dan log lokal.
+- Jeda saat proses berjalan untuk `jagalamar_run`: penghubung Python membaca status jeda plugin pada titik aman aplikasi, memunculkan pengecualian jeda bawaan aplikasi, lalu melaporkan `stoppedByPause`, `forcedStop`, dan `completed`.
+- Batas waktu jeda yang dapat diatur, bawaan 45 detik, dengan penghentian paksa seluruh program bila batas terlampaui.
+- Tes untuk jeda saat proses berjalan, daftar dan pembacaan laporan, serta izin pemeriksaan situs yang tidak mengirim lamaran.
 
-### Changed
+### Diubah
 
-- Run results distinguish controlled pause, force-stop, timeout, and completed runs; pause-only no longer implies any newly sent applications.
+- Hasil proses membedakan jeda terkendali, penghentian paksa, batas waktu, dan proses selesai. Jeda saja tidak lagi berarti tidak ada lamaran baru yang terkirim.
 
 ## 0.1.0 · 2026-12-19
 
-### Added
+### Ditambahkan
 
-- Installable Host-only DeepSeek Harness bundle `dsh-jagalamar`.
-- Runtime skill display name **Job-Hunting-Agent** with canonical DSH identifier `job-hunting-agent`.
-- Read-only `jagalamar_status` with plugin gate, legacy quiescence, Windows Task projection, quota, target reporting, sanitized preferences, and recent reports.
-- `jagalamar_control` pause/resume for the plugin gate; resume needs explicit confirmation and refuses when the legacy automation is not quiescent.
-- `jagalamar_settings` get/plan/apply for supported preferences, atomic config replacement, backup, and history without activating automation.
-- `jagalamar_run` preview/dry-run/apply through an allow-listed Python bridge to the existing engine, with run lock, hard remaining-quota cap, logs, and before/after sent counts.
-- Fake-engine test suite covering registration, fail-safe state, confirmation gates, legacy refusal, validated settings, non-sending simulations, hard quota cap, and logs.
+- Paket DeepSeek Harness `dsh-jagalamar` yang dapat dipasang.
+- Panduan **Job-Hunting-Agent** dengan identifier DSH `job-hunting-agent`.
+- `jagalamar_status` hanya-baca untuk status pelamaran otomatis, keadaan otomasi lama, jadwal Windows, batas harian, target, pengaturan tanpa data pribadi, dan laporan terbaru.
+- `jagalamar_control` untuk jeda dan aktif kembali, wajib konfirmasi saat aktif kembali, dan menolak bila otomasi lama belum berhenti sepenuhnya.
+- `jagalamar_settings` untuk membaca, meninjau, dan menyimpan pengaturan yang didukung secara atomik dengan cadangan dan riwayat, tanpa mengaktifkan pelamaran otomatis.
+- `jagalamar_run` mode `preview`, `dry_run`, dan `apply` melalui penghubung Python yang diizinkan, dengan penguncian proses, batas harian, log, serta jumlah terkirim sebelum dan sesudah.
+- Tes dengan aplikasi tiruan untuk pendaftaran, status aman, izin konfirmasi, penolakan saat otomasi lama belum berhenti, pengaturan tervalidasi, simulasi tanpa pengiriman, batas harian, dan log.
 
-### Known limits
+### Batas yang diketahui saat itu
 
-- Ruang Kendali client UI is not implemented yet.
-- Structured employment type, work arrangement, excluded areas, and multiple search centers are not available.
-- `minPerDay` is stored and reported; the engine still owns the loop that stops at the ceiling or exhausted candidates.
-- An active run is not force-stopped by pause in this version.
+- Halaman Ruang Kendali belum tersedia.
+- Pilihan bentuk pekerjaan, cara kerja, wilayah yang dikecualikan, dan beberapa kota pencarian belum tersedia.
+- `minPerDay` disimpan dan dilaporkan; aplikasi tetap berhenti di batas maksimal atau saat kandidat layak habis.
+- Proses yang sedang berjalan belum dihentikan oleh perintah jeda pada versi itu.

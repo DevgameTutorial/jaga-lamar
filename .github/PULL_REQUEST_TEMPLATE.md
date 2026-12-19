@@ -1,22 +1,22 @@
-## Problem and change
+## Masalah dan perubahan
 
-Describe what was wrong or missing and what changed.
+Jelaskan apa yang salah atau belum tersedia dan apa yang diubah.
 
-## Safety effect
+## Akibat pada keselamatan
 
-- Gate default and confirmation behavior:
-- Legacy task or state touched:
-- Real browser, live config, or application sending performed during verification:
+- Keadaan bawaan dan perilaku konfirmasi:
+- Apakah otomasi lama atau berkas statusnya tersentuh:
+- Apakah verifikasi membuka browser nyata, mengubah pengaturan nyata, atau mengirim lamaran:
 
-## Verification
+## Pemeriksaan
 
 - [ ] `npm run check`
 - [ ] `npm test`
-- [ ] UI tested in light and dark themes when `client.js` changed (state fixture or data only)
+- [ ] Tampilan diuji pada tema terang dan gelap bila `client.js` berubah (hanya data contoh)
 
-Add sanitized evidence and note anything not verified.
+Sertakan bukti yang sudah dibersihkan dan sebut hal yang belum diperiksa.
 
-## Privacy and publication
+## Privasi dan publikasi
 
-- [ ] No credentials, cookies, contact details, personal config, real logs, reports, backups, or account screenshots are included.
-- [ ] I did not add a remote, push, publish to npm, enable the plugin gate, or activate the retired Windows Task.
+- [ ] Tidak ada kredensial, cookie, data kontak, pengaturan pribadi, log nyata, laporan, cadangan, atau tangkapan layar akun yang disertakan.
+- [ ] Saya tidak menambah remote, melakukan push, memublikasikan ke npm, mengaktifkan pelamaran otomatis, atau menghidupkan jadwal Windows lama.

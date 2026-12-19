@@ -1,28 +1,28 @@
-# Security and safe operation
+# Keamanan dan penggunaan yang aman
 
-JagaLamar can send real job applications. Treat `jagalamar_run` with `mode: "apply"` and `jagalamar_control` with `action: "resume"` as consequential actions.
+JagaLamar dapat mengirim lamaran nyata di JobStreet. Perlakukan `jagalamar_run` dengan `mode: "apply"` dan `jagalamar_control` dengan `action: "resume"` sebagai tindakan berdampak besar.
 
-## Defaults
+## Keadaan bawaan
 
-- A fresh state directory is paused.
-- The legacy engine gate and Windows Task remain paused and disabled; the plugin refuses to run unless the legacy automation is fully quiescent.
-- Every run opens a real browser and requires `confirm: true`.
-- `apply` is capped by the remaining daily quota and the plugin policy ceiling.
-- Settings apply is atomic, backed up, and never activates automation.
-- The Ruang Kendali panel exposes no run or submit button. Its pause call is protective; activation and preference save each require a confirmation dialog.
+- Folder status plugin yang baru dianggap dijeda.
+- Berkas status dan jadwal Windows otomasi lama tidak diubah plugin. Aplikasi hanya dijalankan setelah otomasi lama benar-benar berhenti: status lama dijeda, jadwal lama dimatikan, dan tidak ada program lama berjalan.
+- Setiap proses membuka browser nyata dan wajib memakai `confirm: true`.
+- Mode `apply` dibatasi sisa batas maksimal harian dan batas tertinggi yang diizinkan plugin.
+- Penyimpanan pengaturan bersifat atomik, membuat cadangan, dan tidak pernah mengaktifkan pelamaran otomatis.
+- Halaman Ruang Kendali tidak memiliki tombol menjalankan atau mengirim lamaran. Tombol jeda bersifat melindungi. Pengaktifan kembali dan penyimpanan pengaturan masing-masing memakai dialog konfirmasi.
 
-## Browser routes
+## Route halaman
 
-The browser half calls `/jagalamar/api/` over the authenticated DSH web carrier. Every route declares `auth: "required"` and also checks that the admitted Peer is the owner. Requests must carry `x-jagalamar-client: ruang-kendali-v1`, a matching Origin when one is supplied, and non-cross-site `Sec-Fetch-Site` metadata. POST routes require `application/json` and bodies are capped at 64 KiB. Routes accept only allow-listed actions and fields, then call the shared Host functions used by the agent tools.
+Halaman memanggil `/jagalamar/api/` melalui jalur web DSH yang sudah terautentikasi. Setiap route menyatakan `auth: "required"` dan memastikan Peer yang masuk adalah pemilik. Permintaan harus membawa `x-jagalamar-client: ruang-kendali-v1`, Origin yang cocok bila diberikan, dan metadata `Sec-Fetch-Site` yang bukan lintas situs. Route POST mewajibkan `application/json` dengan badan paling banyak 64 KiB. Route hanya menerima tindakan dan isian yang diizinkan, lalu memanggil fungsi layanan yang sama dengan tool agen.
 
-Settings apply is optimistic: the review plan returns a SHA-256 revision of the parsed live config, the panel submits only fields that differ from its loaded baseline plus that revision, and a mismatch returns `SETTINGS_STALE` before backup or write. This prevents a stale dialog from restoring a value changed elsewhere after review. Direct agent tool calls may omit the revision and then validate against the latest config; passing `expectedRevision` gives them the same protection.
+Penyimpanan pengaturan memakai pemeriksaan revisi. Rencana tinjauan mengembalikan revisi SHA-256 dari pengaturan aktif yang sudah diurai. Halaman hanya mengirim isian yang berbeda dari acuannya beserta revisi tersebut. Bila revisi tidak cocok, layanan mengembalikan `SETTINGS_STALE` sebelum membuat cadangan atau menulis, sehingga dialog lama tidak dapat memulihkan nilai yang sudah diubah. Tool agen boleh tidak menyertakan revisi dan akan memeriksa terhadap pengaturan terbaru; bila menyertakan `expectedRevision`, perlindungannya sama.
 
-The custom header is a CSRF defense, not an authentication factor. Authentication remains with DSH. A same-origin script already running in the authenticated owner page has the same authority as the owner's UI, so review third-party client plugins with that trust boundary in mind.
+Header khusus adalah perlindungan permintaan lintas situs, bukan faktor autentikasi. Autentikasi tetap menjadi tanggung jawab DSH. Skrip same-origin yang sudah berjalan di halaman pemilik memiliki kewenangan yang sama dengan halaman Ruang Kendali. Karena itu, tinjau plugin klien pihak ketiga dengan batas kepercayaan tersebut.
 
-## Report a problem
+## Melaporkan masalah
 
-Do not open a public issue containing cookies, account credentials, personal config, application history, logs, or screenshots of a live signed-in account. Until a private reporting address exists, share only a sanitized reproduction made with `test/fixtures/fake-engine`. Screenshots of the real panel can include unrelated personal sidebar content and should be cropped or redrawn from fixtures before sharing.
+Jangan membuka masalah publik berisi cookie, kredensial akun, pengaturan pribadi, riwayat lamaran, log, atau tangkapan layar akun nyata yang sedang masuk. Sampai alamat pelaporan pribadi tersedia, bagikan hanya reproduksi bersih yang dibuat dengan `test/fixtures/fake-engine`. Tangkapan layar halaman nyata dapat memuat sidebar pribadi lain; potong atau gambar ulang dari data contoh sebelum dibagikan.
 
-## Scope
+## Cakupan
 
-The plugin repository never stores browser profiles or JobStreet sessions. It invokes the existing local engine; security of that engine, Playwright, Chrome, Windows Task Scheduler, and the JobStreet account remains with their respective owners.
+Repositori plugin tidak pernah menyimpan profil browser atau sesi JobStreet. Plugin memanggil aplikasi lokal yang sudah ada. Keamanan aplikasi itu, Playwright, Chrome, Windows Task Scheduler, dan akun JobStreet tetap menjadi tanggung jawab pemiliknya masing-masing.

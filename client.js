@@ -14,162 +14,180 @@
   const API_PREFIX = '/jagalamar/api'
   const CLIENT_HEADER = { 'x-jagalamar-client': 'ruang-kendali-v1' }
 
-  // Client locale dictionaries. DSH selects one by the active UI language.
-  const EN = {
+  // Satu salinan bahasa Indonesia untuk semua locale DSH. DSH versi ini belum
+  // menyediakan bahasa Indonesia dan plugin belum merancang dukungan global.
+  const ID = {
     panel: 'JagaLamar',
-    tagline: 'Automation that asks permission before taking a step.',
-    refresh: 'Refresh status',
-    refreshing: 'Refreshing…',
-    overview: 'Overview',
-    preferences: 'Preferences',
-    limits: 'Daily limits',
-    reports: 'Reports',
-    sections: 'JagaLamar sections',
-    statusPaused: 'Paused',
-    statusActive: 'Active',
-    gatePausedTitle: 'Application gate is paused',
-    gateActiveTitle: 'Application gate is active',
-    gatePausedDesc: 'New runs and scheduled tasks are blocked until you explicitly activate the gate.',
-    gateActiveDesc: 'Future confirmed runs and scheduled tasks may proceed within the daily quota.',
-    reviewActivation: 'Review activation',
-    pauseNow: 'Pause now',
-    activating: 'Activating…',
-    todayQuota: 'Today’s quota',
-    sentToday: 'sent today',
-    targetMin: 'Minimum target: {value}',
-    noMin: 'No minimum target set.',
-    remaining: '{value} remaining today',
-    policyCapped: 'The effective ceiling {effective} is lower than the configured {configured}.',
-    policyCeiling: 'Policy ceiling: {value}',
-    shortfall: 'Target shortfall: {value}. The engine does not relax filters to fill it.',
-    legacyTitle: 'Retired automation',
-    legacyState: 'Old state',
-    legacyPaused: 'Paused',
-    legacyNotPaused: 'Not paused',
-    legacyTask: 'Windows Task',
-    legacyDisabled: 'Disabled',
-    legacyEnabled: 'Enabled',
-    legacyMissing: 'Not found',
-    legacyBots: 'Bot processes',
-    none: 'None',
-    legacyQuiet: 'Legacy automation is fully quiescent. JagaLamar may run.',
-    legacyBusy: 'Legacy automation is not quiescent. Activation and runs are refused.',
-    scheduleTitle: 'DSH daily task',
-    scheduleNext: 'Next local run: {time}',
-    scheduleNo: 'No JagaLamar task was returned by the Host. The plugin never creates schedules for you.',
-    scheduleActive: 'Active',
-    schedulePaused: 'Paused',
-    scheduleNone: 'Not found',
-    reportsTitle: 'Latest reports',
-    reportsDate: '{count} files for {date}',
-    reportsNone: 'No report files yet.',
-    viewReports: 'Open reports',
-    activeRun: 'Run in progress: {mode}',
-    activeRunDesc: 'The engine is still running. Pause asks it to stop at the next safe checkpoint; if it does not, the plugin force-stops it after the grace period.',
-    stopping: 'Pause requested. Waiting for a safe checkpoint…',
-    loading: 'Loading JagaLamar state…',
-    loadFailed: 'JagaLamar state could not be loaded.',
-    retry: 'Try again',
-    apiProtocol: 'The Host returned an unreadable response.',
-    stale: 'Could not refresh. Showing the last known state.',
-    pauseDone: 'The plugin gate is paused.',
-    resumeDone: 'The plugin gate is active. No application was sent by this action.',
-    resumeTitle: 'Activate the application gate?',
-    resumeDesc: 'This lets future explicitly confirmed agent runs and your DSH schedules send applications within the hard daily quota. This button does not send anything itself. The retired Windows Task stays disabled.',
-    resumeLegacyBlock: 'The legacy automation is not fully quiescent. Resolve that first.',
-    cancel: 'Cancel',
-    activate: 'Activate gate',
-    preferencesTitle: 'Search preferences',
-    preferencesDesc: 'Change criteria used by the existing engine. Nothing changes until you review and save the draft.',
-    limitsTitle: 'Daily boundary',
-    limitsDesc: 'The hard ceiling caps applications. The minimum is a reporting target and never overrides filters or the ceiling.',
-    fieldKeywords: 'Search keywords',
-    hintKeywords: 'Roles or skills the engine searches for. Add one at a time.',
-    fieldAreas: 'Accepted locations',
-    hintAreas: 'Location text fragments that may match a job.',
-    fieldCenter: 'Search center city',
-    hintCenter: 'One city on this version. The engine searches from the first center only.',
-    fieldExpected: 'Expected monthly salary (IDR)',
-    hintExpected: 'A positive whole number in rupiah.',
-    fieldMinScore: 'Minimum fitness score',
-    hintMinScore: 'Whole number from 0 to 10.',
-    fieldMinListed: 'Minimum listed salary (IDR)',
-    hintMinListed: 'Jobs below this listed monthly salary are skipped. Use 0 for no floor.',
-    fieldMax: 'Hard daily ceiling',
-    hintMax: 'Whole number from 0 to {policy}. The plugin refuses values above its policy ceiling.',
-    fieldMin: 'Daily minimum target',
-    hintMin: 'Whole number from 0 to {max}. Reported as reached or short. It never raises the ceiling.',
-    addKeyword: 'Add keyword',
-    inputKeyword: 'New keyword',
-    removeKeyword: 'Remove keyword {value}',
-    addArea: 'Add location',
-    inputArea: 'New accepted location',
-    removeArea: 'Remove location {value}',
-    decrease: 'Decrease {field}',
-    increase: 'Increase {field}',
-    draftDirty: 'You have unsaved draft changes.',
-    draftClean: 'No unsaved changes.',
-    discard: 'Discard draft',
-    review: 'Review changes',
-    checking: 'Checking changes…',
-    noChanges: 'There is nothing to save.',
-    changesTitle: 'Save these preference changes?',
-    changesDesc: 'The current engine config is backed up, then replaced atomically. This action never activates the gate or sends applications.',
-    saveChanges: 'Save changes',
-    saving: 'Saving…',
-    saved: 'Preferences saved. They apply to the next run.',
-    saveFailed: 'Preferences could not be saved.',
-    controlFailed: 'The gate could not be changed.',
-    settingsStale: 'Settings changed after this review started. Your draft was kept and the latest baseline was loaded. Review the changes again before saving.',
-    settingsStaleReloadFailed: 'Settings changed after this review started. Your draft was kept, but the latest baseline could not be reloaded. Restore connection or refresh, then review again before saving.',
-    errConfirmationRequired: 'This action needs explicit confirmation from the owner.',
-    errLegacyActive: 'Legacy automation is still active or running. Its Windows Task must be disabled, its state paused, and no old bot running before the gate can open or a run can start.',
-    errRunInProgress: 'A run is still active. Wait for it to stop before changing the gate or settings.',
-    errPluginPaused: 'The plugin gate is paused. Activate it with confirmation first.',
-    errQuotaFull: 'Today’s application quota is full. Nothing was started.',
-    errPolicyCeiling: 'The requested daily ceiling is above the plugin policy limit ({policy}).',
-    errSettingsInvalid: 'Some preference values were rejected by the Host.',
-    errReportNotFound: 'That report could not be found locally.',
-    errInternal: 'The Host reported an internal error. Try again or check the DSH logs.',
-    errValidationField: 'Check this value.',
-    errEngineUnavailable: 'The local engine or its Python bridge is unavailable. Check the engine folder and Python executable.',
-    errNetwork: 'Ruang Kendali could not reach the Host.',
-    errProtocol: 'The Host returned an unreadable response.',
-    errUnknown: 'The Host could not complete the request.',
-    validationKeywordsMax: 'Use no more than 100 keywords.',
-    validationAreasMax: 'Use no more than 100 accepted locations.',
-    validationSummary: 'Check the highlighted fields.',
-    validationKeywords: 'Add at least one keyword.',
-    validationAreas: 'Add at least one accepted location.',
-    validationCenter: 'Enter one search center city.',
-    validationInteger: 'Enter a whole number.',
-    validationExpected: 'Enter a positive whole number.',
-    validationScore: 'Enter a whole number from 0 to 10.',
-    validationMax: 'Enter a whole number from 0 to {policy}.',
-    validationMin: 'Enter a whole number from 0 to {max}.',
-    validationNonNegative: 'Enter zero or a positive whole number.',
-    changeFrom: 'Before',
-    changeTo: 'After',
-    emptyList: 'None',
-    applyLimitations: 'Not supported yet: structured employment type, work arrangement, excluded areas, multiple search centers, and the advanced rules tab.',
-    backupNote: 'A backup and history entry are kept outside the repository in the plugin state directory.',
-    reportsDesc: 'Local evidence produced by the engine. Read a Markdown summary here; Excel and Word files stay available to the agent as file cards.',
-    loadingReports: 'Loading reports…',
-    reportsFailed: 'Reports could not be loaded.',
-    readSummary: 'Read summary',
-    reading: 'Reading…',
-    summaryFor: 'Summary for {date}',
-    closePreview: 'Close preview',
-    previewTruncated: 'The preview is truncated to the first {count} characters.',
-    reportsEmpty: 'No reports match yet.',
-    reportTypeSummary: 'Markdown summary',
-    reportTypeExcel: 'Excel workbook',
-    reportTypeWord: 'Word document',
-    reportNoPreview: 'Open through the agent as a file.',
-    previewTitle: 'Report preview',
-    footer: '{plugin} {version} · Skill {skill} · Engine {state}',
-    engineConnected: 'connected',
-    engineUnknown: 'unavailable',
+    tagline: 'Otomasi yang meminta izin sebelum melangkah.',
+    refresh: 'Muat ulang status',
+    refreshing: 'Memuat ulang…',
+    overview: 'Ringkasan',
+    preferences: 'Kriteria Lowongan',
+    limits: 'Batas Harian',
+    reports: 'Laporan',
+    sections: 'Bagian halaman JagaLamar',
+    statusPaused: 'Dijeda',
+    statusActive: 'Aktif',
+    gatePausedTitle: 'Pelamaran otomatis sedang dijeda',
+    gateActiveTitle: 'Pelamaran otomatis sedang aktif',
+    gatePausedDesc: 'Sistem tidak akan mencari lowongan atau mengirim lamaran sampai Anda mengaktifkannya kembali.',
+    gateActiveDesc: 'Sistem dapat mencari lowongan dan mengirim lamaran sesuai kriteria dan batas harian yang Anda tetapkan.',
+    reviewActivation: 'Aktifkan kembali…',
+    pauseNow: 'Jeda sekarang',
+    activating: 'Mengaktifkan…',
+    todayQuota: 'Pengiriman hari ini',
+    sentToday: 'terkirim hari ini',
+    targetMin: 'Target minimum: {value} lamaran',
+    noMin: 'Belum ada target minimum.',
+    remaining: 'Sisa hari ini: {value} lamaran',
+    policyCapped: 'Batas maksimum yang berlaku {effective}, lebih rendah dari pengaturan {configured}.',
+    policyCeiling: 'Batas tertinggi yang diizinkan: {value} lamaran per hari',
+    shortfall: 'Target minimum kurang {value} lamaran. Sistem tidak akan melonggarkan kriteria hanya untuk mengejar target.',
+    legacyTitle: 'Otomasi lama',
+    legacyState: 'Status otomasi lama',
+    legacyPaused: 'Dijeda',
+    legacyNotPaused: 'Tidak dijeda',
+    legacyTask: 'Jadwal otomatis Windows',
+    legacyDisabled: 'Dimatikan',
+    legacyEnabled: 'Aktif',
+    legacyMissing: 'Tidak ditemukan',
+    legacyBots: 'Program lama yang masih berjalan',
+    none: 'Tidak ada',
+    legacyQuiet: 'Otomasi lama sudah berhenti sepenuhnya. JagaLamar dapat dijalankan.',
+    legacyBusy: 'Otomasi lama masih aktif atau berjalan. Pelamaran otomatis tidak dapat diaktifkan sampai otomasi lama dimatikan sepenuhnya.',
+    scheduleTitle: 'Jadwal otomatis DSH',
+    scheduleName: 'Nama jadwal',
+    scheduleNext: 'Jadwal berikutnya: {time}',
+    scheduleNo: 'Tidak ada jadwal JagaLamar yang ditampilkan. Plugin tidak membuat jadwal secara diam-diam.',
+    scheduleActive: 'Aktif',
+    schedulePaused: 'Dijeda',
+    scheduleNone: 'Tidak ditemukan',
+    reportsTitle: 'Laporan terbaru',
+    reportsDate: '{count} berkas untuk {date}',
+    reportsNone: 'Belum ada berkas laporan.',
+    viewReports: 'Lihat laporan',
+    activeRun: 'Proses sedang berjalan: {mode}',
+    activeRunDesc: 'Program masih berjalan. Jika Anda menekan Jeda sekarang, program diminta berhenti di titik aman berikutnya. Bila tidak berhenti dalam batas waktu yang ditentukan, plugin menghentikannya paksa.',
+    stopping: 'Permintaan jeda sedang diproses. Menunggu program berhenti di titik aman…',
+    loading: 'Memuat keadaan JagaLamar…',
+    loadFailed: 'Keadaan JagaLamar tidak dapat dimuat.',
+    retry: 'Coba lagi',
+    apiProtocol: 'Balasan dari layanan tidak dapat dibaca.',
+    stale: 'Gagal memuat ulang. Menampilkan data terakhir yang berhasil dibaca.',
+    pauseDone: 'Pelamaran otomatis sudah dijeda.',
+    resumeDone: 'Pelamaran otomatis sudah diaktifkan kembali. Tindakan ini tidak mengirim lamaran.',
+    resumeTitle: 'Aktifkan kembali pelamaran otomatis?',
+    resumeDesc: 'Setelah diaktifkan, sistem dapat kembali mencari lowongan dan mengirim lamaran sesuai kriteria serta batas harian. Tombol ini sendiri tidak mengirim lamaran. Jadwal otomatis Windows yang lama tetap dimatikan.',
+    resumeLegacyBlock: 'Otomasi lama belum berhenti sepenuhnya. Selesaikan itu terlebih dahulu.',
+    cancel: 'Batal',
+    activate: 'Aktifkan',
+    preferencesTitle: 'Atur lowongan yang dicari',
+    preferencesDesc: 'Tentukan lowongan seperti apa yang ingin Anda cari dan lamaran seperti apa yang dianggap layak. Perubahan belum berlaku sampai Anda meninjau lalu menyimpannya.',
+    limitsTitle: 'Atur batas lamaran harian',
+    limitsDesc: 'Tentukan berapa banyak lamaran yang boleh dikirim per hari dan berapa jumlah yang ingin Anda capai. Batas maksimal tidak boleh terlampaui. Target minimum hanya menjadi patokan laporan dan tidak pernah menjadi alasan untuk melamar lowongan yang tidak layak.',
+    groupSearchTitle: 'Lowongan yang dicari',
+    groupSearchDesc: 'Tentukan posisi dan lokasi yang ingin dicari. Isian ini dipakai untuk mencari dan menyaring lowongan.',
+    groupSalaryTitle: 'Gaji',
+    groupSalaryDesc: 'Tentukan gaji yang Anda harapkan dan gaji terendah yang mau diterima dari lowongan.',
+    groupScoreTitle: 'Penilaian kecocokan',
+    groupScoreDesc: 'Atur seberapa ketat lowongan harus cocok dengan kriteria Anda sebelum dianggap layak dilamar.',
+    fieldKeywords: 'Kata kunci pekerjaan',
+    hintKeywords: 'Nama posisi, keahlian, atau jenis pekerjaan yang ingin dicari. Contoh: IT Support, admin, Laravel. Tambahkan satu per satu.',
+    fieldAreas: 'Lokasi yang diterima',
+    hintAreas: 'Kota atau kecamatan tempat lowongan boleh berada. Contoh: Gunung Putri, Depok, Jakarta Selatan. Tambahkan satu per satu.',
+    fieldCenter: 'Kota awal pencarian',
+    hintCenter: 'Satu kota yang dipakai sebagai titik awal saat mencari lowongan. Versi ini baru mendukung satu kota.',
+    fieldExpected: 'Gaji bulanan yang diharapkan (Rp)',
+    hintExpected: 'Gaji yang Anda harapkan per bulan dalam rupiah. Tulis angkanya saja tanpa titik atau tulisan “Rp”. Contoh: 6000000 untuk Rp6.000.000.',
+    fieldMinScore: 'Nilai kecocokan minimum',
+    hintMinScore: 'Batas nilai kecocokan lowongan dengan kriteria Anda, dari 0 sampai 10. Nilai 0 meloloskan semua lowongan pada tahap ini; nilai 10 hanya meloloskan lowongan yang sangat cocok.',
+    fieldMinListed: 'Gaji minimum yang tercantum di lowongan (Rp)',
+    hintMinListed: 'Lowongan dilewati jika gaji yang dicantumkan di iklan lebih kecil dari angka ini. Isi 0 bila tidak ingin membatasi gaji yang tercantum. Tulis angkanya saja, contoh 4500000.',
+    fieldMax: 'Batas maksimal lamaran per hari',
+    hintMax: 'Jumlah lamaran paling banyak yang boleh dikirim dalam sehari, dari 0 sampai {policy}. Angka {policy} adalah batas tertinggi yang diizinkan plugin. Isi 0 bila ingin menghentikan pengiriman.',
+    fieldMin: 'Target minimum lamaran per hari',
+    hintMin: 'Jumlah lamaran yang ingin Anda capai setiap hari, dari 0 sampai {max}. Angka ini hanya patokan laporan. Sistem tidak akan melamar lowongan di luar kriteria atau melebihi batas maksimal demi mengejar target.',
+    limitsGuideTitle: 'Beda antara batas maksimal dan target minimum',
+    limitsGuideMaxTitle: 'Batas maksimal: tidak boleh dilewati',
+    limitsGuideMaxBody: 'Batas paling banyak lamaran yang dikirim dalam sehari. Setelah jumlah lamaran terkirim mencapai angka ini, sistem berhenti mengirim sampai hari berikutnya.',
+    limitsGuideMinTitle: 'Target minimum: patokan yang dicatat',
+    limitsGuideMinBody: 'Jumlah lamaran yang ingin Anda capai. Bila lowongan yang layak kurang, sistem berhenti dan laporan menunjukkan kekurangannya. Target tidak pernah memaksa sistem melamar lowongan yang tidak layak.',
+    limitsGuideExample: 'Contoh: batas maksimal 5 dan target minimum 3. Jika hari ini baru 2 lamaran terkirim, Ringkasan menyebut kurang 1 dari target. Sistem tetap tidak akan melamar lowongan di luar kriteria atau mengirim lebih dari 5.',
+    addKeyword: 'Tambah kata kunci',
+    inputKeyword: 'Kata kunci baru',
+    removeKeyword: 'Hapus kata kunci {value}',
+    addArea: 'Tambah lokasi',
+    inputArea: 'Lokasi baru yang diterima',
+    removeArea: 'Hapus lokasi {value}',
+    decrease: 'Kurangi {field}',
+    increase: 'Tambahkan {field}',
+    draftDirty: 'Ada perubahan yang belum disimpan.',
+    draftClean: 'Tidak ada perubahan yang belum disimpan.',
+    discard: 'Batalkan perubahan',
+    review: 'Tinjau perubahan',
+    checking: 'Memeriksa perubahan…',
+    noChanges: 'Tidak ada perubahan yang perlu disimpan.',
+    changesTitle: 'Simpan perubahan pengaturan ini?',
+    changesDesc: 'Pengaturan yang sekarang disalin sebagai cadangan, lalu diganti dengan pengaturan baru. Tindakan ini tidak mengaktifkan pelamaran otomatis dan tidak mengirim lamaran.',
+    saveChanges: 'Simpan perubahan',
+    saving: 'Menyimpan…',
+    saved: 'Pengaturan sudah disimpan dan akan dipakai pada proses berikutnya.',
+    saveFailed: 'Pengaturan tidak dapat disimpan.',
+    controlFailed: 'Status pelamaran otomatis tidak dapat diubah.',
+    settingsStale: 'Pengaturan berubah setelah Anda mulai meninjau. Perubahan Anda masih tersimpan di draf dan data terbaru sudah dimuat ulang. Periksa kembali perubahan sebelum menyimpan.',
+    settingsStaleReloadFailed: 'Pengaturan berubah setelah Anda mulai meninjau. Perubahan Anda masih tersimpan di draf, tetapi data terbaru gagal dimuat ulang. Periksa koneksi atau muat ulang, lalu tinjau kembali sebelum menyimpan.',
+    errConfirmationRequired: 'Tindakan ini memerlukan konfirmasi dari Anda sebagai pemilik akun.',
+    errLegacyActive: 'Otomasi lama masih aktif atau berjalan. Jadwal Windows lama harus dimatikan, statusnya dijeda, dan tidak ada program lama yang berjalan sebelum pelamaran otomatis dapat diaktifkan atau dijalankan.',
+    errRunInProgress: 'Masih ada proses yang berjalan. Tunggu sampai selesai sebelum mengubah status atau pengaturan.',
+    errPluginPaused: 'Pelamaran otomatis sedang dijeda. Aktifkan kembali terlebih dahulu.',
+    errQuotaFull: 'Batas pengiriman lamaran hari ini sudah penuh. Tidak ada proses yang dijalankan.',
+    errPolicyCeiling: 'Batas maksimal yang diminta melebihi batas yang diizinkan, yaitu {policy} lamaran per hari.',
+    errSettingsInvalid: 'Ada isian pengaturan yang ditolak oleh sistem.',
+    errReportNotFound: 'Laporan tersebut tidak ditemukan di folder laporan aplikasi.',
+    errInternal: 'Terjadi kesalahan internal saat memproses permintaan. Coba lagi atau periksa log DeepSeek Harness.',
+    errValidationField: 'Periksa isian ini.',
+    errEngineUnavailable: 'Aplikasi jobstreet-auto atau penghubung Python tidak dapat dihubungi. Periksa folder aplikasi dan program Python.',
+    errNetwork: 'Ruang Kendali tidak dapat terhubung ke layanan JagaLamar. Pastikan DeepSeek Harness masih berjalan.',
+    errProtocol: 'Balasan dari layanan tidak dapat dibaca. Coba muat ulang.',
+    errUnknown: 'Permintaan tidak dapat diselesaikan. Coba lagi.',
+    validationKeywordsMax: 'Gunakan paling banyak 100 kata kunci.',
+    validationAreasMax: 'Gunakan paling banyak 100 lokasi yang diterima.',
+    validationSummary: 'Periksa kembali isian yang ditandai.',
+    validationKeywords: 'Tambahkan sedikitnya satu kata kunci.',
+    validationAreas: 'Tambahkan sedikitnya satu lokasi yang diterima.',
+    validationCenter: 'Isi satu kota awal pencarian.',
+    validationInteger: 'Isi dengan bilangan bulat.',
+    validationExpected: 'Isi dengan bilangan bulat positif, misalnya 6000000.',
+    validationScore: 'Isi dengan bilangan bulat dari 0 sampai 10.',
+    validationMax: 'Isi dengan bilangan bulat dari 0 sampai {policy}.',
+    validationMin: 'Isi dengan bilangan bulat dari 0 sampai {max}.',
+    validationNonNegative: 'Isi dengan 0 atau bilangan bulat positif.',
+    changeFrom: 'Sebelum',
+    changeTo: 'Sesudah',
+    emptyList: 'Tidak ada',
+    applyLimitations: 'Belum tersedia pada versi ini: pilihan bentuk pekerjaan (penuh waktu, kontrak, magang), cara kerja (di kantor, campuran, atau dari rumah), wilayah yang dikecualikan, beberapa kota pencarian sekaligus, dan halaman pengaturan lanjutan.',
+    backupNote: 'Salinan pengaturan lama dan riwayat perubahan disimpan di folder data plugin, bukan di dalam kode program.',
+    reportsDesc: 'Berkas bukti yang dihasilkan aplikasi. Baca ringkasan Markdown di sini. Berkas Excel dan Word dapat dibuka melalui agen sebagai kartu berkas.',
+    loadingReports: 'Memuat laporan…',
+    reportsFailed: 'Laporan tidak dapat dimuat.',
+    readSummary: 'Baca ringkasan',
+    reading: 'Membaca…',
+    summaryFor: 'Ringkasan untuk {date}',
+    closePreview: 'Tutup pratinjau',
+    previewTruncated: 'Pratinjau dipotong setelah {count} karakter pertama.',
+    reportsEmpty: 'Belum ada laporan yang cocok.',
+    reportTypeSummary: 'Ringkasan Markdown',
+    reportTypeExcel: 'Berkas Excel',
+    reportTypeWord: 'Dokumen Word',
+    reportNoPreview: 'Buka melalui agen sebagai berkas.',
+    previewTitle: 'Pratinjau laporan',
+    modePreview: 'Pratinjau kandidat lowongan',
+    modeDryRun: 'Uji formulir tanpa mengirim',
+    modeApply: 'Pengiriman lamaran',
+    modeVerify: 'Pemeriksaan bukti di situs',
+    footer: '{plugin} {version} · Panduan {skill} · Aplikasi {state}',
+    engineConnected: 'terhubung',
+    engineUnknown: 'tidak tersedia',
   }
 
   const CSS = `
@@ -249,9 +267,14 @@
 .jlm-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; }
 .jlm-field { display:flex; flex-direction:column; gap:6px; min-width:0; margin-bottom:20px; }
 .jlm-field--wide { grid-column:1/-1; }
+.jlm-group-heading { gap:2px; margin:4px 0 16px; padding-top:18px; border-top:1px solid var(--dsw-alias-border-l2); }
+.jlm-group-heading:first-child { margin-top:-4px; padding-top:0; border-top:0; }
+.jlm-group-heading h3 { margin:0; color:var(--dsw-alias-label-primary); font-size:14px; line-height:20px; font-weight:600; }
+.jlm-group-heading p { margin:0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
 .jlm-label { font-size:13px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); }
 .jlm-hint { margin:0; font-size:12px; line-height:18px; color:var(--dsw-alias-label-secondary); }
 .jlm-input { width:100%; height:38px; padding:0 10px; border:1px solid var(--dsw-alias-border-l3); border-radius:var(--dsw-radius-sm,8px); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; }
+.jlm-input--short { max-width:360px; }
 .jlm-input::placeholder { color:var(--dsw-alias-label-tertiary); opacity:1; }
 .jlm-input[aria-invalid='true'] { border-color:var(--dsw-alias-state-error-primary); }
 .jlm-input:focus-visible, .jlm-chip-add .jlm-input:focus-visible { outline:2px solid var(--dsw-alias-link); outline-offset:1px; }
@@ -273,6 +296,14 @@
 .jlm-step-input { appearance:textfield; width:76px; height:36px; padding:0 4px; border:0; border-left:1px solid var(--dsw-alias-border-l1); border-right:1px solid var(--dsw-alias-border-l1); background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:14px; font-weight:600; text-align:center; }
 .jlm-step-input::-webkit-inner-spin-button, .jlm-step-input::-webkit-outer-spin-button { appearance:none; margin:0; }
 .jlm-step-input:focus-visible { outline:2px solid var(--dsw-alias-link); outline-offset:-2px; }
+.jlm-guide { grid-column:1/-1; margin:0 0 4px; padding:16px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md,12px); background:var(--dsw-alias-bg-layer-2); }
+.jlm-guide h3 { margin:0 0 12px; color:var(--dsw-alias-label-primary); font-size:13px; line-height:20px; font-weight:600; }
+.jlm-guide-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.jlm-guide-item { display:flex; align-items:flex-start; gap:10px; }
+.jlm-guide-icon { width:28px; height:28px; flex:none; display:grid; place-items:center; border:1px solid var(--dsw-alias-border-l2); border-radius:50%; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); }
+.jlm-guide-item h4 { margin:0 0 3px; color:var(--dsw-alias-label-primary); font-size:13px; line-height:18px; font-weight:600; }
+.jlm-guide-item p { margin:0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.jlm-guide-example { margin:12px 0 0; padding-top:12px; border-top:1px solid var(--dsw-alias-border-l1); color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
 .jlm-form-actions { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:8px; padding-top:18px; border-top:1px solid var(--dsw-alias-border-l2); }
 .jlm-draft-state { display:inline-flex; align-items:center; gap:7px; margin:0; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .jlm-form-buttons { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto; }
@@ -306,7 +337,7 @@
 .jlm-dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:20px; }
 .jlm-link { color:var(--dsw-alias-link); text-decoration:underline; text-underline-offset:2px; }
 @keyframes jlm-spin { to { transform:rotate(360deg); } }
-@media (max-width:760px) { .jlm-grid { grid-template-columns:minmax(0,1fr); } .jlm-card--wide { grid-column:auto; } .jlm-fields { grid-template-columns:minmax(0,1fr); } .jlm-report-row { grid-template-columns:minmax(0,1fr); gap:4px; } .jlm-report-action { text-align:left; } .jlm-header { flex-wrap:wrap; } .jlm-hero { flex-direction:column; } .jlm-state-actions { width:100%; } }
+@media (max-width:760px) { .jlm-grid { grid-template-columns:minmax(0,1fr); } .jlm-card--wide { grid-column:auto; } .jlm-fields { grid-template-columns:minmax(0,1fr); } .jlm-guide-grid { grid-template-columns:minmax(0,1fr); } .jlm-report-row { grid-template-columns:minmax(0,1fr); gap:4px; } .jlm-report-action { text-align:left; } .jlm-header { flex-wrap:wrap; } .jlm-hero { flex-direction:column; } .jlm-state-actions { width:100%; } }
 @media (prefers-reduced-motion:reduce) { .jlm-page *, .jlm-page *::before, .jlm-page *::after { animation:none !important; transition:none !important; } }
 `
 
@@ -376,21 +407,40 @@
   }
 
   function formatNumber(value) {
-    return new Intl.NumberFormat('en-US').format(value ?? 0)
+    return new Intl.NumberFormat('id-ID').format(value ?? 0)
   }
 
   function formatBytes(value) {
     if (!Number.isFinite(value)) return ''
-    return value >= 1024 ? `${(value / 1024).toFixed(value >= 10240 ? 0 : 1)} KB` : `${value} B`
+    if (value < 1024) return `${new Intl.NumberFormat('id-ID').format(value)} B`
+    const kb = new Intl.NumberFormat('id-ID', { maximumFractionDigits: value >= 10240 ? 0 : 1 }).format(value / 1024)
+    return `${kb} KB`
   }
 
   function formatLocalTime(value) {
     if (typeof value !== 'string') return ''
-    return value.replace('T', ' ').replace(/([+-]\d\d:\d\d|Z)$/, '').slice(0, 16)
+    try {
+      const time = new Date(value)
+      if (Number.isNaN(time.getTime())) throw new Error('invalid time')
+      return new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+        timeZone: 'Asia/Jakarta', timeZoneName: 'short',
+      }).format(time)
+    } catch {
+      return value.replace('T', ' ').replace(/([+-]\d\d:\d\d|Z)$/, '').slice(0, 16)
+    }
   }
 
   function safeMessage(error, fallback) {
     return error && typeof error.message === 'string' && error.message ? error.message : fallback
+  }
+
+  function modeLabel(mode, t) {
+    if (mode === 'preview') return t('modePreview')
+    if (mode === 'dry_run') return t('modeDryRun')
+    if (mode === 'apply') return t('modeApply')
+    if (mode === 'verify') return t('modeVerify')
+    return String(mode || '')
   }
 
   function translateError(error, t, policy = 5) {
@@ -566,17 +616,40 @@
       React.createElement(FieldError, { id, error }))
   }
 
-  function TextField({ t, id, label, hint, value, onChange, error, disabled, type = 'text', min, max, step }) {
+  function TextField({ t, id, label, hint, value, onChange, error, disabled, type = 'text', min, max, step, short = false, wide = false }) {
     const hintId = `${id}-hint`
-    return React.createElement('div', { className: 'jlm-field' },
+    return React.createElement('div', { className: `jlm-field${wide ? ' jlm-field--wide' : ''}` },
       React.createElement('label', { className: 'jlm-label', htmlFor: id }, label),
       React.createElement('p', { className: 'jlm-hint', id: hintId }, hint),
       React.createElement('input', {
-        className: 'jlm-input', id, name: id, type, value, min, max, step, disabled, inputMode: 'numeric',
+        className: `jlm-input${short ? ' jlm-input--short' : ''}`, id, name: id, type, value, min, max, step, disabled, inputMode: 'numeric',
         'aria-invalid': error ? 'true' : undefined, 'aria-describedby': `${hintId}${error ? ` ${id}-error` : ''}`,
         onChange: event => onChange(event.target.value),
       }),
       React.createElement(FieldError, { id, error }))
+  }
+
+  function FieldGroupHeading({ title, description }) {
+    return React.createElement('div', { className: 'jlm-field jlm-field--wide jlm-group-heading' },
+      React.createElement('h3', null, title),
+      React.createElement('p', null, description))
+  }
+
+  function LimitsGuide({ t }) {
+    return React.createElement('div', { className: 'jlm-guide' },
+      React.createElement('h3', null, t('limitsGuideTitle')),
+      React.createElement('div', { className: 'jlm-guide-grid' },
+        React.createElement('div', { className: 'jlm-guide-item' },
+          React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'shield', size: 16 })),
+          React.createElement('div', null,
+            React.createElement('h4', null, t('limitsGuideMaxTitle')),
+            React.createElement('p', null, t('limitsGuideMaxBody')))),
+        React.createElement('div', { className: 'jlm-guide-item' },
+          React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'clock', size: 16 })),
+          React.createElement('div', null,
+            React.createElement('h4', null, t('limitsGuideMinTitle')),
+            React.createElement('p', null, t('limitsGuideMinBody'))))),
+      React.createElement('p', { className: 'jlm-guide-example' }, t('limitsGuideExample')))
   }
 
   function StepperField({ t, id, label, hint, value, onChange, min, max, error, disabled }) {
@@ -717,7 +790,7 @@
               title: !legacy.quiescent ? t('resumeLegacyBlock') : undefined,
             }, t('reviewActivation')) : React.createElement(Button, { variant: 'secondary', icon: 'pause', onClick: onPause, disabled: Boolean(busy) }, t('pauseNow')))),
         active ? React.createElement('div', { style: { marginTop: '16px', marginBottom: '0' } },
-          React.createElement(Alert, { kind: 'warn', title: fill(t('activeRun'), { mode: active.mode }) },
+          React.createElement(Alert, { kind: 'warn', title: fill(t('activeRun'), { mode: modeLabel(active.mode, t) }) },
             React.createElement('span', null, paused ? t('stopping') : t('activeRunDesc')))) : null),
 
       React.createElement('section', { className: 'jlm-card' },
@@ -727,7 +800,7 @@
           React.createElement('span', { className: 'jlm-report-date' }, fill(t('remaining'), { value: formatNumber(quota.remaining) }))),
         React.createElement('div', {
           className: 'jlm-progress', role: 'progressbar', 'aria-label': t('todayQuota'), 'aria-valuemin': 0,
-          'aria-valuemax': quota.maxPerDay, 'aria-valuenow': Math.min(quota.sentToday, quota.maxPerDay), 'aria-valuetext': `${quota.sentToday} of ${quota.maxPerDay} sent`,
+          'aria-valuemax': quota.maxPerDay, 'aria-valuenow': Math.min(quota.sentToday, quota.maxPerDay), 'aria-valuetext': `${quota.sentToday} dari ${quota.maxPerDay} terkirim`,
         }, React.createElement('div', { className: 'jlm-progress-fill', style: { width: `${pct}%` } }), targetPct === null ? null : React.createElement('span', { className: 'jlm-progress-marker', style: { left: `${targetPct}%` }, 'aria-hidden': 'true' })),
         React.createElement('div', { className: 'jlm-quota-meta' },
           React.createElement('span', null, quota.targetMinPerDay > 0 ? fill(t('targetMin'), { value: formatNumber(quota.targetMinPerDay) }) : t('noMin')),
@@ -745,7 +818,7 @@
         React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('scheduleTitle')),
           schedule ? React.createElement('span', { className: 'jlm-pill' }, React.createElement('span', { className: `jlm-dot ${schedule.status === 'active' ? 'jlm-dot--active' : 'jlm-dot--paused'}`, 'aria-hidden': 'true' }), schedule.status === 'active' ? t('scheduleActive') : t('schedulePaused')) : null),
         schedule ? React.createElement('dl', { className: 'jlm-kv' },
-          React.createElement('div', null, React.createElement('dt', null, t('scheduleTitle')), React.createElement('dd', null, schedule.title)),
+          React.createElement('div', null, React.createElement('dt', null, t('scheduleName')), React.createElement('dd', null, schedule.title)),
           schedule.scheduledAtLocal && schedule.status === 'active' ? React.createElement('div', null, React.createElement('dt', null, t('scheduleNext')), React.createElement('dd', null, formatLocalTime(schedule.scheduledAtLocal))) : null) : React.createElement('p', { className: 'jlm-card-desc' }, t('scheduleNo'))),
 
       React.createElement('section', { className: 'jlm-card' },
@@ -1007,35 +1080,40 @@
         let fields
         if (tab === 'preferences') {
           fields = [
+            React.createElement(FieldGroupHeading, { key: 'group-search', title: t('groupSearchTitle'), description: t('groupSearchDesc') }),
             React.createElement(TagEditor, {
               key: 'keywords', t, id: `${idPrefix}-keywords`, label: t('fieldKeywords'), hint: t('hintKeywords'),
               values: draft?.keywords || [], onChange: values => changeDraft({ keywords: values }), addLabel: t('addKeyword'),
               inputLabel: t('inputKeyword'), removeTemplate: t('removeKeyword'), error: err('keywords'), disabled: Boolean(busy),
+            }),
+            React.createElement(TextField, {
+              key: 'center', t, id: `${idPrefix}-areaSearchCenters`, label: t('fieldCenter'), hint: t('hintCenter'),
+              value: draft?.center ?? '', onChange: value => changeDraft({ center: value }), error: err('areaSearchCenters'), disabled: Boolean(busy),
+              short: true, wide: true,
             }),
             React.createElement(TagEditor, {
               key: 'areas', t, id: `${idPrefix}-areas`, label: t('fieldAreas'), hint: t('hintAreas'),
               values: draft?.areas || [], onChange: values => changeDraft({ areas: values }), addLabel: t('addArea'),
               inputLabel: t('inputArea'), removeTemplate: t('removeArea'), error: err('areas'), disabled: Boolean(busy),
             }),
-            React.createElement(TextField, {
-              key: 'center', t, id: `${idPrefix}-areaSearchCenters`, label: t('fieldCenter'), hint: t('hintCenter'),
-              value: draft?.center ?? '', onChange: value => changeDraft({ center: value }), error: err('areaSearchCenters'), disabled: Boolean(busy),
-            }),
+            React.createElement(FieldGroupHeading, { key: 'group-salary', title: t('groupSalaryTitle'), description: t('groupSalaryDesc') }),
             React.createElement(TextField, {
               key: 'expected', t, id: `${idPrefix}-expectedSalary`, label: t('fieldExpected'), hint: t('hintExpected'), type: 'number', min: 1, step: 100000,
               value: draft?.expectedSalary ?? '', onChange: value => changeDraft({ expectedSalary: value }), error: err('expectedSalary'), disabled: Boolean(busy),
             }),
             React.createElement(TextField, {
-              key: 'score', t, id: `${idPrefix}-minScore`, label: t('fieldMinScore'), hint: t('hintMinScore'), type: 'number', min: 0, max: 10, step: 1,
-              value: draft?.minScore ?? '', onChange: value => changeDraft({ minScore: value }), error: err('minScore'), disabled: Boolean(busy),
-            }),
-            React.createElement(TextField, {
               key: 'listed', t, id: `${idPrefix}-minListedSalary`, label: t('fieldMinListed'), hint: t('hintMinListed'), type: 'number', min: 0, step: 100000,
               value: draft?.minListedSalary ?? '', onChange: value => changeDraft({ minListedSalary: value }), error: err('minListedSalary'), disabled: Boolean(busy),
+            }),
+            React.createElement(FieldGroupHeading, { key: 'group-score', title: t('groupScoreTitle'), description: t('groupScoreDesc') }),
+            React.createElement(TextField, {
+              key: 'score', t, id: `${idPrefix}-minScore`, label: t('fieldMinScore'), hint: t('hintMinScore'), type: 'number', min: 0, max: 10, step: 1,
+              value: draft?.minScore ?? '', onChange: value => changeDraft({ minScore: value }), error: err('minScore'), disabled: Boolean(busy),
             }),
           ]
         } else {
           fields = [
+            React.createElement(LimitsGuide, { key: 'limits-guide', t }),
             React.createElement(StepperField, {
               key: 'max', t, id: `${idPrefix}-maxPerDay`, label: t('fieldMax'), hint: fill(t('hintMax'), { policy }),
               value: draft?.maxPerDay ?? '', min: 0, max: policy, error: err('maxPerDay'), disabled: Boolean(busy),
@@ -1121,7 +1199,9 @@
           document.head.appendChild(style)
           return () => style.remove()
         }, 'jagalamar: Ruang Kendali styles')
-        ctx.effect(() => ctx.locale.register(NS, { en: EN }), 'jagalamar: Ruang Kendali dictionary')
+        // DSH 0.3 has no Indonesian pack. Until JagaLamar plans global locales,
+        // every Host language resolves to the same Indonesian dictionary.
+        ctx.effect(() => ctx.locale.register(NS, { id: ID, en: ID }), 'jagalamar: Ruang Kendali dictionary')
         const t = ctx.locale.bind(NS)
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist', id: PANEL_ID, order: 12, label: () => t('panel'), locale: NS,

@@ -19,7 +19,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const PLUGIN_NAME = 'JagaLamar'
-export const PLUGIN_VERSION = '0.3.0'
+export const PLUGIN_VERSION = '1.0.0'
 export const SKILL_ID = 'job-hunting-agent'
 export const SKILL_DISPLAY_NAME = 'Job-Hunting-Agent'
 
@@ -52,23 +52,23 @@ export function normalizeConfig(config = {}) {
   const raw = config && typeof config === 'object' ? config : {}
   const policy = raw.policyMaxPerDay ?? 5
   if (!Number.isInteger(policy) || policy < 0 || policy > 5) {
-    throw new JagaLamarError('INVALID_CONFIG', 'policyMaxPerDay must be an integer from 0 to 5')
+    throw new JagaLamarError('INVALID_CONFIG', 'policyMaxPerDay harus bilangan bulat dari 0 sampai 5.')
   }
   const statusTimeoutMs = raw.statusTimeoutMs ?? 20000
   const runTimeoutMs = raw.runTimeoutMs ?? 3600000
   const pauseGraceMs = raw.pauseGraceMs ?? 45000
   const verifyTimeoutMs = raw.verifyTimeoutMs ?? 180000
   if (!Number.isFinite(statusTimeoutMs) || statusTimeoutMs < 1000) {
-    throw new JagaLamarError('INVALID_CONFIG', 'statusTimeoutMs must be a number of at least 1000')
+    throw new JagaLamarError('INVALID_CONFIG', 'statusTimeoutMs harus berupa angka sedikitnya 1000.')
   }
   if (!Number.isFinite(runTimeoutMs) || runTimeoutMs < 10000) {
-    throw new JagaLamarError('INVALID_CONFIG', 'runTimeoutMs must be a number of at least 10000')
+    throw new JagaLamarError('INVALID_CONFIG', 'runTimeoutMs harus berupa angka sedikitnya 10000.')
   }
   if (!Number.isFinite(pauseGraceMs) || pauseGraceMs < 1000 || pauseGraceMs > 300000) {
-    throw new JagaLamarError('INVALID_CONFIG', 'pauseGraceMs must be a number from 1000 to 300000')
+    throw new JagaLamarError('INVALID_CONFIG', 'pauseGraceMs harus berupa angka dari 1000 sampai 300000.')
   }
   if (!Number.isFinite(verifyTimeoutMs) || verifyTimeoutMs < 10000 || verifyTimeoutMs > 1800000) {
-    throw new JagaLamarError('INVALID_CONFIG', 'verifyTimeoutMs must be a number from 10000 to 1800000')
+    throw new JagaLamarError('INVALID_CONFIG', 'verifyTimeoutMs harus berupa angka dari 10000 sampai 1800000.')
   }
   return {
     engineDir: expandPath(raw.engineDir ?? ''),
@@ -115,7 +115,7 @@ export function resolveEngineDir(options) {
     if (validEngineDir(options.engineDir)) return options.engineDir
     throw new JagaLamarError(
       'ENGINE_NOT_FOUND',
-      'The configured JagaLamar engine directory does not contain bot.py, automation_control.py, and config.json.',
+      'Folder aplikasi yang diatur untuk JagaLamar tidak berisi bot.py, automation_control.py, dan config.json.',
       { engineDir: options.engineDir },
     )
   }
@@ -135,7 +135,7 @@ export function resolveEngineDir(options) {
   }
   throw new JagaLamarError(
     'ENGINE_NOT_FOUND',
-    'No compatible jobstreet-auto engine was found. Set engineDir in the plugin config or JAGALAMAR_ENGINE_DIR.',
+    'Aplikasi jobstreet-auto yang sesuai tidak ditemukan. Atur engineDir pada konfigurasi plugin atau variabel JAGALAMAR_ENGINE_DIR.',
   )
 }
 
@@ -154,7 +154,7 @@ function statePath(options) {
   return path.join(options.stateDir, 'state.json')
 }
 
-function defaultPluginState(reason = 'Belum diaktifkan. Plugin default dijeda sampai pemilik memberi konfirmasi eksplisit.') {
+function defaultPluginState(reason = 'Belum diaktifkan. Pelamaran otomatis tetap dijeda sampai Anda mengaktifkannya kembali.') {
   return { paused: true, updatedAt: null, reason, source: 'fail-safe default' }
 }
 
@@ -163,7 +163,7 @@ export function readPluginState(options) {
   if (!existsSync(file)) return defaultPluginState()
   try {
     const data = JSON.parse(readText(file))
-    if (typeof data?.paused !== 'boolean') return defaultPluginState('state.json tidak valid; default aman: dijeda.')
+    if (typeof data?.paused !== 'boolean') return defaultPluginState('Berkas status tidak valid; pelamaran otomatis dianggap sedang dijeda.')
     return {
       paused: data.paused,
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
@@ -171,7 +171,7 @@ export function readPluginState(options) {
       source: 'state.json',
     }
   } catch (error) {
-    return defaultPluginState(`state.json tidak terbaca (${error.message}); default aman: dijeda.`)
+    return defaultPluginState(`Berkas status tidak dapat dibaca (${error.message}); pelamaran otomatis dianggap sedang dijeda.`)
   }
 }
 
@@ -305,14 +305,14 @@ async function bridgeStatus(options) {
       { cwd: engineDir, timeoutMs: options.statusTimeoutMs, maxBytes: 512 * 1024 },
     )
   } catch (error) {
-    throw new JagaLamarError('BRIDGE_UNAVAILABLE', `Could not start the JagaLamar Python bridge: ${error.message}`)
+    throw new JagaLamarError('BRIDGE_UNAVAILABLE', `Penghubung Python JagaLamar tidak dapat dijalankan: ${error.message}`)
   }
-  if (result.timedOut) throw new JagaLamarError('STATUS_TIMEOUT', 'The engine status query timed out.')
+  if (result.timedOut) throw new JagaLamarError('STATUS_TIMEOUT', 'Pemeriksaan status aplikasi terlalu lama dan dihentikan.')
   let payload
   try {
     payload = JSON.parse(result.stdout.trim())
   } catch {
-    throw new JagaLamarError('BRIDGE_PROTOCOL', 'The Python bridge returned an unreadable status payload.', {
+    throw new JagaLamarError('BRIDGE_PROTOCOL', 'Penghubung Python mengembalikan data status yang tidak dapat dibaca.', {
       exitCode: result.code,
       stdout: result.stdout.slice(-1500),
       stderr: result.stderr.slice(-1500),
@@ -321,7 +321,7 @@ async function bridgeStatus(options) {
   if (result.code !== 0 || payload?.ok !== true) {
     throw new JagaLamarError(
       payload?.error?.code ?? 'ENGINE_STATUS_FAILED',
-      payload?.error?.message ?? 'The engine status query failed.',
+      payload?.error?.message ?? 'Pemeriksaan status aplikasi gagal.',
       { exitCode: result.code, stderr: result.stderr.slice(-1000) },
     )
   }
@@ -366,7 +366,7 @@ export async function control(options, args = {}) {
   if (action === 'pause') {
     const reason = typeof args.reason === 'string' && args.reason.trim()
       ? args.reason.trim()
-      : 'Dijeda manual melalui plugin JagaLamar.'
+      : 'Dijeda melalui plugin JagaLamar.'
     const state = savePluginState(options, true, reason)
     const active = ACTIVE_RUNS.get(options.stateDir)
     let stopping = false
@@ -390,8 +390,8 @@ export async function control(options, args = {}) {
       stopping,
       graceMs: options.pauseGraceMs,
       note: stopping
-        ? 'Gerbang plugin ditutup. Proses yang berjalan diminta berhenti di checkpoint aman berikutnya; bila belum berhenti dalam batas tenggang, pohon proses dihentikan paksa dan hasilnya dirancang untuk melaporkan hal itu.'
-        : 'Gerbang plugin ditutup. Eksekusi baru tidak dimulai.',
+        ? 'Pelamaran otomatis dijeda. Proses yang sedang berjalan diminta berhenti di titik aman berikutnya. Bila belum berhenti dalam batas waktu, program beserta turunannya dihentikan paksa dan hasilnya melaporkan hal itu.'
+        : 'Pelamaran otomatis dijeda. Tidak ada proses baru yang dimulai.',
     }
   }
   if (action === 'resume') {
@@ -399,22 +399,22 @@ export async function control(options, args = {}) {
       throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Aksi resume memerlukan confirm: true dari pemilik akun.')
     }
     if (readRunLock(options)?.alive) {
-      throw new JagaLamarError('RUN_IN_PROGRESS', 'Gerbang tidak dapat diaktifkan kembali saat eksekusi masih berjalan atau berhenti.')
+      throw new JagaLamarError('RUN_IN_PROGRESS', 'Belum dapat diaktifkan kembali karena proses masih berjalan atau sedang berhenti.')
     }
     const raw = await bridgeStatus(options)
     if (!raw.legacy.quiescent) {
       throw new JagaLamarError(
         'LEGACY_AUTOMATION_ACTIVE',
-        'Automation lama masih aktif atau masih berjalan. Nonaktifkan Windows Task lama dan pastikan state lama dijeda sebelum mengaktifkan gerbang plugin.',
+        'Otomasi lama masih aktif atau berjalan. Matikan jadwal Windows lama dan pastikan status otomasi lama sudah dijeda sebelum mengaktifkan pelamaran otomatis.',
         { legacy: raw.legacy },
       )
     }
-    const state = savePluginState(options, false, typeof args.reason === 'string' && args.reason.trim() ? args.reason.trim() : 'Diaktifkan melalui plugin JagaLamar dengan konfirmasi eksplisit.')
+    const state = savePluginState(options, false, typeof args.reason === 'string' && args.reason.trim() ? args.reason.trim() : 'Diaktifkan kembali melalui plugin JagaLamar atas konfirmasi pemilik.')
     return {
       ok: true,
       action: 'resume',
       state,
-      note: 'Gerbang plugin aktif. Eksekusi tetap hanya terjadi lewat perintah eksplisit atau jadwal DSH yang sudah diatur pemilik; gate lama dan Windows Task lama tidak diubah.',
+      note: 'Pelamaran otomatis sudah aktif kembali. Sistem hanya berjalan melalui perintah yang Anda setujui atau jadwal DSH yang sudah diatur. Status otomasi lama dan jadwal Windows lama tidak diubah.',
     }
   }
   throw new JagaLamarError('INVALID_CONTROL_ACTION', 'Gunakan action "pause" atau "resume".')
@@ -506,7 +506,7 @@ function planChanges(options, raw, patch) {
     max = integerField('maxPerDay', patch.maxPerDay)
     if (max < 0) throw invalid([{ field: 'maxPerDay', message: 'tidak boleh negatif' }])
     if (max > options.policyMaxPerDay) {
-      throw new JagaLamarError('POLICY_CEILING', `Batas maksimum melebihi plafon kebijakan plugin (${options.policyMaxPerDay}/hari).`, { policyMaxPerDay: options.policyMaxPerDay })
+      throw new JagaLamarError('POLICY_CEILING', `Batas maksimal melebihi batas yang diizinkan plugin, yaitu ${options.policyMaxPerDay} lamaran per hari.`, { policyMaxPerDay: options.policyMaxPerDay })
     }
     if (next.max_per_day !== max) changes.push({ field: 'maxPerDay', before: next.max_per_day ?? null, after: max })
     next.max_per_day = max
@@ -552,8 +552,8 @@ export async function settings(options, args = {}) {
       editableFields: EDITABLE_FIELDS,
       policy: { maxPerDay: options.policyMaxPerDay },
       limitations: [
-        'areaSearchCenters menerima satu kota pada v0.3 karena engine masih memakai pusat pertama.',
-        'minPerDay disimpan sebagai target dan pelaporan kekurangan; engine tetap mengirim hanya kandidat yang lolos dan berhenti di batas maksimum.',
+        'Kota awal pencarian hanya menerima satu kota karena aplikasi masih memakai kota pertama.',
+        'Target minimum disimpan untuk laporan kekurangan. Aplikasi tetap hanya mengirim lowongan yang memenuhi kriteria dan berhenti di batas maksimal.',
         'Bentuk pekerjaan, cara kerja, area larangan, dan keyword pencarian terstruktur belum diterapkan mesin; lihat docs/ROADMAP.md.',
       ],
     }
@@ -609,7 +609,7 @@ export async function settings(options, args = {}) {
     backup,
     settings: publicSettings(next),
     revision: configRevision(next),
-    note: 'Preferensi diterapkan secara atomik dan berlaku pada eksekusi berikutnya. Penerapan tidak mengaktifkan gerbang plugin maupun jadwal.',
+    note: 'Pengaturan sudah disimpan dan berlaku pada proses berikutnya. Penyimpanan tidak mengaktifkan pelamaran otomatis maupun jadwal.',
   }
 }
 
@@ -623,7 +623,7 @@ export function buildRunArgs(mode, limit) {
 export async function runAutomation(options, args = {}, signal) {
   const plugin = readPluginState(options)
   if (plugin.paused) {
-    throw new JagaLamarError('PLUGIN_PAUSED', 'JagaLamar sedang dijeda. Tidak ada browser atau engine yang dijalankan.', { state: plugin })
+    throw new JagaLamarError('PLUGIN_PAUSED', 'Pelamaran otomatis sedang dijeda. Tidak ada browser atau aplikasi yang dijalankan.', { state: plugin })
   }
   const mode = args.mode
   if (!['preview', 'dry_run', 'apply'].includes(mode)) {
@@ -640,7 +640,7 @@ export async function runAutomation(options, args = {}, signal) {
   try {
     const before = await bridgeStatus(options)
     if (!before.legacy.quiescent) {
-      throw new JagaLamarError('LEGACY_AUTOMATION_ACTIVE', 'Automation lama belum dijeda sepenuhnya atau Windows Task lama masih aktif. Eksekusi plugin ditolak.', { legacy: before.legacy })
+      throw new JagaLamarError('LEGACY_AUTOMATION_ACTIVE', 'Otomasi lama belum dijeda sepenuhnya atau jadwal Windows lama masih aktif. Proses baru ditolak.', { legacy: before.legacy })
     }
     const sentBefore = before.quota.sentToday
     const cap = Math.max(0, Math.min(before.config.maxPerDay ?? 0, options.policyMaxPerDay))
@@ -787,7 +787,7 @@ export async function reports(options, args = {}) {
       returned: Math.min(selected.length, limit),
       total: selected.length,
       dates: [...new Set(all.map(item => item.date))],
-      note: 'Laporan adalah berkas lokal di folder reports engine. Gunakan tool present untuk menampilkan berkas Word atau Excel; read_markdown hanya membaca ringkasan Markdown.',
+      note: 'Laporan adalah berkas lokal di folder reports aplikasi. Gunakan tool present untuk menampilkan berkas Word atau Excel; read_markdown hanya membaca ringkasan Markdown.',
     }
   }
   if (action === 'read_markdown') {
@@ -821,19 +821,19 @@ export async function verifySite(options, args = {}, signal) {
   }
   const plugin = readPluginState(options)
   if (plugin.paused) {
-    throw new JagaLamarError('PLUGIN_PAUSED', 'JagaLamar sedang dijeda. Verifikasi situs tidak dijalankan.', { state: plugin })
+    throw new JagaLamarError('PLUGIN_PAUSED', 'Pelamaran otomatis sedang dijeda. Pemeriksaan di situs tidak dijalankan.', { state: plugin })
   }
   const engineDir = resolveEngineDir(options)
   const verifier = path.join(engineDir, 'verify.py')
   if (!existsSync(verifier)) {
-    throw new JagaLamarError('VERIFY_UNAVAILABLE', 'Engine tidak menyediakan verify.py.')
+    throw new JagaLamarError('VERIFY_UNAVAILABLE', 'Aplikasi tidak menyediakan verify.py.')
   }
   const lock = acquireRunLock(options, 'verify')
   const active = { child: null, graceTimer: null, forceStopped: false }
   try {
     const before = await bridgeStatus(options)
     if (!before.legacy.quiescent) {
-      throw new JagaLamarError('LEGACY_AUTOMATION_ACTIVE', 'Automation lama belum tenang. Verifikasi plugin ditolak.', { legacy: before.legacy })
+      throw new JagaLamarError('LEGACY_AUTOMATION_ACTIVE', 'Otomasi lama belum berhenti sepenuhnya. Pemeriksaan di situs ditolak.', { legacy: before.legacy })
     }
     const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-verify`
     const runsDir = path.join(options.stateDir, 'runs')

@@ -1,8 +1,8 @@
 {
   "name": "dsh-jagalamar",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "JagaLamar: guarded JobStreet application automation for DeepSeek Harness, brought by the Job-Hunting-Agent skill and explicit-confirmation tools.",
+  "description": "JagaLamar: bantuan pelamaran kerja JobStreet untuk DeepSeek Harness yang berjalan hanya setelah izin diberikan, melalui panduan Job-Hunting-Agent dan Ruang Kendali berbahasa Indonesia.",
   "type": "module",
   "main": "index.js",
   "exports": {

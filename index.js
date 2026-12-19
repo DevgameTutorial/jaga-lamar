@@ -39,7 +39,7 @@ function toolResult(fn, logger, label) {
         return { ok: false, error: { code: error.code, message: error.message, ...(error.details === undefined ? {} : { details: error.details }) } }
       }
       logger?.warn?.(`${label} failed unexpectedly: ${error?.message ?? error}`)
-      return { ok: false, error: { code: 'INTERNAL_ERROR', message: error?.message ?? 'Unexpected JagaLamar error.' } }
+      return { ok: false, error: { code: 'INTERNAL_ERROR', message: error?.message ?? 'Terjadi kesalahan tak terduga pada JagaLamar.' } }
     }
   }
 }
@@ -47,7 +47,7 @@ function toolResult(fn, logger, label) {
 export function createTools(options, logger) {
   const statusTool = {
     name: 'jagalamar_status',
-    description: 'Read JagaLamar state without opening a browser or changing anything: plugin gate (paused/active), legacy automation state, Windows Task enabled/disabled, running bot PIDs, daily sent count, effective quota against the policy ceiling, target minimum, and recent reports.',
+    description: 'Membaca keadaan JagaLamar tanpa membuka browser atau mengubah apa pun: status pelamaran otomatis (dijeda/aktif), keadaan otomasi lama, jadwal Windows (aktif/dimatikan), program lama yang masih berjalan, jumlah lamaran terkirim hari ini, sisa batas harian, target minimum, dan laporan terbaru.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: TEXT_OUTPUT,
     timeoutMs: options.statusTimeoutMs + 5000,
@@ -56,13 +56,13 @@ export function createTools(options, logger) {
 
   const controlTool = {
     name: 'jagalamar_control',
-    description: 'Control the JagaLamar plugin gate only. action=pause closes the gate immediately and is protective. action=resume opens it for future explicitly confirmed runs and REQUIRES confirm:true; it refuses while the legacy automation is not fully quiescent. It never changes the legacy Windows Task or legacy state file and never sends an application.',
+    description: 'Hanya mengatur status aktif atau jeda pelamaran otomatis di plugin JagaLamar. action=pause langsung menjeda dan bersifat melindungi. action=resume mengaktifkan kembali untuk proses berikutnya yang sudah dikonfirmasi dan WAJIB confirm:true; permintaan ditolak bila otomasi lama belum berhenti sepenuhnya. Tindakan ini tidak mengubah jadwal Windows atau berkas status otomasi lama dan tidak mengirim lamaran.',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['pause', 'resume'], description: 'pause = protective stop; resume = allow future confirmed runs.' },
-        confirm: { type: 'boolean', description: 'Required true for action=resume.' },
-        reason: { type: 'string', description: 'Short audit reason stored with the gate state.' },
+        action: { type: 'string', enum: ['pause', 'resume'], description: 'pause = jeda untuk melindungi akun; resume = izinkan proses berikutnya yang sudah dikonfirmasi.' },
+        confirm: { type: 'boolean', description: 'Wajib true untuk action=resume.' },
+        reason: { type: 'string', description: 'Alasan singkat yang disimpan bersama status aktif atau jeda.' },
       },
       required: ['action'],
       additionalProperties: false,
@@ -74,21 +74,21 @@ export function createTools(options, logger) {
 
   const settingsTool = {
     name: 'jagalamar_settings',
-    description: 'Read, plan, or atomically apply supported JagaLamar preferences. get returns sanitized settings (no identity/contact fields) plus a config revision. plan validates one patch and shows before/after without writing and returns that revision. apply writes the same patch only with confirm:true, creates a backup, and never activates the plugin or sends applications. Pass expectedRevision from the reviewed plan to reject a save if the config changed after review. Supported fields: keywords[], areas[], areaSearchCenters[] (one city on v0.2), expectedSalary (IDR), maxPerDay (0..policy ceiling), minPerDay (0..max, target/reporting only), minScore, minListedSalary.',
+    description: 'Membaca, meninjau, atau menyimpan pengaturan JagaLamar yang didukung secara atomik. get mengembalikan pengaturan yang sudah dibersihkan dari data identitas dan kontak beserta revisi konfigurasi. plan memeriksa satu usulan perubahan, menampilkan nilai sebelum dan sesudah tanpa menulis, lalu mengembalikan revisi itu. apply menulis perubahan yang sama hanya dengan confirm:true, membuat cadangan, dan tidak pernah mengaktifkan pelamaran otomatis atau mengirim lamaran. Sertakan expectedRevision dari hasil tinjauan agar penyimpanan ditolak bila konfigurasi berubah setelah ditinjau. Isian yang didukung: keywords[] (kata kunci pekerjaan), areas[] (lokasi yang diterima), areaSearchCenters[] (satu kota awal pencarian), expectedSalary (gaji bulanan yang diharapkan dalam rupiah), maxPerDay (batas maksimal 0 sampai batas yang diizinkan), minPerDay (target minimum 0 sampai maxPerDay, hanya untuk laporan), minScore (nilai kecocokan minimum 0 sampai 10), minListedSalary (gaji minimum yang tercantum di lowongan).',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['get', 'plan', 'apply'], description: 'get = read; plan = validate a draft; apply = write after explicit confirmation.' },
-        confirm: { type: 'boolean', description: 'Required true only for action=apply.' },
-        expectedRevision: { type: 'string', description: 'Optional config revision returned by the reviewed plan; apply refuses if the live config changed.' },
-        keywords: { type: 'array', items: { type: 'string' }, description: 'Desired search roles/keywords.' },
-        areas: { type: 'array', items: { type: 'string' }, description: 'Accepted job-location text fragments.' },
-        areaSearchCenters: { type: 'array', items: { type: 'string' }, description: 'One search-center city on v0.1.' },
-        expectedSalary: { type: 'integer', description: 'Expected monthly salary in rupiah.' },
-        maxPerDay: { type: 'integer', description: 'Hard daily ceiling; cannot exceed the plugin policy ceiling.' },
-        minPerDay: { type: 'integer', description: 'Target minimum per day (reporting target, never a reason to relax filters).' },
-        minScore: { type: 'integer', description: 'Minimum job fitness score.' },
-        minListedSalary: { type: 'integer', description: 'Minimum monthly salary that must be listed; below it the job is skipped.' },
+        action: { type: 'string', enum: ['get', 'plan', 'apply'], description: 'get = baca; plan = periksa draf; apply = simpan setelah konfirmasi eksplisit.' },
+        confirm: { type: 'boolean', description: 'Wajib true hanya untuk action=apply.' },
+        expectedRevision: { type: 'string', description: 'Revisi konfigurasi dari hasil tinjauan. Bila diisi, apply menolak penyimpanan saat konfigurasi sudah berubah.' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Kata kunci atau nama posisi yang dicari.' },
+        areas: { type: 'array', items: { type: 'string' }, description: 'Kota atau kecamatan yang diterima sebagai lokasi lowongan.' },
+        areaSearchCenters: { type: 'array', items: { type: 'string' }, description: 'Satu kota awal pencarian yang didukung versi ini.' },
+        expectedSalary: { type: 'integer', description: 'Gaji bulanan yang diharapkan dalam rupiah.' },
+        maxPerDay: { type: 'integer', description: 'Batas maksimal lamaran per hari. Tidak boleh melebihi batas yang diizinkan plugin.' },
+        minPerDay: { type: 'integer', description: 'Target minimum lamaran per hari untuk laporan. Tidak pernah menjadi alasan melonggarkan kriteria.' },
+        minScore: { type: 'integer', description: 'Nilai kecocokan lowongan minimum dari 0 sampai 10.' },
+        minListedSalary: { type: 'integer', description: 'Gaji bulanan terendah yang harus tercantum di lowongan. Di bawah angka ini lowongan dilewati.' },
       },
       required: ['action'],
       additionalProperties: false,
@@ -99,13 +99,13 @@ export function createTools(options, logger) {
 
   const runTool = {
     name: 'jagalamar_run',
-    description: 'Run the existing local jobstreet-auto engine through the allow-listed JagaLamar bridge. Requires the plugin gate to be active, the legacy automation to be fully quiescent, and confirm:true because every mode opens a real browser and touches JobStreet. mode=preview reads candidates and scores without submitting; mode=dry_run opens the real application form and stops at review without sending; mode=apply can send real applications and is hard-capped by the remaining daily quota. Results include a run log path and before/after sent counts.',
+    description: 'Menjalankan aplikasi lokal jobstreet-auto melalui penghubung JagaLamar yang diizinkan. Memerlukan pelamaran otomatis dalam keadaan aktif, otomasi lama sudah berhenti sepenuhnya, dan confirm:true karena semua mode membuka browser nyata dan menyentuh JobStreet. mode=preview membaca kandidat dan nilainya tanpa mengirim; mode=dry_run mencoba formulir nyata sampai halaman tinjauan tanpa menekan kirim; mode=apply dapat mengirim lamaran nyata dan dibatasi ketat oleh sisa batas harian. Hasil mencakup lokasi log proses serta jumlah terkirim sebelum dan sesudah.',
     parameters: {
       type: 'object',
       properties: {
-        mode: { type: 'string', enum: ['preview', 'dry_run', 'apply'], description: 'preview = observe candidates; dry_run = exercise form without sending; apply = real submissions within the quota.' },
-        confirm: { type: 'boolean', description: 'Required true after the owner has explicitly authorised this mode and scope.' },
-        limit: { type: 'integer', description: 'Optional positive cap. apply is capped to remaining daily quota; dry_run max 5; preview max 30.' },
+        mode: { type: 'string', enum: ['preview', 'dry_run', 'apply'], description: 'preview = lihat kandidat; dry_run = coba formulir tanpa mengirim; apply = kirim lamaran nyata dalam batas harian.' },
+        confirm: { type: 'boolean', description: 'Wajib true setelah pemilik menyetujui mode dan batas ini secara eksplisit.' },
+        limit: { type: 'integer', description: 'Batas tambahan berupa bilangan bulat positif. Untuk apply, dibatasi sisa batas harian; dry_run maksimal 5; preview maksimal 30.' },
       },
       required: ['mode'],
       additionalProperties: false,
@@ -117,14 +117,14 @@ export function createTools(options, logger) {
 
   const reportsTool = {
     name: 'jagalamar_reports',
-    description: 'Read-only access to local JagaLamar reports. action=list (default) lists recognizable summary Markdown, Excel, and Word reports from the engine reports folder with dates, types, byte sizes, and modified time. action=read_markdown returns the latest or a dated plain Markdown summary so the agent can explain outcomes and failures. Binary Excel and Word files should be shown with present/document tools rather than parsed here.',
+    description: 'Akses baca saja ke laporan lokal JagaLamar. action=list (bawaan) menampilkan daftar ringkasan Markdown, laporan Excel, dan dokumen Word yang dikenali di folder reports aplikasi, beserta tanggal, jenis, ukuran berkas, dan waktu perubahan. action=read_markdown mengembalikan ringkasan Markdown terbaru atau untuk tanggal tertentu agar agen dapat menjelaskan hasil dan kegagalan. Berkas biner Excel dan Word ditampilkan dengan tool present/document, bukan diurai di sini.',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['list', 'read_markdown'], default: 'list' },
-        date: { type: 'string', description: 'Optional YYYY-MM-DD date filter.' },
-        limit: { type: 'integer', description: 'list only: maximum reports to return (1..100, default 20).' },
-        maxChars: { type: 'integer', description: 'read_markdown only: cap text characters; defaults to the configured output limit.' },
+        date: { type: 'string', description: 'Tanggal opsional dengan format YYYY-MM-DD.' },
+        limit: { type: 'integer', description: 'Khusus list: jumlah laporan maksimal yang dikembalikan, 1 sampai 100, bawaan 20.' },
+        maxChars: { type: 'integer', description: 'Khusus read_markdown: batas jumlah karakter teks. Bawaannya mengikuti batas keluaran yang diatur.' },
       },
       additionalProperties: false,
     },
@@ -134,11 +134,11 @@ export function createTools(options, logger) {
 
   const verifyTool = {
     name: 'jagalamar_verify',
-    description: 'Run the existing engine verify.py read-only evidence check. It opens a real browser, reads the site applied-jobs list, and compares today\'s sent log titles without sending anything. Requires confirm:true, an active plugin gate, no active run, and a fully quiescent legacy automation. Results include the verification text and a local log path. It does not prove interviews or offers.',
+    description: 'Menjalankan pemeriksaan bukti baca saja memakai verify.py milik aplikasi. Pemeriksaan membuka browser nyata, membaca daftar lamaran di situs, lalu membandingkan judul lowongan yang tercatat terkirim hari ini tanpa mengirim apa pun. Memerlukan confirm:true, pelamaran otomatis aktif, tidak ada proses lain yang berjalan, dan otomasi lama sudah berhenti sepenuhnya. Hasil mencakup teks pemeriksaan dan lokasi log lokal. Pemeriksaan ini tidak membuktikan wawancara atau tawaran kerja.',
     parameters: {
       type: 'object',
       properties: {
-        confirm: { type: 'boolean', description: 'Required true after the owner authorises opening the real browser for verification.' },
+        confirm: { type: 'boolean', description: 'Wajib true setelah pemilik menyetujui pembukaan browser nyata untuk pemeriksaan.' },
       },
       additionalProperties: false,
     },
@@ -157,11 +157,11 @@ export function apply(ctx, rawConfig = {}) {
 
   const skillFile = skillFilePath()
   const content = readFileSync(skillFile, 'utf8')
-  const description = 'Use Job-Hunting-Agent (canonical skill id job-hunting-agent) through the JagaLamar plugin for JobStreet application automation: check guarded status, preview candidates, dry-run the real form without submitting, pause or resume the plugin gate, tune supported preferences, read reports, verify evidence, and send within quota only with explicit confirmation. Ruang Kendali is the matching sidebar dashboard.'
+  const description = 'Gunakan Job-Hunting-Agent (id keterampilan job-hunting-agent) melalui plugin JagaLamar untuk mengurus pelamaran kerja JobStreet: periksa keadaan pelamaran otomatis, lihat kandidat, coba formulir tanpa mengirim, jeda atau aktifkan kembali, ubah pengaturan yang didukung, baca laporan, periksa bukti di situs, dan kirim dalam batas harian hanya dengan izin eksplisit. Ruang Kendali adalah halaman pendampingnya di sidebar.'
   ctx.skills.register({
     name: SKILL_ID,
     description,
-    whenToUse: 'Load when the user asks about JagaLamar, Ruang Kendali, Job-Hunting-Agent, JobStreet Auto Apply status, candidates, preview, dry-run, pause/resume, preference changes, reports, verification, or daily guarded application runs.',
+    whenToUse: 'Muat saat pengguna bertanya tentang JagaLamar, Ruang Kendali, Job-Hunting-Agent, status pelamaran JobStreet, kandidat lowongan, pratinjau, uji formulir tanpa kirim, jeda atau aktifkan kembali, perubahan pengaturan, laporan, pemeriksaan di situs, atau proses pelamaran harian yang meminta izin.',
     content,
     source: 'custom',
     path: skillFile,

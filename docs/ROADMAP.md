@@ -1,74 +1,74 @@
-# JagaLamar roadmap
+# Peta pengembangan JagaLamar
 
-This roadmap follows the internal design record v1.3 and public whitepaper v1.1. It records only what the repository contains.
+Peta ini mengikuti rancangan internal versi 1.4 dan whitepaper publik versi 1.2. Isinya hanya keadaan yang sudah diperiksa di repositori dan profil pengembang. Versi plugin dibekukan pada **1.0.0** sampai pemilik meminta perubahannya.
 
-## M0 · Concept and naming · complete
+## 0 · Konsep dan nama · selesai
 
-- Plugin: **JagaLamar**.
-- Skill: **Job-Hunting-Agent** (DSH runtime id `job-hunting-agent`).
-- Engine: existing local `jobstreet-auto`.
-- Internal design record and public whitepaper live with the owner, not in this repository.
+- Plugin: **JagaLamar**. Panduan: **Job-Hunting-Agent** dengan identifier runtime DSH `job-hunting-agent`.
+- Aplikasi pelaksana: `jobstreet-auto` yang sudah ada di komputer pemilik.
+- Pembagian peran: pemilik memberi izin, panduan menjaga aturan dan bukti, aplikasi menjalankan pekerjaan.
+- Rancangan internal dan whitepaper publik disimpan di samping repositori oleh pemilik, bukan di paket npm plugin.
 
-## M1 · Host foundation v0.1.0 · completed baseline
+## 1 · Fondasi layanan · selesai
 
-- [x] Installable Host-only DSH bundle with localized metadata and original icon.
-- [x] Runtime skill registration under the kebab-case id.
-- [x] `jagalamar_status` read-only status with sanitized preferences, legacy state, quota, and reports.
-- [x] Plugin-scoped fail-safe gate; fresh install and invalid state are paused.
-- [x] `jagalamar_control` pause/resume with explicit confirmation and legacy-quiescence refusal.
-- [x] `jagalamar_settings` get/plan/apply for supported preferences; atomic write, backup, audit history, no activation on apply.
-- [x] `jagalamar_run` preview/dry_run/apply through an allow-listed Python bridge and existing engine.
-- [x] Hard quota cap and target-minimum reporting; old gate/task untouched.
-- [x] Run logs, structured errors, fake-engine tests without live submissions.
-- [x] Installed into the owner's desktop profile and verified read-only against the real engine.
-- [x] New DSH daily automation task authored for the replacement path, with legacy tasks left off.
+- [x] Plugin dapat dipasang di DeepSeek Harness dengan nama paket `dsh-jagalamar`, metadata berbahasa Indonesia, dan ikon sendiri.
+- [x] Panduan didaftarkan sebagai skill runtime dengan identifier `job-hunting-agent` dan nama tampilan Job-Hunting-Agent.
+- [x] `jagalamar_status` membaca status pelamaran otomatis, otomasi lama, jadwal Windows, program berjalan, jumlah terkirim hari ini, sisa batas harian, dan laporan terbaru.
+- [x] Status plugin yang baru, hilang, atau rusak dianggap dijeda. Tidak ada berkas status yang dibuat diam-diam agar terlihat aktif.
+- [x] `jagalamar_control` dapat menjeda langsung. Aktif kembali memerlukan `confirm: true` dan ditolak sampai otomasi lama berhenti sepenuhnya.
+- [x] `jagalamar_settings` menyediakan get, plan, dan apply untuk pengaturan yang didukung. Apply memerlukan konfirmasi, menulis atomik, membuat cadangan dan riwayat, serta tidak pernah mengaktifkan pelamaran otomatis.
+- [x] `jagalamar_run` menyediakan mode pratinjau kandidat, uji formulir tanpa kirim, dan kirim nyata melalui penghubung Python dengan daftar mode yang diizinkan.
+- [x] Batas maksimal dan target minimum mempunyai arti berbeda. Batas maksimal tidak boleh dilewati; target minimum hanya patokan laporan. Batas yang diizinkan plugin saat ini 5 lamaran per hari.
+- [x] Otomasi lama tidak diubah plugin dan harus berhenti penuh sebelum proses baru dijalankan.
+- [x] Tes memakai aplikasi tiruan, tanpa pengiriman nyata, dengan data identitas sintetis.
+- [x] Jadwal otomatis DSH untuk tugas harian pengganti sudah dibuat; jadwal Windows lama tetap dimatikan.
 
-## M2 · Trusted controls and reporting v0.2.0 · completed baseline
+## 2 · Kendali terjaga dan laporan · selesai
 
-- [x] Checkpoint-aware in-flight pause for `jagalamar_run`: the bridge reads the plugin gate at engine checkpoints, raises the engine's normal pause exception, and reports `stoppedByPause`; grace expiry force-stops the process tree and reports `forcedStop`.
-- [x] `jagalamar_reports`: list recognizable local Markdown/Excel/Word reports by date/type/size and read dated or latest Markdown summaries; binary documents stay for normal present/document tools.
-- [x] `jagalamar_verify`: wrap `verify.py` as a read-only, confirmed, gated, locked, timeout-bound evidence check with a local log and explicit limits.
-- [x] Implemented and tested: pause during an in-flight run stops at a safe checkpoint and is reported without claiming zero sent for a force-stop.
-- [ ] `jagalamar_feedback`: read evaluation notes and propose filter changes without applying them.
-- [ ] Settings restore from backup via a new draft and review; never silent rollback.
-- [ ] Windows Task preflight tests on a copied fixture and explicit operator diagnostics.
+- [x] Jeda saat proses berjalan diperiksa di titik aman aplikasi. Penghubung menghentikan proses di titik aman dan melaporkan `stoppedByPause`; bila batas waktu 45 detik habis, program beserta turunannya dihentikan paksa dan dilaporkan `forcedStop` tanpa mengklaim nol lamaran terkirim.
+- [x] `jagalamar_reports` mendaftar berkas Markdown, Excel, dan Word lokal berdasarkan tanggal, jenis, dan ukuran, serta membaca ringkasan Markdown terbaru atau bertanggal. Berkas biner dibuka melalui tool present/document.
+- [x] `jagalamar_verify` memeriksa bukti di situs tanpa mengirim. Wajib konfirmasi, status aktif, tanpa proses berjalan, dan otomasi lama sudah berhenti.
+- [ ] `jagalamar_feedback`: membaca catatan umpan balik dan mengusulkan perubahan kriteria tanpa menerapkannya.
+- [ ] Pemulihan pengaturan dari cadangan melalui draf dan tinjauan; tidak pernah memulihkan diam-diam.
+- [ ] Pemeriksaan awal jadwal Windows pada salinan data contoh dan diagnostik untuk pemilik.
 
-## M3 · Ruang Kendali v1 in v0.3.0 · current
+## 3 · Ruang Kendali 1.0.0 · berjalan secara lokal
 
-Build the actual DSH client UI, not a mock:
+- [x] Halaman bawaan DSH di sidebar melalui `main` dan `sidebar.panellist`, memakai token tema dan layanan bahasa DSH. Tidak memakai iframe atau menyalin paket klien Harness.
+- [x] Empat tab berurutan: **Ringkasan**, **Kriteria Lowongan**, **Batas Harian**, **Laporan**. Seluruh teks halaman berbahasa Indonesia sehari-hari.
+- [x] Ringkasan menampilkan keadaan aktif atau dijeda, alasan, pengiriman hari ini, batas maksimal, target minimum, sisa hari ini, batas tertinggi yang diizinkan, proses berjalan, otomasi lama, jadwal DSH, dan laporan terbaru.
+- [x] Kriteria Lowongan dikelompokkan: Lowongan yang dicari (kata kunci, kota awal, lokasi diterima), Gaji (gaji diharapkan, gaji minimum tercantum), dan Penilaian kecocokan (nilai minimum). Setiap isian memiliki label umum, penjelasan, dan contoh.
+- [x] Batas Harian menaruh penjelasan “Beda antara batas maksimal dan target minimum” sebelum kedua isian. Tombol − dan + serta ketikan angka memakai rentang yang jelas. Nilai target mengikuti batas maksimal bila batas diturunkan.
+- [x] Pilihan kata kunci dan lokasi memakai tombol berlabel dengan tombol hapus bernomor aksesibel, bukan kontrol bergambar tanpa nama.
+- [x] Fitur yang belum didukung aplikasi tidak dibuat sebagai tombol. Halaman menyebut batas kemampuan di bawah formulir.
+- [x] Perubahan hanya sebagai draf di memori. Tinjau perubahan menampilkan Sebelum dan Sesudah untuk isian yang berubah. Simpan memakai konfirmasi, cadangan, riwayat, dan penulisan atomik. Menyimpan tidak mengaktifkan pelamaran otomatis.
+- [x] Ringkasan kesalahan menerima fokus, setiap butir menautkan isian yang salah, pesan dekat isian memakai `aria-invalid`, status memakai teks dan ikon bentuk, tab dan tombol dapat dijangkau keyboard, dialog menjebak fokus, dan CSS menghormati permintaan gerak dikurangi.
+- [x] Perlindungan revisi basi: draf mengirim hanya isian berubah beserta revisi pengaturan. Bila pengaturan berubah setelah tinjauan, penyimpanan ditolak dengan `SETTINGS_STALE` tanpa menimpa nilai baru. Draf tetap ada dan data terbaru dimuat ulang.
+- [x] Route browser memakai pemeriksaan pemilik DSH, header klien, Origin, metode, batas ukuran badan, konfirmasi, dan revisi. Operasi halaman memanggil fungsi layanan yang sama dengan tool agen.
+- [x] Diuji langsung di profil desktop pada tema gelap: muat Ringkasan dan Laporan nyata, ubah draf angka dan label, tinjau dialog, batalkan draf, periksa perpindahan fokus, dan pastikan tidak ada berkas pengaturan atau status nyata yang tersimpan.
+- [ ] Riwayat aktivitas rinci per lowongan dan halaman pengaturan lanjutan belum tersedia. Keduanya dicatat sebagai pengembangan berikutnya, bukan kontrol yang berfungsi.
+- [ ] Pengujian ulang langsung pada tema terang belum dilakukan setelah perubahan bahasa ini. Halaman tetap memakai token tema DSH; tidak ada warna tetap yang menggantikannya.
 
-- [x] Native DSH `main` panel and `sidebar.panellist` entry using Host theme tokens and the locale service; no iframe, Harness Client package import, or raw host DOM.
-- [x] Ringkasan: plugin and legacy state, active-run status, progress to target/ceiling, the DSH task when exposed by the Host, and the latest report date.
-- [x] Preferensi: keyword and location chips, one search center, supported salary/score fields, shared draft indicator, and before/after review.
-- [x] Batas harian: min/max steppers, hard policy ceiling, target explanation, and minimum clamping when the ceiling drops.
-- [x] Validation summary with focus management, inline errors, `aria-invalid`, field links, text plus shape status labels, keyboard-operable tabs and steppers, labelled dialogs with a focus trap, and reduced-motion CSS.
-- [x] Preference changes only via draft → review → apply; saving never resumes automation. Activation has its own confirmation and cannot start a run.
-- [x] Optimistic review protection: the plan returns a config revision, the browser sends only dirty fields with that revision, and apply rejects a changed config as `SETTINGS_STALE` without overwriting it. The panel keeps the draft and reloads the latest baseline for another review.
-- [x] Settings views expose matching `tabpanel` relationships. Discard and successful actions move focus to a stable heading or status notice. Errors use localized panel copy and action-specific headings instead of raw Host messages, and initial-load retry re-fetches inside the panel without reloading DSH.
-- [x] Authenticated browser routes share the Host operations; owner, client-header, Origin, method, body-size, confirmation, and stale-review checks covered by tests.
-- [x] Live local review in dark and light themes against the real engine and report files. Only drafts and read-only previews were exercised; no live save, activation, browser run, or application.
-- [ ] Dedicated Aktivitas history and Aturan lanjutan views. The overview shows active-run state and the Preferences tab links unsupported advanced capabilities to the roadmap.
+## 4 · Kemampuan aplikasi yang masih diminta
 
-## M4 · Engine capabilities behind the remaining controls
+Ini membutuhkan perubahan dan pengujian di aplikasi, bukan sekadar tombol baru di halaman:
 
-These require explicit engine changes and tests, not merely new buttons:
+- [ ] Filter jenis pekerjaan: penuh waktu, kontrak, paruh waktu, magang, lepas.
+- [ ] Filter cara kerja: di kantor, campuran, dari rumah, termasuk penanganan lowongan tanpa keterangan.
+- [ ] Pencarian beberapa kota secara adil, menggantikan satu kota pertama dan cadangan bawaan.
+- [ ] Daftar wilayah yang dikecualikan beserta penggabungan ejaan.
+- [ ] Pilihan bidang pekerjaan yang dipetakan ke aturan uji yang sudah ada.
+- [ ] Jadwal yang menjalankan target minimum secara bawaan. Status dan laporan sudah dapat menunjukkan kekurangan target, tetapi penjadwal belum menjadikannya target operasional.
+- [ ] Validasi langsung yang aman untuk pertanyaan formulir tak dikenal; tidak menebak dan tidak menambah aturan diam-diam.
 
-- [ ] Structured employment type: full-time, contract, part-time, internship, freelance.
-- [ ] Work arrangement: on-site, hybrid, remote, including conservative handling of missing metadata.
-- [ ] Multiple search centers iterated fairly, replacing the single first center and hard-coded Depok fallback.
-- [ ] Excluded-area list that wins over accepted areas, including alias normalization.
-- [ ] Structured role-family presets mapping to tested tier/exclusion rules.
-- [ ] `min_per_day` integrated into scheduling/reporting with explicit shortfall semantics.
-- [ ] Safe live validation of unknown application questions; never guess or auto-expand rules.
+## 5 · Kesiapan rilis lokal · selesai sejauh dapat diuji
 
-## M5 · Release readiness before any GitHub push
-
-- [x] Public README reviewed for factuality and includes operation, supported limits, security, and privacy sections. Architecture and contribution notes describe the same trust boundaries.
-- [x] Automated CI workflow defined for `windows-latest`: syntax, Python compile, manifest/release-artifact validation, package file allow-list, and the full fake-engine/HTTP test suite. The same commands pass locally. The first remote run waits for the owner's push.
-- [x] DSH compatibility rechecked on the installed `0.3.0-rc.4` release: manifest range, Host tools, runtime skill, browser client, and authenticated UI routes. The compatibility range stays `^0.3.0-rc.4`.
-- [x] Local privacy scan found no real home paths, contact data, credentials, cookies, personal reports, state, logs, backups, or generated caches in tracked/package files. Tests use synthetic fixture identities only.
-- [x] MIT license, contributing rules, issue forms, pull-request privacy checklist, changelog, and release verification script added and reviewed.
-- [ ] Upgrade-guide rehearsal when a newer compatible DSH release exists. No newer installed release is available for that test.
-- [x] Uninstall/reinstall rehearsal on the active desktop profile: removal deleted the bundle registration and dependency, unregistered all six tools and the skill, and `install_bundle` returned `application: applied`; tools, skill, and Ruang Kendali loaded again. The plugin state directory remained absent, so the fresh gate stayed paused.
-- [ ] Optional isolated empty-profile install rehearsal on another machine or a disposable DSH profile. The active-profile install and reinstall are already verified.
-- [ ] Owner explicitly approves publication. Until then no remote and no push.
+- [x] README, arsitektur, panduan kontribusi, keamanan, formulir masalah, dan changelog menjelaskan batas yang sama.
+- [x] Pekerjaan otomatis GitHub untuk `windows-latest` mencakup sintaks, kompilasi Python, pemeriksaan manifes dan isi paket, serta seluruh tes tiruan. Perintah yang sama lulus secara lokal. Pekerjaan jarak jauh menunggu pemilik melakukan push.
+- [x] Kompatibilitas diperiksa pada DeepSeek Harness `0.3.0-rc.4` yang terpasang. Rentang manifes tetap untuk kompatibilitas Host, bukan versi plugin.
+- [x] Pemindaian privasi lokal tidak menemukan jalur rumah pengguna, data kontak, kredensial, cookie, laporan pribadi, status, log, cadangan, atau cache buatan di berkas terlacak dan paket. Tes memakai identitas sintetis.
+- [x] Lisensi MIT, aturan kontribusi, formulir masalah, daftar periksa privasi pull request, changelog, dan skrip pemeriksaan rilis sudah ditinjau.
+- [ ] Uji panduan peningkatan saat rilis DSH yang lebih baru dan kompatibel tersedia. Belum ada rilis terpasang lain untuk diuji.
+- [x] Uji lepas dan pasang ulang di profil desktop aktif: registrasi plugin, enam tool, dan panduan hilang saat dilepas lalu kembali setelah dipasang. Folder status plugin tetap tidak dibuat sehingga status aman bawaan tetap dijeda.
+- [ ] Uji pemasangan pada profil baru yang kosong di komputer lain atau profil sekali pakai. Pemasangan dan pemasangan ulang profil aktif sudah diperiksa.
+- [ ] Publikasi ke GitHub, npm, atau tempat lain menunggu persetujuan pemilik. Sampai saat itu tidak ada remote, push, atau publikasi.

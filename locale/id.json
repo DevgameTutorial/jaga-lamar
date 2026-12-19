@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JagaLamar",
-    "description": "Otomasi lamaran JobStreet yang terjaga. Skill bawaan Job-Hunting-Agent membaca status, menampilkan pratinjau atau dry-run, menjeda atau melanjutkan gerbang plugin, mengatur preferensi yang didukung, dan mengirim lamaran nyata hanya dengan konfirmasi eksplisit saat plugin aktif."
+    "description": "Bantuan pelamaran kerja JobStreet untuk DeepSeek Harness. Panduan Job-Hunting-Agent membaca keadaan terbaru, menampilkan kandidat atau mencoba formulir tanpa mengirim, menjeda atau mengaktifkan kembali pelamaran otomatis, mengubah pengaturan yang didukung, dan hanya mengirim lamaran nyata setelah Anda memberikan izin eksplisit ketika pelamaran otomatis sedang aktif. Halaman Ruang Kendali tersedia dalam bahasa Indonesia."
   }
 }
