@@ -1,5 +1,7 @@
 # JagaLamar
 
+![JagaLamar, plugin otomatisasi pelamaran kerja JobStreet Indonesia untuk DeepSeek Harness](docs/images/jagalamar-banner.png)
+
 JagaLamar membantu Anda melamar kerja di JobStreet melalui DeepSeek Harness. Ia membaca CV, menyiapkan profil dan surat lamaran, mencari lowongan sesuai kriteria, lalu mengirim dalam batas harian yang Anda tentukan.
 
 Semua data tersimpan di komputer Anda. Pelamaran mulai dalam keadaan dijeda dan baru berjalan setelah Anda mengaktifkannya.
@@ -58,7 +60,13 @@ Tidak perlu memasang `jobstreet-auto`, database, atau server. Bladebro dan DonSe
 
 ## Setelah terpasang
 
-Buka **JagaLamar** di sidebar. Ada lima tab:
+Buka **JagaLamar** di sidebar. Halaman ini tampil sebagai panel gelap atau terang mengikuti tema DeepSeek Harness. Di bagian atas terlihat status pelamaran, jumlah lamaran hari ini, kartu jadwal otomatis, dan laporan terbaru.
+
+![Tab Ringkasan JagaLamar menunjukkan pelamaran dijeda, 0 dari batas maksimal 3 lamaran terkirim, serta jadwal otomatis pukul 05.00 WIB](docs/images/ringkasan.png)
+
+*Contoh tab **Ringkasan** saat pelamaran dijeda. Angka pengiriman mengikuti batas maksimal yang Anda simpan, bukan angka bawaan yang tetap.*
+
+Ruang Kendali memiliki lima tab:
 
 | Tab | Gunanya |
 |---|---|
@@ -78,6 +86,10 @@ Agen memakai koneksi model DeepSeek Harness yang sudah aktif, tanpa kunci API ba
 
 Anda juga dapat mengabaikan AI dan mengisi profil surat sendiri. Satu surat utama bisa ditambah sampai delapan varian untuk bidang berbeda. Setiap varian dapat dipilih lewat kata kunci pada judul lowongan. Bila tidak ada yang cocok, surat utama yang dipakai.
 
+![Tab Profil & Surat JagaLamar dengan penjelasan penggunaan AI, pemberitahuan privasi, dan isian profil](docs/images/profil-surat.png)
+
+*Contoh tab **Profil & Surat** dengan data milik pengembang. Semua isian dapat diubah sebelum disimpan.*
+
 ### Mengatur kriteria dan batas
 
 Mulai dari nilai kecocokan **5**. Nilai ini cukup seimbang: lowongan dengan kata kunci di judul dapat lolos, lalu kecocokan bidang, isi lowongan, atau gaji menambah nilai.
@@ -86,7 +98,15 @@ Mulai dari nilai kecocokan **5**. Nilai ini cukup seimbang: lowongan dengan kata
 - Nilai **10** paling ketat. Hanya lowongan dengan kecocokan kuat di beberapa tanda yang lolos. Banyak lowongan layak bisa tersaring.
 - Nilai kecocokan bukan peluang diterima kerja.
 
+![Tab Kriteria Lowongan berisi pilihan kata kunci pekerjaan, kota awal Bogor, dan lokasi yang diterima](docs/images/kriteria-lowongan.png)
+
+*Tab **Kriteria Lowongan** memakai bahasa sehari-hari dan menjelaskan setiap isian. Contoh di atas memakai pengaturan milik pengembang.*
+
 Pada batas harian, **batas maksimal** adalah batas keras. Bila diisi 0, tidak ada lamaran baru yang dikirim meskipun ada lowongan yang cocok. **Target minimum** hanya menjadi patokan laporan; nilai 0 berarti tanpa target. Sistem tetap dapat mengirim lowongan yang benar-benar cocok sampai batas maksimal, dan tidak akan mengirim lowongan yang tidak cocok untuk mengejar target.
+
+![Tab Batas Harian menjelaskan perbedaan batas maksimal dan target minimum sebelum dua isian angka](docs/images/batas-harian.png)
+
+*Tab **Batas Harian** menjelaskan kedua angka lebih dulu, lalu menampilkan contoh perhitungannya. Pada contoh ini batas maksimal 3 dan target minimum 0.*
 
 ### Mengatur jam otomatis
 
