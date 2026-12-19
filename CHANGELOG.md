@@ -12,6 +12,7 @@ All notable changes to JagaLamar are documented here. The project follows semant
 - Markdown report preview and local report inventory from the real engine's reports folder.
 - Authenticated `/jagalamar/api/` browser routes that call the same Host functions as the tools. Owner Peer, client header, Origin/Sec-Fetch-Site, method, body-size, and confirmation checks are covered by the test suite.
 - Client bundle manifest, runtime dictionary through the Host locale service, and CSS using Host theme tokens with reduced-motion handling.
+- Release engineering: `npm run check` with a dependency-free package/manifest/file-allow-list verifier, GitHub Actions CI for `windows-latest`, contribution rules, issue forms, pull-request privacy checklist, and architecture notes.
 
 ### Fixed after independent UI/UX review
 
@@ -26,6 +27,7 @@ All notable changes to JagaLamar are documented here. The project follows semant
 - Installed and recomposed live on DeepSeek Harness 0.3.0-rc.4 desktop profile.
 - Actual panel exercised through Windows UI Automation in dark and light themes. Real reports loaded and previewed; draft increment, review dialog, cancel, discard, invalid-field focus summary, and activation dialog cancel worked. Plugin gate stayed paused and no preferences were saved in the live config.
 - Tests include stale-review rejection at both the shared Host function and authenticated HTTP route, with the externally changed value preserved.
+- Uninstalled and reinstalled the local bundle in the active desktop profile. Removal unregistered six tools and the runtime skill; reinstall returned `application: applied`, and status, skill catalog, and Ruang Kendali returned with the gate still paused.
 
 ## 0.2.0 · 2026-12-19
 

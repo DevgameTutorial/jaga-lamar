@@ -1,0 +1,8 @@
+# Keep source and documentation line endings stable across Windows checkouts.
+* text=auto eol=lf
+
+# Local artifacts that must never be normalized as text.
+*.docx binary
+*.xlsx binary
+*.pdf binary
+*.png binary

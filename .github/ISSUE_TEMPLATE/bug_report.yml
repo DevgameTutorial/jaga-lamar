@@ -1,0 +1,64 @@
+name: Bug report
+description: Report a reproducible problem using sanitized or fixture data.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove cookies, tokens, contact details, real application history, personal reports, and account screenshots. Security reports belong in the process described in SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: JagaLamar version
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: input
+    id: dsh
+    attributes:
+      label: DeepSeek Harness version and profile
+      placeholder: 0.3.0-rc.4 desktop
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include the error code if the tool or panel showed one. Do not include personal engine config or logs from a real account.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Reproduction steps
+      description: Prefer npm test or test/fixtures/fake-engine. State clearly if a real browser was involved.
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I removed personal data, credentials, cookies, and personal reports from this report.
+          required: true

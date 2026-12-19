@@ -23,6 +23,8 @@
     "README.md",
     "CHANGELOG.md",
     "SECURITY.md",
+    "CONTRIBUTING.md",
+    "docs/ARCHITECTURE.md",
     "docs/ROADMAP.md",
     "LICENSE"
   ],
@@ -46,7 +48,8 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check index.js && node --check src/core.js && python -m py_compile runtime/jagamalar_bridge.py"
+    "check": "node --check index.js && node --check client.js && node --check src/core.js && node --check src/ui-api.js && node --check scripts/verify-release.mjs && python -m py_compile runtime/jagamalar_bridge.py && node scripts/verify-release.mjs",
+    "verify:release": "node scripts/verify-release.mjs"
   },
   "keywords": [
     "deepseek-harness",

@@ -63,10 +63,12 @@ These require explicit engine changes and tests, not merely new buttons:
 
 ## M5 · Release readiness before any GitHub push
 
-- [ ] Public README reviewed for factuality and a security/privacy section.
-- [ ] Automated CI: Node tests, Python syntax, manifest validation, packaging file-list check.
-- [ ] DSH compatibility rechecked on the installed release; upgrade guide tested.
-- [ ] No personal data, real state, logs, backups, cookies, or machine-specific absolute paths in tracked files.
-- [ ] License, contribution notes, issue templates, and changelog reviewed.
-- [ ] Fresh-profile install test and uninstall/reinstall test.
+- [x] Public README reviewed for factuality and includes operation, supported limits, security, and privacy sections. Architecture and contribution notes describe the same trust boundaries.
+- [x] Automated CI workflow defined for `windows-latest`: syntax, Python compile, manifest/release-artifact validation, package file allow-list, and the full fake-engine/HTTP test suite. The same commands pass locally. The first remote run waits for the owner's push.
+- [x] DSH compatibility rechecked on the installed `0.3.0-rc.4` release: manifest range, Host tools, runtime skill, browser client, and authenticated UI routes. The compatibility range stays `^0.3.0-rc.4`.
+- [x] Local privacy scan found no real home paths, contact data, credentials, cookies, personal reports, state, logs, backups, or generated caches in tracked/package files. Tests use synthetic fixture identities only.
+- [x] MIT license, contributing rules, issue forms, pull-request privacy checklist, changelog, and release verification script added and reviewed.
+- [ ] Upgrade-guide rehearsal when a newer compatible DSH release exists. No newer installed release is available for that test.
+- [x] Uninstall/reinstall rehearsal on the active desktop profile: removal deleted the bundle registration and dependency, unregistered all six tools and the skill, and `install_bundle` returned `application: applied`; tools, skill, and Ruang Kendali loaded again. The plugin state directory remained absent, so the fresh gate stayed paused.
+- [ ] Optional isolated empty-profile install rehearsal on another machine or a disposable DSH profile. The active-profile install and reinstall are already verified.
 - [ ] Owner explicitly approves publication. Until then no remote and no push.

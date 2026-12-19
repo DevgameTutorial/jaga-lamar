@@ -143,15 +143,13 @@ This prompt is the owner's standing authorization for the scheduled run. Interac
 From the repository root:
 
 ```powershell
-node --check index.js
-node --check client.js
-node --check src/core.js
-node --check src/ui-api.js
-python -m py_compile runtime/jagamalar_bridge.py
-node --test
+npm run check
+npm test
 ```
 
-The test suite uses a fake engine fixture and never opens JobStreet or sends a real application. It covers the Host tools, bridge, and authenticated Ruang Kendali routes. Read-only `jagalamar_status` can be exercised against the real engine without opening a browser.
+`npm run check` covers JavaScript syntax, Python compilation, bundle manifest and version consistency, icon constraints, and the `npm pack --dry-run` file list. `npm test` uses a fake engine fixture and never opens JobStreet or sends a real application. It covers the Host tools, bridge, authenticated Ruang Kendali routes, stale-review rejection, and quota enforcement. Read-only `jagalamar_status` can be exercised against the real engine without opening a browser.
+
+The GitHub Actions workflow in [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the same checks on `windows-latest` with Node.js 24 and Python 3.13. It has not run on GitHub yet because this checkout has no remote and has not been pushed. See [CONTRIBUTING.md](CONTRIBUTING.md) for change rules and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the trust boundaries and flows.
 
 ## Privacy
 
@@ -159,7 +157,7 @@ The repo excludes `.env`, credentials, cookies, browser profiles, personal confi
 
 ## Status and distribution
 
-Version 0.3.0 is the current local build. No remote, npm publication, or GitHub push has been performed. Public release remains gated on the roadmap, tests, documentation accuracy, and owner approval.
+Version 0.3.0 is the current local release candidate. The package is marked private to prevent an accidental npm publication. No remote, npm publication, GitHub push, or remote CI run has been performed. Owner approval remains the gate before publication; remaining capability work is tracked separately from this local release baseline in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## License
 
