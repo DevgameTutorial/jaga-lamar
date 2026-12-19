@@ -1,15 +1,15 @@
 # JagaLamar roadmap
 
-This is the implementation roadmap derived from the internal design record v1.3 and public whitepaper v1.1. It records only what the repository actually contains.
+This roadmap follows the internal design record v1.3 and public whitepaper v1.1. It records only what the repository contains.
 
-## M0 · Concept and naming — complete
+## M0 · Concept and naming · complete
 
 - Plugin: **JagaLamar**.
 - Skill: **Job-Hunting-Agent** (DSH runtime id `job-hunting-agent`).
 - Engine: existing local `jobstreet-auto`.
 - Internal design record and public whitepaper live with the owner, not in this repository.
 
-## M1 · Host foundation v0.1.0 — current
+## M1 · Host foundation v0.1.0 · completed baseline
 
 - [x] Installable Host-only DSH bundle with localized metadata and original icon.
 - [x] Runtime skill registration under the kebab-case id.
@@ -23,11 +23,12 @@ This is the implementation roadmap derived from the internal design record v1.3 
 - [x] Installed into the owner's desktop profile and verified read-only against the real engine.
 - [x] New DSH daily automation task authored for the replacement path, with legacy tasks left off.
 
-## M2 · Trusted controls and reporting
+## M2 · Trusted controls and reporting v0.2.0 · current
 
-- [ ] In-flight cancellation: pause should signal the active bridge process, wait at a safe checkpoint, and report forced termination honestly.
-- [ ] `jagalamar_reports`: locate today's Markdown/Excel/Word reports, present them, and parse consistent summary fields.
-- [ ] `jagalamar_verify`: wrap the engine's site comparison as a read-only evidence check with clear limits.
+- [x] Checkpoint-aware in-flight pause for `jagalamar_run`: the bridge reads the plugin gate at engine checkpoints, raises the engine's normal pause exception, and reports `stoppedByPause`; grace expiry force-stops the process tree and reports `forcedStop`.
+- [x] `jagalamar_reports`: list recognizable local Markdown/Excel/Word reports by date/type/size and read dated or latest Markdown summaries; binary documents stay for normal present/document tools.
+- [x] `jagalamar_verify`: wrap `verify.py` as a read-only, confirmed, gated, locked, timeout-bound evidence check with a local log and explicit limits.
+- [x] Implemented and tested: pause during an in-flight run stops at a safe checkpoint and is reported without claiming zero sent for a force-stop.
 - [ ] `jagalamar_feedback`: read evaluation notes and propose filter changes without applying them.
 - [ ] Settings restore from backup via a new draft and review; never silent rollback.
 - [ ] Windows Task preflight tests on a copied fixture and explicit operator diagnostics.

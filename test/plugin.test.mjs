@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 import { apply } from '../index.js'
 import {
-  JagaLamarError, SKILL_ID, control, getStatus, normalizeConfig, readPluginState, runAutomation, settings,
+  JagaLamarError, SKILL_ID, control, getStatus, normalizeConfig, readPluginState, readRunLock, reports, runAutomation, settings, verifySite,
 } from '../src/core.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -40,7 +40,7 @@ async function expectCode(promise, code) {
   })
 }
 
-test('registers four unique Host tools and the kebab-case runtime skill', async () => {
+test('registers six unique Host tools and the kebab-case runtime skill', async () => {
   const env = workspace()
   try {
     const tools = new Map()
@@ -51,12 +51,13 @@ test('registers four unique Host tools and the kebab-case runtime skill', async 
       logger: { info() {}, warn() {} },
     }
     apply(ctx, { engineDir: env.engineDir, stateDir: env.stateDir })
-    assert.deepEqual([...tools.keys()].sort(), ['jagalamar_control', 'jagalamar_run', 'jagalamar_settings', 'jagalamar_status'])
+    assert.deepEqual([...tools.keys()].sort(), ['jagalamar_control', 'jagalamar_reports', 'jagalamar_run', 'jagalamar_settings', 'jagalamar_status', 'jagalamar_verify'])
     assert.equal(skills.length, 1)
     assert.equal(skills[0].name, SKILL_ID)
     assert.equal(skills[0].name, skills[0].name.toLowerCase())
     assert.match(skills[0].description, /Job-Hunting-Agent/)
     assert.match(skills[0].content, /jagalamar_run/)
+    assert.match(skills[0].content, /jagalamar_reports/)
     assert.equal(skills[0].invocation.modelInvocable, true)
     const status = await tools.get('jagalamar_status').execute({}, {})
     assert.equal(status.ok, true)
@@ -230,6 +231,90 @@ test('bridge refuses to run if the legacy task becomes active after plugin resum
     assert.equal(status.plugin.activeRun, null)
   } finally {
     delete process.env.FAKE_LEGACY_MODE
+    cleanup(env)
+  }
+})
+
+test('pause asks an in-flight run to stop at its next safe checkpoint', async () => {
+  const env = workspace()
+  try {
+    await control(env.options, { action: 'resume', confirm: true })
+    process.env.FAKE_BOT_LONG = '1'
+    const running = runAutomation(env.options, { mode: 'apply', confirm: true, limit: 1 })
+    let observed = false
+    for (let index = 0; index < 100; index += 1) {
+      const lock = readRunLock(env.options)
+      if (lock?.alive && lock.childPid) {
+        observed = true
+        break
+      }
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
+    assert.equal(observed, true, 'bridge child should be running')
+    const pause = await control(env.options, { action: 'pause', reason: 'stop in flight test' })
+    assert.equal(pause.ok, true)
+    assert.equal(pause.stopping, true)
+    assert.equal(pause.state.paused, true)
+    const result = await running
+    delete process.env.FAKE_BOT_LONG
+    assert.equal(result.ok, true)
+    assert.equal(result.stoppedByPause, true)
+    assert.equal(result.forcedStop, false)
+    assert.equal(result.completed, false)
+    assert.equal(result.exitCode, 0)
+    assert.equal(result.newlySent, 0)
+    assert.match(result.outputTail, /FAKE_STOPPED_BY_PAUSE|DIJEDA/)
+    const status = await getStatus(env.options)
+    assert.equal(status.plugin.activeRun, null)
+    assert.equal(status.plugin.state.paused, true)
+  } finally {
+    delete process.env.FAKE_BOT_LONG
+    cleanup(env)
+  }
+})
+
+test('reports list and read only recognizable local artifacts', async () => {
+  const env = workspace()
+  try {
+    const folder = path.join(env.engineDir, 'reports')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(path.join(folder, '2026-12-18.md'), '# Ringkasan\nTerkirim: 3 lamaran.\n', 'utf8')
+    writeFileSync(path.join(folder, 'laporan-lamaran-2026-12-18.xlsx'), 'fake xlsx', 'utf8')
+    writeFileSync(path.join(folder, 'laporan-lamaran-2026-12-18.docx'), 'fake docx', 'utf8')
+    writeFileSync(path.join(folder, 'ignore-me.txt'), 'private', 'utf8')
+    const listed = await reports(env.options, { action: 'list' })
+    assert.equal(listed.ok, true)
+    assert.deepEqual(listed.reports.map(item => item.type), ['summary', 'excel', 'word'])
+    assert.equal(listed.total, 3)
+    assert.doesNotMatch(JSON.stringify(listed), /ignore-me/)
+    const filtered = await reports(env.options, { action: 'list', date: '2026-12-17' })
+    assert.equal(filtered.total, 0)
+    const md = await reports(env.options, { action: 'read_markdown' })
+    assert.equal(md.ok, true)
+    assert.equal(md.report.name, '2026-12-18.md')
+    assert.match(md.text, /Terkirim: 3 lamaran/)
+    await expectCode(reports(env.options, { action: 'read_markdown', date: '2026-12-17' }), 'REPORT_NOT_FOUND')
+  } finally {
+    cleanup(env)
+  }
+})
+
+test('verify requires confirmation and active gate, and never marks applications as sent', async () => {
+  const env = workspace()
+  try {
+    await expectCode(verifySite(env.options, { confirm: true }), 'PLUGIN_PAUSED')
+    await control(env.options, { action: 'resume', confirm: true })
+    await expectCode(verifySite(env.options, {}), 'CONFIRMATION_REQUIRED')
+    const result = await verifySite(env.options, { confirm: true })
+    assert.equal(result.ok, true)
+    assert.equal(result.mode, 'verify')
+    assert.match(result.outputTail, /lamaran hari ini terverifikasi di situs/)
+    assert.equal(result.pausedDuringRun, false)
+    assert.equal(existsSync(result.logFile), true)
+    const status = await getStatus(env.options)
+    assert.equal(status.effectiveQuota.sentToday, 0)
+    assert.equal(status.plugin.activeRun, null)
+  } finally {
     cleanup(env)
   }
 })

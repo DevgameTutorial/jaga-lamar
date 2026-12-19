@@ -8,6 +8,8 @@ Gunakan hanya tool milik plugin ini untuk mengatur dan menjalankan otomasi:
 - `jagalamar_control`
 - `jagalamar_settings`
 - `jagalamar_run`
+- `jagalamar_reports`
+- `jagalamar_verify`
 
 Jangan menjalankan `bot.py`, `automation_control.py`, `verify.py`, atau `report.py` langsung lewat shell untuk menggantikan tool tersebut. Jangan membaca atau menampilkan data identitas pribadi dari `config.json`.
 
@@ -17,11 +19,14 @@ Jangan menjalankan `bot.py`, `automation_control.py`, `verify.py`, atau `report.
 - Plugin memiliki gerbang sendiri. State hilang, rusak, atau belum ada dibaca sebagai **dijeda**.
 - Automation lama dan Windows Task lamanya harus tetap dijeda dan nonaktif. Tool `jagalamar_run` menolak bila automation lama belum sepenuhnya tenang. Jangan pernah mengaktifkan, menjalankan `resume`, atau mengubah Windows Task lama.
 - `jagalamar_control action=resume` hanya boleh dipanggil setelah pemilik meminta eksplisit dan memahami bahwa eksekusi terjadwal/berizin berikutnya dapat mengirim lamaran. Wajib `confirm: true`. Saat menghentikan, `action=pause` bersifat protektif dan boleh langsung dijalankan.
+- `pause` menutup gerbang dan meminta eksekusi yang sedang berjalan berhenti di checkpoint aman. Bila belum berhenti dalam batas tenggang, pohon proses dihentikan paksa. Laporkan bila hasil `jagalamar_run` menyatakan `forcedStop: true`.
 - `jagalamar_run` membuka browser nyata. Semua mode memerlukan `confirm: true`.
   - `preview`: membaca kandidat dan skor; tidak membentuk pengajuan.
   - `dry_run`: mencoba formulir sampai halaman review; tidak menekan kirim.
   - `apply`: dapat mengirim lamaran nyata. Hanya dengan perintah eksplisit dan lingkup yang jelas, atau dari tugas terjadwal yang sudah diberi mandat oleh pemilik. Plugin harus aktif dan automation lama tenang.
 - Menerapkan preferensi tidak mengaktifkan gerbang atau jadwal. `jagalamar_settings action=apply` memerlukan `confirm: true`. Perubahan biasa boleh berupa draf `plan` lebih dulu.
+- `jagalamar_reports` hanya membaca berkas lokal. `action=list` menampilkan inventaris laporan; `action=read_markdown` membaca ringkasan teks. Berkas Excel/Word biner ditampilkan dengan tool present, bukan diurai tool ini.
+- `jagalamar_verify` menjalankan pemeriksaan situs read-only dari `verify.py`, membuka browser nyata tanpa mengirim, dan memerlukan `confirm: true`, gerbang aktif, serta automation lama tenang.
 
 ## Alur kerja
 
@@ -35,6 +40,8 @@ Jangan menjalankan `bot.py`, `automation_control.py`, `verify.py`, atau `report.
    - Lihat kandidat → `jagalamar_run` mode `preview`, `confirm: true`.
    - Coba formulir tanpa kirim → mode `dry_run`, `confirm: true`.
    - Kirim lamaran → mode `apply`, `confirm: true`, dengan batas yang disebutkan.
+   - Ringkas laporan atau periksa berkas → `jagalamar_reports`; tidak perlu izin tambahan.
+   - Cocokkan bukti pengiriman dengan situs → `jagalamar_verify`, `confirm: true`.
 4. Jangan memanggil `resume`, `apply`, atau aksi berisiko lain secara spekulatif.
 
 ## Jawaban yang benar
@@ -44,6 +51,9 @@ Jangan menjalankan `bot.py`, `automation_control.py`, `verify.py`, atau `report.
 - **Preview:** laporkan sebagai observasi kandidat. Tidak ada lamaran terkirim.
 - **Dry-run:** laporkan sebagai simulasi yang berhenti di review. Jumlah terkirim nol. Jangan menyebut `status dry-run` sebagai `sent`.
 - **Apply:** laporkan `sentTodayBefore`, `sentTodayAfter`, `newlySent`, `effectiveLimit`, `exitCode`, lokasi log, dan bila ada kekurangan target. Jangan mengklaim lebih banyak daripada bukti status/log.
+- **Run yang dijeda di tengah:** bila `stoppedByPause: true` dan `forcedStop: false`, laporkan bahwa bot berhenti di checkpoint aman. Bila `forcedStop: true`, nyatakan penghentian paksa, minta verifikasi bukti, dan jangan menyimpulkan tidak ada lamaran yang selesai.
+- **Laporan:** sebut tanggal, jenis berkas, ukuran, dan sumber lokalnya. Jangan menyebut nol laporan sebagai nol lamaran. `read_markdown` boleh terpotong; laporkan `truncated` bila benar.
+- **Verifikasi situs:** laporkan keluaran `jagalamar_verify` apa adanya, termasuk bila sebagian lamaran tidak cocok. Pemeriksaan ini tidak membuktikan wawancara atau tawaran.
 - **Target tidak tercapai:** sampaikan kekurangan apa adanya. Jangan menaikkan kuota, melonggarkan skor, melamar lowongan di luar kriteria, atau mengubah preferensi tanpa permintaan pemilik.
 - **Error `LEGACY_AUTOMATION_ACTIVE`:** automation lama masih aktif atau berjalan. Jangan mengeksekusi paksa. Jelaskan bahwa Windows Task lama harus nonaktif dan state lama dijeda.
 - **Error `POLICY_CEILING`:** tolak kenaikan di atas plafon plugin. Jangan menyunting file untuk menembusnya.

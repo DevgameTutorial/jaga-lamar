@@ -18,7 +18,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const PLUGIN_NAME = 'JagaLamar'
-export const PLUGIN_VERSION = '0.1.0'
+export const PLUGIN_VERSION = '0.2.0'
 export const SKILL_ID = 'job-hunting-agent'
 export const SKILL_DISPLAY_NAME = 'Job-Hunting-Agent'
 
@@ -55,11 +55,19 @@ export function normalizeConfig(config = {}) {
   }
   const statusTimeoutMs = raw.statusTimeoutMs ?? 20000
   const runTimeoutMs = raw.runTimeoutMs ?? 3600000
+  const pauseGraceMs = raw.pauseGraceMs ?? 45000
+  const verifyTimeoutMs = raw.verifyTimeoutMs ?? 180000
   if (!Number.isFinite(statusTimeoutMs) || statusTimeoutMs < 1000) {
     throw new JagaLamarError('INVALID_CONFIG', 'statusTimeoutMs must be a number of at least 1000')
   }
   if (!Number.isFinite(runTimeoutMs) || runTimeoutMs < 10000) {
     throw new JagaLamarError('INVALID_CONFIG', 'runTimeoutMs must be a number of at least 10000')
+  }
+  if (!Number.isFinite(pauseGraceMs) || pauseGraceMs < 1000 || pauseGraceMs > 300000) {
+    throw new JagaLamarError('INVALID_CONFIG', 'pauseGraceMs must be a number from 1000 to 300000')
+  }
+  if (!Number.isFinite(verifyTimeoutMs) || verifyTimeoutMs < 10000 || verifyTimeoutMs > 1800000) {
+    throw new JagaLamarError('INVALID_CONFIG', 'verifyTimeoutMs must be a number from 10000 to 1800000')
   }
   return {
     engineDir: expandPath(raw.engineDir ?? ''),
@@ -70,9 +78,30 @@ export function normalizeConfig(config = {}) {
     policyMaxPerDay: policy,
     statusTimeoutMs,
     runTimeoutMs,
+    pauseGraceMs,
+    verifyTimeoutMs,
     maxOutputChars: Number.isInteger(raw.maxOutputChars) && raw.maxOutputChars >= 1000
       ? raw.maxOutputChars
       : 12000,
+  }
+}
+
+// Child processes owned by this Host process, keyed by stateDir. The state
+// file is the durable gate; this map only carries force-stop handles so a
+// pause request can reach the running Python process in the same Host.
+const ACTIVE_RUNS = new Map()
+
+function forceStopTree(child) {
+  if (!child || !child.pid) return
+  try {
+    if (process.platform === 'win32') {
+      const killer = spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
+      killer.unref?.()
+    } else {
+      child.kill('SIGKILL')
+    }
+  } catch {
+    try { child.kill() } catch {}
   }
 }
 
@@ -243,9 +272,9 @@ function runProcess(command, args, { cwd, env, timeoutMs, signal, onSpawn, maxBy
     child.stderr.on('data', chunk => { stderr = append(stderr, chunk) })
     const timer = setTimeout(() => {
       timedOut = true
-      try { child.kill() } catch {}
+      forceStopTree(child)
     }, Math.max(1000, timeoutMs ?? 60000))
-    const onAbort = () => { try { child.kill() } catch {} }
+    const onAbort = () => { forceStopTree(child) }
     signal?.addEventListener('abort', onAbort, { once: true })
     onSpawn?.(child)
     child.on('error', error => {
@@ -338,17 +367,38 @@ export async function control(options, args = {}) {
       ? args.reason.trim()
       : 'Dijeda manual melalui plugin JagaLamar.'
     const state = savePluginState(options, true, reason)
+    const active = ACTIVE_RUNS.get(options.stateDir)
+    let stopping = false
+    if (active?.child && active.child.exitCode === null) {
+      stopping = true
+      if (!active.graceTimer) {
+        active.forceStopped = false
+        active.graceTimer = setTimeout(() => {
+          if (!active.child || active.child.exitCode !== null) return
+          active.forceStopped = true
+          forceStopTree(active.child)
+        }, options.pauseGraceMs)
+        active.graceTimer.unref?.()
+      }
+    }
     return {
       ok: true,
       action: 'pause',
       state,
       activeRun: readRunLock(options),
-      note: 'Gerbang plugin ditutup. Eksekusi baru tidak dimulai; proses yang sudah berjalan tidak dihentikan paksa oleh versi ini.',
+      stopping,
+      graceMs: options.pauseGraceMs,
+      note: stopping
+        ? 'Gerbang plugin ditutup. Proses yang berjalan diminta berhenti di checkpoint aman berikutnya; bila belum berhenti dalam batas tenggang, pohon proses dihentikan paksa dan hasilnya dirancang untuk melaporkan hal itu.'
+        : 'Gerbang plugin ditutup. Eksekusi baru tidak dimulai.',
     }
   }
   if (action === 'resume') {
     if (args.confirm !== true) {
       throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Aksi resume memerlukan confirm: true dari pemilik akun.')
+    }
+    if (readRunLock(options)?.alive) {
+      throw new JagaLamarError('RUN_IN_PROGRESS', 'Gerbang tidak dapat diaktifkan kembali saat eksekusi masih berjalan atau berhenti.')
     }
     const raw = await bridgeStatus(options)
     if (!raw.legacy.quiescent) {
@@ -603,8 +653,10 @@ export async function runAutomation(options, args = {}, signal) {
     let spawnError = null
     let stdoutText = ''
     let stderrText = ''
+    const active = { child: null, graceTimer: null, forceStopped: false }
     const command = [
       BRIDGE, 'run', '--engine-dir', engineDir, '--mode', mode, '--limit', String(effectiveLimit),
+      '--state-file', statePath(options),
     ]
     try {
       result = await runProcess(options.pythonExecutable, command, {
@@ -613,6 +665,8 @@ export async function runAutomation(options, args = {}, signal) {
         signal,
         onSpawn: child => {
           lock.childPid = child.pid ?? null
+          active.child = child
+          ACTIVE_RUNS.set(options.stateDir, active)
           updateRunLock(options, lock)
         },
       })
@@ -636,9 +690,11 @@ export async function runAutomation(options, args = {}, signal) {
     }
     let after = null
     try { after = await bridgeStatus(options) } catch {}
+    const pluginAfter = readPluginState(options)
     const tail = `${stdoutText}${stderrText ? `\n[stderr]\n${stderrText}` : ''}`.trim().slice(-options.maxOutputChars)
     const exitCode = result.code
-    const ok = exitCode === 0 && !result.timedOut && Boolean(after)
+    const ok = exitCode === 0 && !result.timedOut && Boolean(after) && !active.forceStopped
+    const stoppedByPause = pluginAfter.paused
     return {
       ok,
       mode,
@@ -646,6 +702,9 @@ export async function runAutomation(options, args = {}, signal) {
       effectiveLimit,
       exitCode,
       timedOut: result.timedOut,
+      stoppedByPause,
+      forcedStop: active.forceStopped,
+      completed: ok && !stoppedByPause,
       durationMs: result.durationMs,
       logFile,
       truncatedLog: result.truncated,
@@ -660,6 +719,152 @@ export async function runAutomation(options, args = {}, signal) {
       outputTail: tail,
     }
   } finally {
+    const active = ACTIVE_RUNS.get(options.stateDir)
+    if (active?.graceTimer) clearTimeout(active.graceTimer)
+    ACTIVE_RUNS.delete(options.stateDir)
+    releaseRunLock(options)
+  }
+}
+
+const REPORT_TYPES = { '.md': 'summary', '.xlsx': 'excel', '.docx': 'word' }
+const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2})\.md$|^laporan-lamaran-(\d{4}-\d{2}-\d{2})(?:-[a-z0-9-]+)?\.(xlsx|docx)$/
+
+function listReportFiles(engineDir) {
+  const folder = path.join(engineDir, 'reports')
+  if (!existsSync(folder)) return []
+  const entries = []
+  for (const item of readdirSync(folder, { withFileTypes: true })) {
+    if (!item.isFile()) continue
+    const ext = path.extname(item.name).toLowerCase()
+    const type = REPORT_TYPES[ext]
+    if (!type) continue
+    const match = REPORT_PATTERN.exec(item.name)
+    if (!match) continue
+    const date = match[1] ?? match[2]
+    const stat = statSync(path.join(folder, item.name))
+    entries.push({ name: item.name, type, date, bytes: stat.size, modifiedAt: stat.mtime.toISOString() })
+  }
+  const rank = { summary: 0, excel: 1, word: 2 }
+  entries.sort((a, b) => b.date.localeCompare(a.date) || rank[a.type] - rank[b.type] || a.name.localeCompare(b.name))
+  return entries
+}
+
+export async function reports(options, args = {}) {
+  const action = args.action ?? 'list'
+  const engineDir = resolveEngineDir(options)
+  const all = listReportFiles(engineDir)
+  if (action === 'list') {
+    const limit = args.limit ?? 20
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      throw new JagaLamarError('INVALID_LIMIT', 'limit laporan harus bilangan bulat 1 sampai 100.')
+    }
+    let selected = all
+    if (args.date !== undefined) {
+      if (typeof args.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(args.date)) {
+        throw new JagaLamarError('INVALID_DATE', 'date harus berbentuk YYYY-MM-DD.')
+      }
+      selected = all.filter(item => item.date === args.date)
+    }
+    return {
+      ok: true,
+      action: 'list',
+      reports: selected.slice(0, limit),
+      returned: Math.min(selected.length, limit),
+      total: selected.length,
+      dates: [...new Set(all.map(item => item.date))],
+      note: 'Laporan adalah berkas lokal di folder reports engine. Gunakan tool present untuk menampilkan berkas Word atau Excel; read_markdown hanya membaca ringkasan Markdown.',
+    }
+  }
+  if (action === 'read_markdown') {
+    let date = args.date
+    if (date !== undefined && (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+      throw new JagaLamarError('INVALID_DATE', 'date harus berbentuk YYYY-MM-DD.')
+    }
+    const candidates = all.filter(item => item.type === 'summary' && (date === undefined || item.date === date))
+    if (!candidates.length) {
+      throw new JagaLamarError('REPORT_NOT_FOUND', date ? `Ringkasan Markdown untuk ${date} tidak ditemukan.` : 'Belum ada ringkasan Markdown di folder reports.')
+    }
+    const chosen = candidates[0]
+    const maxChars = Math.max(1000, Math.min(options.maxOutputChars, args.maxChars ?? options.maxOutputChars))
+    const full = readText(path.join(engineDir, 'reports', chosen.name)).replace(/\r\n/g, '\n')
+    return {
+      ok: true,
+      action: 'read_markdown',
+      report: chosen,
+      text: full.slice(0, maxChars),
+      truncated: full.length > maxChars,
+      totalChars: full.length,
+      note: 'Ringkasan Markdown dapat memuat 0 lamaran terkirim. Bedakan nol laporan dari nol lamaran.',
+    }
+  }
+  throw new JagaLamarError('INVALID_REPORTS_ACTION', 'Gunakan action "list" atau "read_markdown".')
+}
+
+export async function verifySite(options, args = {}, signal) {
+  if (args.confirm !== true) {
+    throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Verifikasi situs membuka browser dan menyentuh akun JobStreet; diperlukan confirm: true.')
+  }
+  const plugin = readPluginState(options)
+  if (plugin.paused) {
+    throw new JagaLamarError('PLUGIN_PAUSED', 'JagaLamar sedang dijeda. Verifikasi situs tidak dijalankan.', { state: plugin })
+  }
+  const engineDir = resolveEngineDir(options)
+  const verifier = path.join(engineDir, 'verify.py')
+  if (!existsSync(verifier)) {
+    throw new JagaLamarError('VERIFY_UNAVAILABLE', 'Engine tidak menyediakan verify.py.')
+  }
+  const lock = acquireRunLock(options, 'verify')
+  const active = { child: null, graceTimer: null, forceStopped: false }
+  try {
+    const before = await bridgeStatus(options)
+    if (!before.legacy.quiescent) {
+      throw new JagaLamarError('LEGACY_AUTOMATION_ACTIVE', 'Automation lama belum tenang. Verifikasi plugin ditolak.', { legacy: before.legacy })
+    }
+    const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-verify`
+    const runsDir = path.join(options.stateDir, 'runs')
+    mkdirSync(runsDir, { recursive: true })
+    const logFile = path.join(runsDir, `${runId}.log`)
+    let result
+    let stdoutText = ''
+    let stderrText = ''
+    try {
+      result = await runProcess(options.pythonExecutable, ['verify.py'], {
+        cwd: engineDir,
+        timeoutMs: options.verifyTimeoutMs,
+        signal,
+        onSpawn: child => {
+          lock.childPid = child.pid ?? null
+          active.child = child
+          ACTIVE_RUNS.set(options.stateDir, active)
+          updateRunLock(options, lock)
+        },
+      })
+      stdoutText = result.stdout
+      stderrText = result.stderr
+    } catch (error) {
+      throw new JagaLamarError('VERIFY_UNAVAILABLE', `Could not start verify.py: ${error.message}`)
+    }
+    const header = `JagaLamar ${PLUGIN_VERSION}\nrunId=${runId}\nmode=verify\nengineDir=${engineDir}\nstartedAt=${lock.startedAt}\n\n`
+    writeFileSync(logFile, `${header}${stdoutText}${stderrText ? `\n--- STDERR ---\n${stderrText}` : ''}`, 'utf8')
+    const tail = `${stdoutText}${stderrText ? `\n[stderr]\n${stderrText}` : ''}`.trim().slice(-options.maxOutputChars)
+    const timedOut = result.timedOut
+    const ok = result.code === 0 && !timedOut && !active.forceStopped
+    return {
+      ok,
+      mode: 'verify',
+      exitCode: result.code,
+      timedOut,
+      forcedStop: active.forceStopped,
+      pausedDuringRun: readPluginState(options).paused,
+      durationMs: result.durationMs,
+      logFile,
+      outputTail: tail,
+      note: 'verify.py hanya membandingkan lamaran sent hari ini di log dengan riwayat situs. Ia tidak mengirim lamaran dan tidak membuktikan hasil seleksi.',
+    }
+  } finally {
+    const running = ACTIVE_RUNS.get(options.stateDir)
+    if (running?.graceTimer) clearTimeout(running.graceTimer)
+    ACTIVE_RUNS.delete(options.stateDir)
     releaseRunLock(options)
   }
 }

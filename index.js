@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
   JagaLamarError, PLUGIN_NAME, PLUGIN_VERSION, SKILL_DISPLAY_NAME, SKILL_ID,
-  control, getStatus, normalizeConfig, runAutomation, settings, skillFilePath,
+  control, getStatus, normalizeConfig, reports, runAutomation, settings, skillFilePath, verifySite,
 } from './src/core.js'
 
 export const name = 'jagalamar'
@@ -112,7 +112,39 @@ export function createTools(options, logger) {
     execute: toolResult(async (args, exec) => runAutomation(options, args, exec.signal), logger, 'jagalamar_run'),
   }
 
-  return [statusTool, controlTool, settingsTool, runTool]
+  const reportsTool = {
+    name: 'jagalamar_reports',
+    description: 'Read-only access to local JagaLamar reports. action=list (default) lists recognizable summary Markdown, Excel, and Word reports from the engine reports folder with dates, types, byte sizes, and modified time. action=read_markdown returns the latest or a dated plain Markdown summary so the agent can explain outcomes and failures. Binary Excel and Word files should be shown with present/document tools rather than parsed here.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'read_markdown'], default: 'list' },
+        date: { type: 'string', description: 'Optional YYYY-MM-DD date filter.' },
+        limit: { type: 'integer', description: 'list only: maximum reports to return (1..100, default 20).' },
+        maxChars: { type: 'integer', description: 'read_markdown only: cap text characters; defaults to the configured output limit.' },
+      },
+      additionalProperties: false,
+    },
+    output: TEXT_OUTPUT,
+    execute: toolResult(async args => reports(options, args), logger, 'jagalamar_reports'),
+  }
+
+  const verifyTool = {
+    name: 'jagalamar_verify',
+    description: 'Run the existing engine verify.py read-only evidence check. It opens a real browser, reads the site applied-jobs list, and compares today\'s sent log titles without sending anything. Requires confirm:true, an active plugin gate, no active run, and a fully quiescent legacy automation. Results include the verification text and a local log path. It does not prove interviews or offers.',
+    parameters: {
+      type: 'object',
+      properties: {
+        confirm: { type: 'boolean', description: 'Required true after the owner authorises opening the real browser for verification.' },
+      },
+      additionalProperties: false,
+    },
+    output: TEXT_OUTPUT,
+    timeoutMs: options.verifyTimeoutMs + 30000,
+    execute: toolResult(async (args, exec) => verifySite(options, args, exec.signal), logger, 'jagalamar_verify'),
+  }
+
+  return [statusTool, controlTool, settingsTool, runTool, reportsTool, verifyTool]
 }
 
 export function apply(ctx, rawConfig = {}) {

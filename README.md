@@ -4,7 +4,7 @@
 
 JagaLamar is a Host-only DSH bundle. It registers the runtime skill **Job-Hunting-Agent** and four tools that let the agent inspect, control, configure, and run an existing local [`jobstreet-auto`](../jobstreet-auto) engine without turning the conversation into an unguarded button marked “send”.
 
-The plugin is real and installable. Version **0.1.0** is the installed automation foundation, not the finished public release. The Ruang Kendali client UI described in the concept papers is not implemented yet; see [docs/ROADMAP.md](docs/ROADMAP.md).
+The plugin is real and installable. Version **0.2.0** is the installed Host foundation with checkpoint-aware pause, local reporting access, and read-only site verification. It is not the finished public release. The Ruang Kendali client UI described in the concept papers is not implemented yet; see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Names and identifiers
 
@@ -16,7 +16,7 @@ The plugin is real and installable. Version **0.1.0** is the installed automatio
 
 `Job-Hunting-Agent` remains the display name. Call `skill` with `name: "job-hunting-agent"`.
 
-## What v0.1 installs
+## What v0.2 installs
 
 The bundle inserts one Host plugin row `jagalamar` and registers:
 
@@ -26,10 +26,12 @@ The bundle inserts one Host plugin row `jagalamar` and registers:
 | `jagalamar_control` | `pause` closes the plugin gate. `resume` opens it for future confirmed runs and requires `confirm: true` plus a fully quiescent legacy automation. |
 | `jagalamar_settings` | `get`, `plan`, or `apply` supported preferences. `apply` requires `confirm: true`, writes atomically with backup and history, and never enables the gate. |
 | `jagalamar_run` | `preview`, `dry_run`, or `apply` through the real engine. Every mode touches a real browser and requires `confirm: true`, an active gate, and a quiescent legacy automation. |
+| `jagalamar_reports` | Read-only local report inventory and dated Markdown summary reader. Excel/Word files are listed for the normal present/document tools. |
+| `jagalamar_verify` | Read-only site comparison through the engine's `verify.py`, with explicit confirmation, active gate, legacy-quiescence preflight, timeout, and local log. It never sends an application. |
 
 The runtime skill is registered under `job-hunting-agent` with both model and user invocation enabled. It instructs the agent to use only these plugin tools and to ask for explicit confirmation before any consequential mode.
 
-## Safety model in v0.1
+## Safety model in v0.2
 
 - **Fail-safe gate.** Missing, unreadable, or invalid plugin state means paused. A fresh install is paused until the owner explicitly resumes it.
 - **Legacy automation remains untouched and off.** The old Windows Task and its state file are never enabled or modified by the plugin. `jagalamar_run` and `resume` refuse unless the old state is paused, the old task is disabled, and no old bot process is running.
@@ -41,7 +43,9 @@ The runtime skill is registered under `job-hunting-agent` with both model and us
 - **Auditability.** Every run writes stdout/stderr to `<stateDir>/runs/<timestamp>-<mode>.log` and returns before/after sent counts from the next read-only status query.
 - **Local data only.** No telemetry, cloud service, or credential reading. Identity fields from `config.json` are not returned by the tools.
 
-Version 0.1 does not forcibly stop a bot that is already running. `pause` prevents new runs; it reports the active run. In-flight cancellation and a stop-at-safe-checkpoint bridge are tracked for the next milestone.
+- **Checkpoint-aware pause.** `jagalamar_control action=pause` closes the plugin gate immediately and signals an in-flight bridge. The existing engine checks that plugin gate at its safe checkpoints and raises its normal pause exception before the next search or submission step. The bridge catches it and reports `stoppedByPause: true`. If the process does not reach a checkpoint within `pauseGraceMs` (default 45 seconds), the plugin force-terminates its process tree and reports `forcedStop: true`. An application already in the final submit round may have completed; verify evidence instead of assuming zero sent.
+
+Version 0.2 covers the normal run action and its checkpoint-aware pause. A separate browser-only `verify.py` process does not expose checkpoints; pausing it closes the gate for new work and falls back to the same grace-period process-tree stop.
 
 ## Prerequisites
 
@@ -66,7 +70,7 @@ Override in the user's profile patch when the engine lives elsewhere:
     policyMaxPerDay: 5
 ```
 
-Other optional config keys: `pythonExecutable` (default `python`), `stateDir` (default `~/.jagalamar`), `statusTimeoutMs` (default 20000), `runTimeoutMs` (default 3600000), `maxOutputChars` (default 12000).
+Other optional config keys: `pythonExecutable` (default `python`), `stateDir` (default `~/.jagalamar`), `statusTimeoutMs` (default 20000), `runTimeoutMs` (default 3600000), `verifyTimeoutMs` (default 180000), `pauseGraceMs` (default 45000), `maxOutputChars` (default 12000).
 
 ## Install for development or local use
 
@@ -87,13 +91,13 @@ Typical read-only request:
 
 The agent loads `job-hunting-agent`, calls `jagalamar_status`, and answers from the structured status. It does not need to open a browser.
 
-Tunable preferences in v0.1:
+Tunable preferences in v0.2:
 
 | Request field | Engine mapping | Notes |
 |---|---|---|
 | `keywords` | `keywords` | At least one; whitespace-normalized and deduplicated. |
 | `areas` | `areas` | Location text fragments, at least one. |
-| `areaSearchCenters` | `area_search_centers` | Exactly one city on v0.1; the engine still uses the first center. |
+| `areaSearchCenters` | `area_search_centers` | Exactly one city on v0.2; the engine still uses the first center. |
 | `expectedSalary` | `expected_salary` | Monthly rupiah. |
 | `maxPerDay` | `max_per_day` | 0 through `policyMaxPerDay` (5). |
 | `minPerDay` | `min_per_day` | 0 through `maxPerDay`; reporting target only. |
@@ -136,7 +140,7 @@ The repo excludes `.env`, credentials, cookies, browser profiles, personal confi
 
 ## Status and distribution
 
-Version 0.1.0 is the initial working Host foundation. No remote, npm publication, or GitHub push has been performed. Public release remains gated on the roadmap, tests, documentation accuracy, and owner approval.
+Version 0.2.0 is the current Host foundation. No remote, npm publication, or GitHub push has been performed. Public release remains gated on the roadmap, tests, documentation accuracy, and owner approval.
 
 ## License
 

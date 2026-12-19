@@ -158,7 +158,18 @@ def status_payload(engine_dir: str) -> dict:
     }
 
 
-def run_payload(engine_dir: str, mode: str, limit: int) -> int:
+def plugin_gate(state_file: str) -> dict:
+    """Read the plugin-owned gate. Missing or unreadable means paused."""
+    try:
+        data = json.loads(Path(state_file).read_text(encoding="utf-8"))
+        paused = data.get("paused", True) is not False
+        reason = str(data.get("reason", "") or "plugin gate")
+    except Exception:
+        paused, reason = True, "plugin state unreadable; fail-safe paused"
+    return {"paused": paused, "reason": reason}
+
+
+def run_payload(engine_dir: str, mode: str, limit: int, state_file: str) -> int:
     folder = enter_engine(engine_dir)
     import automation_control as ac  # type: ignore
 
@@ -171,11 +182,22 @@ def run_payload(engine_dir: str, mode: str, limit: int) -> int:
         return 12
 
     # The legacy gate stays paused on disk and its Windows Task stays disabled.
-    # Only this Python process receives a plugin-scoped neutral gate; bot.py is
-    # the existing engine and receives the same small set of supported flags.
-    ac.is_paused = lambda: False
-    ac.pause_reason = lambda: ""
-    ac.raise_if_paused = lambda: None
+    # Only this Python process replaces its in-process gate with the plugin's
+    # own state file. Pausing that gate makes bot.py raise at its next safe
+    # checkpoint, so in-flight work can stop without touching the legacy gate.
+    def paused() -> bool:
+        return bool(plugin_gate(state_file)["paused"])
+
+    def reason() -> str:
+        return str(plugin_gate(state_file)["reason"])
+
+    def raise_if_paused() -> None:
+        if paused():
+            raise ac.AutomationPaused(reason())
+
+    ac.is_paused = paused
+    ac.pause_reason = reason
+    ac.raise_if_paused = raise_if_paused
 
     import bot  # type: ignore
 
@@ -186,8 +208,12 @@ def run_payload(engine_dir: str, mode: str, limit: int) -> int:
     }[mode]
     sys.argv = ["bot.py", *flags]
     print(f"JagaLamar: engine run mode={mode} limit={limit}", flush=True)
-    rc = bot.main()
-    return int(rc) if isinstance(rc, int) else 0
+    try:
+        rc = bot.main()
+        return int(rc) if isinstance(rc, int) else 0
+    except ac.AutomationPaused as exc:
+        print(f"DIJEDA: {exc} - bridge berhenti di checkpoint aman.", flush=True)
+        return 0
 
 
 def main() -> int:
@@ -199,6 +225,7 @@ def main() -> int:
     run_parser.add_argument("--engine-dir", required=True)
     run_parser.add_argument("--mode", required=True, choices=["preview", "dry_run", "apply"])
     run_parser.add_argument("--limit", required=True, type=int)
+    run_parser.add_argument("--state-file", required=True)
     try:
         args = parser.parse_args()
     except SystemExit:
@@ -210,7 +237,7 @@ def main() -> int:
             return error(type(exc).__name__, str(exc))
     if args.command == "run":
         try:
-            return run_payload(args.engine_dir, args.mode, args.limit)
+            return run_payload(args.engine_dir, args.mode, args.limit, args.state_file)
         except Exception as exc:  # noqa: BLE001
             sys.stderr.write(f"JagaLamar bridge error: {type(exc).__name__}: {exc}\n")
             return 1

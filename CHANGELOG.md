@@ -2,7 +2,20 @@
 
 All notable changes to JagaLamar are documented here. The project follows semantic versioning once public.
 
-## 0.1.0 — 2026-12-19
+## 0.2.0 · 2026-12-19
+
+### Added
+
+- Six-tool surface including read-only `jagalamar_reports` (dated local report inventory and Markdown summary reader) and `jagalamar_verify` (confirmed read-only `verify.py` wrapper with local log).
+- Checkpoint-aware in-flight pause for `jagalamar_run`: the Python bridge reads the plugin gate at engine checkpoints, raises the engine's own pause exception, and reports `stoppedByPause`/`forcedStop`/`completed`.
+- Configurable pause grace period (45s default) with process-tree termination fallback on timeout.
+- Tests for in-flight checkpoint pause, report listing/reading, and verified non-sending site-check authorization.
+
+### Changed
+
+- Run results distinguish controlled pause, force-stop, timeout, and completed runs; pause-only no longer implies any newly sent applications.
+
+## 0.1.0 · 2026-12-19
 
 ### Added
 
