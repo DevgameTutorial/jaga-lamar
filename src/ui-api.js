@@ -13,6 +13,7 @@
 import {
   JagaLamarError, PLUGIN_VERSION, control, getStatus, reports, settings, setup,
 } from './core.js'
+import { applySchedule, getSchedule, planSchedule } from './schedule.js'
 
 export const UI_ORIGIN_HEADER = 'x-jagalamar-client'
 export const UI_CLIENT_VALUE = 'ruang-kendali-v1'
@@ -33,6 +34,12 @@ const STATUS_BY_CODE = {
   SETUP_STALE: 409,
   SETUP_REQUIRED: 409,
   INVALID_SETUP_ACTION: 400,
+  INVALID_SCHEDULE_ACTION: 400,
+  INVALID_SCHEDULE_TIME: 400,
+  SCHEDULE_UNAVAILABLE: 503,
+  SCHEDULE_UNSUPPORTED: 409,
+  SCHEDULE_STALE: 409,
+  SCHEDULE_NOT_FOUND: 404,
   INVALID_LIMIT: 400,
   INVALID_DATE: 400,
   INVALID_ARGUMENTS: 400,
@@ -141,7 +148,7 @@ function errorPayload(error) {
  * @param {ReturnType<import('./core.js').normalizeConfig>} options
  * @param {{origin: string, readSchedule?: () => Promise<object|null>}} context
  */
-export function buildUiRoutes(options, { origin, readSchedule }) {
+export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider }) {
   const route = (path, methods, handler) => ({
     kind: 'exact',
     path: `${UI_API_PREFIX}${path}`,
@@ -224,6 +231,14 @@ export function buildUiRoutes(options, { origin, readSchedule }) {
         ...(body.letters === undefined ? {} : { letters: body.letters }),
       })
     }),
+    route('/schedule', ['GET'], async () => getSchedule(scheduleProvider ?? options?.scheduleProvider)),
+    route('/schedule/plan', ['POST'], async ({ body }) => planSchedule(scheduleProvider ?? options?.scheduleProvider, { time: body.time })),
+    route('/schedule/apply', ['POST'], async ({ body }) => {
+      if (body.confirm !== true) throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Mengubah jadwal otomatis memerlukan konfirmasi eksplisit dari pemilik.')
+      return applySchedule(scheduleProvider ?? options?.scheduleProvider, {
+        time: body.time, confirm: true, expectedUpdatedAt: body.expectedUpdatedAt,
+      })
+    }),
     route('/reports', ['GET'], async ({ url }) => {
       const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 50
       const date = url.searchParams.get('date') ?? undefined
@@ -241,7 +256,7 @@ export function buildUiRoutes(options, { origin, readSchedule }) {
  */
 export function registerUiRoutes(ctx, options, context) {
   const origin = ctx.webServer.getOrigin()
-  const routes = buildUiRoutes(options, { origin, readSchedule: context?.readSchedule })
+  const routes = buildUiRoutes(options, { origin, readSchedule: context?.readSchedule, scheduleProvider: context?.scheduleProvider })
   const disposers = routes.map(route => ctx.webServer.register(route))
   return () => {
     for (const dispose of disposers) {

@@ -4,7 +4,8 @@ JagaLamar adalah satu paket plugin DeepSeek Harness dengan mesin pelaksana sendi
 
 | Bagian | Lokasi | Tanggung jawab |
 |---|---|---|
-| Plugin Host | `index.js` | Mendaftarkan tujuh tool, panduan runtime, jadwal DSH bila tersedia, dan route halaman terautentikasi. |
+| Plugin Host | `index.js` | Mendaftarkan delapan tool, panduan runtime, jadwal DSH bila tersedia, dan route halaman terautentikasi. |
+| Jadwal | `src/schedule.js` | Membaca, meninjau, dan mengubah jam jadwal harian JagaLamar melalui layanan jadwal DSH. Jam disimpan WIB; perubahan tidak mengubah status jeda. |
 | Layanan inti | `src/core.js` | Status jeda, pengaturan atomik, profil dan surat, batas pengiriman, kunci proses, log, laporan, pemeriksaan, dan pemanggilan mesin. |
 | Route halaman | `src/ui-api.js` | GET/POST terbatas untuk Ruang Kendali; memanggil fungsi yang sama dengan tool. |
 | Halaman | `client.js` | Lima tab: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, Laporan. |

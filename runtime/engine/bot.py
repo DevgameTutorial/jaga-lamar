@@ -380,8 +380,8 @@ def salary_value(salary):
     return 0
 
 
-def score_job(c):
-    """Nilai kelayakan: IT & kantor naik, pekerjaan lapangan/gudang langsung dibuang."""
+def _score_legacy(c):
+    """Penilaian lama untuk konfigurasi yang masih memiliki daftar tier kustom."""
     sel = CONFIG["selection"]
     title = norm(c.get("title"))
     cls = norm((c.get("classification") or "") + " " + (c.get("subclassification") or ""))
@@ -442,6 +442,68 @@ def score_job(c):
 def pick_variant(title):
     """Pilih varian surat dari katalog DATA_DIR/letters.json."""
     return pick_letter_variant(title)
+
+
+def score_job(c):
+    """Nilai kecocokan umum 0–10 dari kata kunci milik pengguna.
+
+    Nilai 0 berarti saringan skor tidak diaktifkan. Nilai 5 seimbang. Nilai 10
+    hanya dapat dicapai lowongan dengan bukti kecocokan kuat di beberapa sinyal.
+    Saringan wajib seperti lokasi, gaji tercantum minimum, dan pengecualian
+    berlaku terlepas dari angka ini.
+    """
+    sel = CONFIG["selection"]
+    if any(sel.get(key) for key in ("tier_a", "tier_b", "office_classification")):
+        return _score_legacy(c)
+    title = norm(c.get("title"))
+    cls = norm((c.get("classification") or "") + " " + (c.get("subclassification") or ""))
+    snippet = norm(c.get("text"))
+    both = f"{title} {cls} {snippet}"
+    for kw in sel.get("hard_exclude", []) + sel.get("stack_block", []):
+        if _hit_any(both, kw):
+            return -99, f"buang:{kw}"
+    sal = salary_value(c.get("salary"))
+    if 0 < sal < sel.get("min_listed_salary", 0):
+        return -99, "gaji-terlalu-kecil"
+    keywords = []
+    for raw in CONFIG.get("keywords", []):
+        kw = norm(raw)
+        if kw and kw not in keywords:
+            keywords.append(kw)
+    title_hits = [kw for kw in keywords if _hit_any(title, kw)]
+    cls_hits = [kw for kw in keywords if kw not in title_hits and _hit_any(cls, kw)]
+    text_hits = [kw for kw in keywords if kw not in title_hits and kw not in cls_hits and _hit_any(snippet, kw)]
+    score, why = 0, []
+    if title_hits:
+        score += 6
+        why.append("judul:" + title_hits[0])
+        if len(title_hits) > 1:
+            score += min(2, len(title_hits) - 1)
+            why.append("judul-lain")
+    elif cls_hits:
+        score += 2
+        why.append("kategori:" + cls_hits[0])
+    elif text_hits:
+        score += 1
+        why.append("teks:" + text_hits[0])
+    if title_hits and cls_hits:
+        score += 1
+        why.append("kategori-cocok")
+    if (title_hits or cls_hits) and text_hits:
+        score += 1
+        why.append("teks-cocok")
+    expected = int(CONFIG.get("expected_salary", 0) or 0)
+    if sal:
+        if expected > 0 and sal >= expected:
+            score += 2
+            why.append("gaji>=harapan")
+        elif expected <= 0:
+            score += 1
+            why.append("gaji-dicantumkan")
+    if "pengiklan anonim" in norm(c.get("company")):
+        score -= sel.get("anon_company_penalty", 1)
+        why.append("anonim")
+    return max(0, min(10, score)), ",".join(why)
 
 
 # ---------------------------------------------------------------- form wizard

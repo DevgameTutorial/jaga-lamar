@@ -38,12 +38,19 @@
     activating: 'Mengaktifkan…',
     todayQuota: 'Pengiriman hari ini',
     sentToday: 'terkirim hari ini',
-    targetMin: 'Target minimum: {value} lamaran',
-    noMin: 'Belum ada target minimum.',
-    remaining: 'Sisa hari ini: {value} lamaran',
+    targetMin: 'Target minimum: {value} lamaran per hari',
+    noMin: 'Target minimum: belum diatur (0 lamaran per hari).',
+    remaining: 'Sisa sampai batas maksimal: {value} lamaran',
     policyCapped: 'Batas maksimum yang berlaku {effective}, lebih rendah dari pengaturan {configured}.',
     policyCeiling: 'Batas tertinggi yang diizinkan: {value} lamaran per hari',
     shortfall: 'Target minimum kurang {value} lamaran. Sistem tidak akan melonggarkan kriteria hanya untuk mengejar target.',
+    quotaUnit: 'dari batas maksimal {max} lamaran hari ini',
+    quotaUnitZero: 'batas maksimal 0 · pengiriman dihentikan',
+    quotaRemainingZero: 'Batas maksimal sudah terpenuhi. Sisa 0 lamaran baru hari ini.',
+    quotaConfigured: 'Batas maksimal tersimpan: {value} lamaran per hari',
+    quotaEffective: 'Batas berlaku hari ini: {effective} dari batas tersimpan {configured}',
+    targetReachedDynamic: 'Target minimum tercapai: {sent} dari {target} lamaran.',
+    targetShortDynamic: 'Target minimum {target} lamaran per hari. Baru {sent} terkirim, kurang {shortfall}.',
     legacyTitle: 'Otomasi lama',
     legacyState: 'Status otomasi lama',
     legacyPaused: 'Dijeda',
@@ -91,7 +98,7 @@
     groupSalaryTitle: 'Gaji',
     groupSalaryDesc: 'Tentukan gaji yang Anda harapkan dan gaji terendah yang mau diterima dari lowongan.',
     groupScoreTitle: 'Penilaian kecocokan',
-    groupScoreDesc: 'Atur seberapa ketat lowongan harus cocok dengan kriteria Anda sebelum dianggap layak dilamar.',
+    groupScoreDesc: 'Atur seberapa ketat kecocokan lowongan dengan kata kunci Anda. 5 adalah titik seimbang yang disarankan; 0 tanpa saringan skor dan 10 paling ketat.',
     fieldKeywords: 'Kata kunci pekerjaan',
     hintKeywords: 'Nama posisi, keahlian, atau jenis pekerjaan yang ingin dicari. Contoh: IT Support, admin, Laravel. Tambahkan satu per satu.',
     fieldAreas: 'Lokasi yang diterima',
@@ -101,13 +108,21 @@
     fieldExpected: 'Gaji bulanan yang diharapkan (Rp)',
     hintExpected: 'Gaji yang Anda harapkan per bulan dalam rupiah. Tulis angkanya saja tanpa titik atau tulisan “Rp”. Contoh: 6000000 untuk Rp6.000.000.',
     fieldMinScore: 'Nilai kecocokan minimum',
-    hintMinScore: 'Batas nilai kecocokan lowongan dengan kriteria Anda, dari 0 sampai 10. Nilai 0 meloloskan semua lowongan pada tahap ini; nilai 10 hanya meloloskan lowongan yang sangat cocok.',
+    hintMinScore: 'Saringan tambahan setelah syarat wajib lokasi, kata kunci, dan gaji. Isi 0 untuk tanpa saringan skor, 5 untuk keseimbangan yang disarankan, atau makin dekat 10 makin ketat. Nilai ini bukan peluang diterima kerja.',
+    scoreGuideTitle: 'Memilih nilai kecocokan: makin tinggi, makin ketat',
+    scoreGuideZeroTitle: '0 · Tanpa saringan skor',
+    scoreGuideZeroBody: 'Semua lowongan yang lolos syarat wajib boleh diproses meskipun nilai kecocokannya rendah. Lowongan tetap bisa dilewati karena lokasi, gaji, duplikat, atau batas harian.',
+    scoreGuideFiveTitle: '5 · Seimbang dan disarankan',
+    scoreGuideFiveBody: 'Umumnya lowongan perlu kata kunci Anda muncul di judul. Kecocokan di bidang, ringkasan lowongan, atau gaji dapat menambah nilai. Pilihan aman untuk mulai agar tidak terlalu longgar dan tidak terlalu banyak melewati lowongan.',
+    scoreGuideTenTitle: '10 · Paling ketat',
+    scoreGuideTenBody: 'Hanya lowongan dengan bukti kecocokan kuat di beberapa tanda yang lolos. Banyak lowongan dengan judul mirip tetap dilewati, bahkan ketika skor tertinggi tidak dapat dicapai. Nilai 10 bukan jaminan lolos seleksi perusahaan.',
+    scoreGuideNote: 'Skor dihitung dari kata kunci pencarian Anda dan gaji yang diharapkan. Judul yang memuat kata kunci memberi nilai terbesar, ditambah kecocokan bidang atau isi lowongan dan gaji. Tanpa kata kunci yang cocok, skor rendah dan dapat tersaring.',
     fieldMinListed: 'Gaji minimum yang tercantum di lowongan (Rp)',
     hintMinListed: 'Lowongan dilewati jika gaji yang dicantumkan di iklan lebih kecil dari angka ini. Isi 0 bila tidak ingin membatasi gaji yang tercantum. Tulis angkanya saja, contoh 4500000.',
     fieldMax: 'Batas maksimal lamaran per hari',
-    hintMax: 'Jumlah lamaran paling banyak yang boleh dikirim dalam sehari, dari 0 sampai {policy}. Angka {policy} adalah batas tertinggi yang diizinkan plugin. Isi 0 bila ingin menghentikan pengiriman.',
+    hintMax: 'Batas keras jumlah lamaran terkirim per hari, dari 0 sampai {policy}. Angka {policy} adalah batas tertinggi yang diizinkan plugin. Nilai 0 menghentikan seluruh pengiriman baru meskipun ada lowongan yang cocok.',
     fieldMin: 'Target minimum lamaran per hari',
-    hintMin: 'Jumlah lamaran yang ingin Anda capai setiap hari, dari 0 sampai {max}. Angka ini hanya patokan laporan. Sistem tidak akan melamar lowongan di luar kriteria atau melebihi batas maksimal demi mengejar target.',
+    hintMin: 'Patokan laporan dari 0 sampai {max}, tidak boleh melebihi batas maksimal. Angka ini hanya patokan laporan. Nilai 0 berarti tanpa target minimum; sistem tetap mengirim lowongan yang benar-benar cocok sampai batas maksimal. Target berapa pun tidak memaksa pengiriman lowongan yang tidak cocok. Bila lowongan layak tidak ada atau kurang, laporan menunjukkan nol atau kekurangannya.',
     limitsGuideTitle: 'Beda antara batas maksimal dan target minimum',
     limitsGuideMaxTitle: 'Batas maksimal: tidak boleh dilewati',
     limitsGuideMaxBody: 'Batas paling banyak lamaran yang dikirim dalam sehari. Setelah jumlah lamaran terkirim mencapai angka ini, sistem berhenti mengirim sampai hari berikutnya.',
@@ -237,6 +252,27 @@
     errSetupRequired: 'Lengkapi nama pada profil dan surat utama sebelum mencoba atau mengirim lamaran.',
     savedProfile: 'Profil dan surat tersimpan.',
     savingSetup: 'Menyimpan profil…',
+    scheduleTimeLabel: 'Jam mulai otomatis setiap hari',
+    scheduleTimeHint: 'Pilih jam 24 jam dalam WIB. Jadwal harian berikutnya akan memakai jam ini. Mengubah jam tidak mengaktifkan pelamaran dan tidak mengirim lamaran.',
+    scheduleEditTitle: 'Atur jam jalan otomatis',
+    scheduleReview: 'Tinjau jam baru',
+    scheduleSave: 'Simpan jam jadwal',
+    scheduleSaved: 'Jam jadwal harian sudah disimpan. Pelamaran otomatis tetap mengikuti status jeda atau aktif yang berlaku.',
+    scheduleUnchanged: 'Jadwal sudah memakai jam tersebut.',
+    scheduleCreate: 'Buat jadwal harian',
+    scheduleConfirmTitle: 'Simpan jam jalan otomatis ini?',
+    scheduleConfirmDesc: 'Jadwal harian DeepSeek Harness akan berjalan pada jam yang dipilih dalam WIB. Perubahan hanya mengatur waktu; status jeda atau aktif pelamaran tidak berubah.',
+    scheduleConfirmCreate: 'Jadwal harian baru akan dibuat di DeepSeek Harness. Pelamaran tetap dijeda sampai Anda mengaktifkannya secara terpisah.',
+    scheduleConfirmUpdate: 'Sebelum: pukul {before} WIB. Sesudah: pukul {after} WIB.',
+    scheduleNoTask: 'Belum ada jadwal JagaLamar. Pilih jam untuk membuat jadwal harian pertama.',
+    scheduleUnavailable: 'Pengaturan jam tidak tersedia karena layanan jadwal DeepSeek Harness tidak ditemukan.',
+    scheduleNotDaily: 'Jadwal yang ada bukan jadwal harian. Kelola jadwal itu dari halaman jadwal DSH.',
+    schedulePausedNote: 'Jadwal ini sedang dijeda di DSH. Mengubah jam tidak mengaktifkannya kembali.',
+    scheduleBusy: 'Menyimpan jadwal…',
+    errScheduleTime: 'Jam harus memakai format 24 jam HH:MM dalam WIB, misalnya 05:30.',
+    errScheduleStale: 'Jadwal berubah setelah ditinjau. Muat ulang Ringkasan lalu tinjau kembali.',
+    errScheduleUnavailable: 'Layanan jadwal DeepSeek Harness tidak tersedia. Periksa apakah jadwal otomatis aktif di profil ini.',
+    errScheduleUnsupported: 'Jadwal JagaLamar yang ada bukan jadwal harian. Kelola jadwal itu melalui halaman jadwal DSH.',
   }
 
   const CSS = `
@@ -505,6 +541,11 @@
       case 'SETUP_INVALID': return safeMessage(error, t('errSetupInvalid'))
       case 'SETUP_STALE': return t('setupStale')
       case 'SETUP_REQUIRED': return t('errSetupRequired')
+      case 'INVALID_SCHEDULE_TIME': return t('errScheduleTime')
+      case 'SCHEDULE_STALE': return t('errScheduleStale')
+      case 'SCHEDULE_UNAVAILABLE': return t('errScheduleUnavailable')
+      case 'SCHEDULE_UNSUPPORTED': return t('errScheduleUnsupported')
+      case 'SCHEDULE_NOT_FOUND': return t('errScheduleStale')
       case 'REPORT_NOT_FOUND': return t('errReportNotFound')
       case 'INTERNAL_ERROR': return t('errInternal')
       case 'NETWORK_ERROR': return t('errNetwork')
@@ -704,6 +745,28 @@
       React.createElement('p', { className: 'jlm-guide-example' }, t('limitsGuideExample')))
   }
 
+  function MatchScoreGuide({ t }) {
+    return React.createElement('div', { className: 'jlm-guide' },
+      React.createElement('h3', null, t('scoreGuideTitle')),
+      React.createElement('div', { className: 'jlm-guide-grid' },
+        React.createElement('div', { className: 'jlm-guide-item' },
+          React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'shield', size: 16 })),
+          React.createElement('div', null,
+            React.createElement('h4', null, t('scoreGuideZeroTitle')),
+            React.createElement('p', null, t('scoreGuideZeroBody')))),
+        React.createElement('div', { className: 'jlm-guide-item' },
+          React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'check', size: 16 })),
+          React.createElement('div', null,
+            React.createElement('h4', null, t('scoreGuideFiveTitle')),
+            React.createElement('p', null, t('scoreGuideFiveBody')))),
+        React.createElement('div', { className: 'jlm-guide-item' },
+          React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'alert', size: 16 })),
+          React.createElement('div', null,
+            React.createElement('h4', null, t('scoreGuideTenTitle')),
+            React.createElement('p', null, t('scoreGuideTenBody'))))),
+      React.createElement('p', { className: 'jlm-guide-example' }, t('scoreGuideNote')))
+  }
+
   function StepperField({ t, id, label, hint, value, onChange, min, max, error, disabled }) {
     const hintId = `${id}-hint`
     const current = numeric(value)
@@ -808,7 +871,79 @@
     return typeof value === 'number' ? formatNumber(value) : String(value)
   }
 
-  function OverviewTab({ t, status, busy, onReviewActivation, onPause, onViewReports }) {
+  function ScheduleCard({ t, schedule, onChanged }) {
+    const [data, setData] = React.useState(null)
+    const [time, setTime] = React.useState('05:00')
+    const [loading, setLoading] = React.useState(true)
+    const [busy, setBusy] = React.useState(null)
+    const [error, setError] = React.useState(null)
+    const [notice, setNotice] = React.useState(null)
+    const [dialog, setDialog] = React.useState(null)
+    const alive = React.useRef(true)
+    const load = React.useCallback(async () => {
+      setLoading(true); setError(null)
+      try {
+        const result = await apiRequest('/schedule')
+        if (!alive.current) return
+        setData(result)
+        setTime(result.schedule?.time || result.defaultTime || '05:00')
+      } catch (cause) {
+        if (alive.current) setError(translateError(cause, t))
+      } finally { if (alive.current) setLoading(false) }
+    }, [t])
+    React.useEffect(() => { alive.current = true; load(); return () => { alive.current = false } }, [load])
+    React.useEffect(() => { if (data?.schedule?.time) setTime(data.schedule.time) }, [data?.schedule?.time])
+    const current = data?.schedule ?? schedule ?? null
+    const available = data?.available !== false
+    async function review() {
+      if (!time || busy) return
+      setBusy('plan'); setError(null); setNotice(null)
+      try {
+        const result = await apiRequest('/schedule/plan', { method: 'POST', body: { time } })
+        if (!result.changed) { setNotice({ kind: 'info', message: t('scheduleUnchanged') }); return }
+        setDialog(result)
+      } catch (cause) {
+        setError(translateError(cause, t))
+      } finally { if (alive.current) setBusy(null) }
+    }
+    async function save() {
+      if (!dialog || busy) return
+      setBusy('apply'); setError(null); setNotice(null)
+      try {
+        const result = await apiRequest('/schedule/apply', { method: 'POST', body: { time: dialog.time, confirm: true, expectedUpdatedAt: dialog.expectedUpdatedAt } })
+        setDialog(null)
+        setNotice({ kind: 'success', message: result.applied === false ? t('scheduleUnchanged') : t('scheduleSaved') })
+        await load()
+        onChanged?.()
+      } catch (cause) {
+        setDialog(null); setError(translateError(cause, t))
+      } finally { if (alive.current) setBusy(null) }
+    }
+    const busyNow = Boolean(busy)
+    const canReview = available && Boolean(time) && !busyNow && (!current || current.time !== time)
+    return React.createElement('section', { className: 'jlm-card' },
+      React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('scheduleTitle')),
+        current ? React.createElement('span', { className: 'jlm-pill' }, React.createElement('span', { className: `jlm-dot ${current.status === 'active' ? 'jlm-dot--active' : 'jlm-dot--paused'}`, 'aria-hidden': 'true' }), current.status === 'active' ? t('scheduleActive') : t('schedulePaused')) : null),
+      error ? React.createElement(Alert, { kind: 'error' }, error) : null,
+      notice ? React.createElement(Alert, { kind: notice.kind }, notice.message) : null,
+      loading && !data ? React.createElement('div', { className: 'jlm-loading', role: 'status' }, React.createElement(Spinner), t('loading')) : null,
+      !available ? React.createElement('p', { className: 'jlm-card-desc' }, data?.reason || t('scheduleUnavailable')) : null,
+      available ? React.createElement(React.Fragment, null,
+        current ? React.createElement('dl', { className: 'jlm-kv' },
+          React.createElement('div', null, React.createElement('dt', null, t('scheduleName')), React.createElement('dd', null, current.title)),
+          current.scheduledAtLocal && current.status === 'active' ? React.createElement('div', null, React.createElement('dt', null, t('scheduleNext')), React.createElement('dd', null, formatLocalTime(current.scheduledAtLocal))) : null) : React.createElement('p', { className: 'jlm-card-desc' }, t('scheduleNoTask')),
+        current && current.status !== 'active' ? React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'info' }, t('schedulePausedNote'))) : null,
+        React.createElement('div', { className: 'jlm-field', style: { marginTop: '16px' } },
+          React.createElement('label', { className: 'jlm-label', htmlFor: 'jlm-schedule-time' }, t('scheduleTimeLabel')),
+          React.createElement('p', { className: 'jlm-hint', id: 'jlm-schedule-hint' }, t('scheduleTimeHint')),
+          React.createElement('div', { style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' } },
+            React.createElement('input', { id: 'jlm-schedule-time', name: 'jlm-schedule-time', className: 'jlm-input jlm-input--short', type: 'time', step: 60, value: time, disabled: busyNow, 'aria-describedby': 'jlm-schedule-hint', onChange: event => { setNotice(null); setError(null); setTime(event.target.value) } }),
+            React.createElement(Button, { variant: 'primary', icon: current ? 'clock' : 'plus', busy: busy === 'plan', disabled: !canReview, onClick: review }, current ? t('scheduleReview') : t('scheduleCreate'))))) : null,
+      dialog ? React.createElement(Modal, { t, title: t('scheduleConfirmTitle'), description: dialog.installed ? t('scheduleConfirmDesc') : t('scheduleConfirmCreate'), onClose: () => { if (!busy) setDialog(null) }, onConfirm: save, confirmLabel: t('scheduleSave'), busy: busy === 'apply', busyLabel: t('scheduleBusy') },
+        dialog.installed ? React.createElement('p', { className: 'jlm-dialog-note' }, fill(t('scheduleConfirmUpdate'), { before: dialog.before?.time || '—', after: dialog.time })) : React.createElement('p', { className: 'jlm-dialog-note' }, `${t('scheduleTimeLabel')}: ${dialog.time} WIB`)) : null)
+  }
+
+  function OverviewTab({ t, status, busy, onReviewActivation, onPause, onViewReports, onScheduleChanged }) {
     const { plugin, engine, effectiveQuota, policy, ui } = status
     const paused = plugin.state.paused
     const active = plugin.activeRun
@@ -816,8 +951,18 @@
     const embedded = engine.engine?.embedded === true
     const quota = effectiveQuota
     const max = Math.max(0, quota.maxPerDay ?? 0)
+    const configuredMax = Math.max(0, quota.configuredMaxPerDay ?? max)
+    const sent = Math.max(0, quota.sentToday ?? 0)
     const pct = max > 0 ? Math.min(100, (quota.sentToday / max) * 100) : 0
     const targetPct = max > 0 && quota.targetMinPerDay > 0 ? Math.min(100, (quota.targetMinPerDay / max) * 100) : null
+    const quotaUnitText = max === 0 ? t('quotaUnitZero') : fill(t('quotaUnit'), { max: formatNumber(max) })
+    const remainingText = quota.remaining === 0 ? t('quotaRemainingZero') : fill(t('remaining'), { value: formatNumber(quota.remaining) })
+    const targetText = quota.targetMinPerDay <= 0 ? t('noMin')
+      : quota.targetReached ? fill(t('targetReachedDynamic'), { sent: formatNumber(sent), target: formatNumber(quota.targetMinPerDay) })
+        : fill(t('targetShortDynamic'), { target: formatNumber(quota.targetMinPerDay), sent: formatNumber(sent), shortfall: formatNumber(quota.shortfall) })
+    const quotaLimitText = configuredMax !== max
+      ? fill(t('quotaEffective'), { effective: formatNumber(max), configured: formatNumber(configuredMax) })
+      : fill(t('quotaConfigured'), { value: formatNumber(configuredMax) })
     const legacyRows = [
       [t('legacyState'), legacy.paused ? t('legacyPaused') : t('legacyNotPaused'), legacy.paused ? 'check' : 'alert'],
       [t('legacyTask'), legacy.task.exists ? (legacy.task.enabled ? t('legacyEnabled') : t('legacyDisabled')) : t('legacyMissing'), legacy.task.exists && !legacy.task.enabled ? 'check' : 'alert'],
@@ -849,15 +994,15 @@
       React.createElement('section', { className: 'jlm-card' },
         React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('todayQuota')), React.createElement('span', { className: 'jlm-report-date' }, engine.quota.date)),
         React.createElement('div', { className: 'jlm-quota-head' },
-          React.createElement('p', { className: 'jlm-quota-number' }, formatNumber(quota.sentToday), React.createElement('span', { className: 'jlm-quota-unit' }, `/ ${formatNumber(quota.maxPerDay)} ${t('sentToday')}`)),
-          React.createElement('span', { className: 'jlm-report-date' }, fill(t('remaining'), { value: formatNumber(quota.remaining) }))),
+          React.createElement('p', { className: 'jlm-quota-number' }, formatNumber(sent), React.createElement('span', { className: 'jlm-quota-unit' }, quotaUnitText)),
+          React.createElement('span', { className: 'jlm-report-date' }, remainingText)),
         React.createElement('div', {
           className: 'jlm-progress', role: 'progressbar', 'aria-label': t('todayQuota'), 'aria-valuemin': 0,
-          'aria-valuemax': quota.maxPerDay, 'aria-valuenow': Math.min(quota.sentToday, quota.maxPerDay), 'aria-valuetext': `${quota.sentToday} dari ${quota.maxPerDay} terkirim`,
+          'aria-valuemax': max, 'aria-valuenow': Math.min(sent, max), 'aria-valuetext': max === 0 ? `Pengiriman dihentikan; ${sent} lamaran tercatat terkirim hari ini` : `${sent} dari ${max} terkirim hari ini`,
         }, React.createElement('div', { className: 'jlm-progress-fill', style: { width: `${pct}%` } }), targetPct === null ? null : React.createElement('span', { className: 'jlm-progress-marker', style: { left: `${targetPct}%` }, 'aria-hidden': 'true' })),
         React.createElement('div', { className: 'jlm-quota-meta' },
-          React.createElement('span', null, quota.targetMinPerDay > 0 ? fill(t('targetMin'), { value: formatNumber(quota.targetMinPerDay) }) : t('noMin')),
-          React.createElement('span', null, fill(t('policyCeiling'), { value: policy.maxPerDay }))),
+          React.createElement('span', null, targetText),
+          React.createElement('span', null, quotaLimitText)),
         quota.configuredMaxPerDay > policy.maxPerDay ? React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'warn' }, fill(t('policyCapped'), { effective: quota.maxPerDay, configured: quota.configuredMaxPerDay }))) : null,
         quota.targetMinPerDay > 0 && !quota.targetReached ? React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'warn' }, fill(t('shortfall'), { value: quota.shortfall }))) : null),
 
@@ -867,12 +1012,7 @@
           React.createElement('dt', null, label), React.createElement('dd', null, React.createElement('span', { className: 'jlm-inline' }, React.createElement('span', { style: { display: 'inline-flex' } }, React.createElement(Glyph, { name: icon, size: 14 })), value))))),
         React.createElement('div', { style: { marginTop: '14px' } }, React.createElement(Alert, { kind: legacy.quiescent ? 'success' : 'error' }, legacy.quiescent ? t('legacyQuiet') : t('legacyBusy')))),
 
-      React.createElement('section', { className: 'jlm-card' },
-        React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('scheduleTitle')),
-          schedule ? React.createElement('span', { className: 'jlm-pill' }, React.createElement('span', { className: `jlm-dot ${schedule.status === 'active' ? 'jlm-dot--active' : 'jlm-dot--paused'}`, 'aria-hidden': 'true' }), schedule.status === 'active' ? t('scheduleActive') : t('schedulePaused')) : null),
-        schedule ? React.createElement('dl', { className: 'jlm-kv' },
-          React.createElement('div', null, React.createElement('dt', null, t('scheduleName')), React.createElement('dd', null, schedule.title)),
-          schedule.scheduledAtLocal && schedule.status === 'active' ? React.createElement('div', null, React.createElement('dt', null, t('scheduleNext')), React.createElement('dd', null, formatLocalTime(schedule.scheduledAtLocal))) : null) : React.createElement('p', { className: 'jlm-card-desc' }, t('scheduleNo'))),
+      React.createElement(ScheduleCard, { t, schedule, onChanged: onScheduleChanged }),
 
       React.createElement('section', { className: 'jlm-card' },
         React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('reportsTitle')), React.createElement(Glyph, { name: 'file', size: 18 })),
@@ -1248,6 +1388,7 @@
         onReviewActivation: () => setDialog({ kind: 'resume' }),
         onPause: () => performControl('pause', false),
         onViewReports: () => switchTab('reports'),
+        onScheduleChanged: refreshStatus,
       })
       if (tab === 'setup') content = React.createElement(SetupTab, { t })
       if (tab === 'preferences' || tab === 'limits') {
@@ -1282,6 +1423,7 @@
               value: draft?.minListedSalary ?? '', onChange: value => changeDraft({ minListedSalary: value }), error: err('minListedSalary'), disabled: Boolean(busy),
             }),
             React.createElement(FieldGroupHeading, { key: 'group-score', title: t('groupScoreTitle'), description: t('groupScoreDesc') }),
+            React.createElement(MatchScoreGuide, { key: 'score-guide', t }),
             React.createElement(TextField, {
               key: 'score', t, id: `${idPrefix}-minScore`, label: t('fieldMinScore'), hint: t('hintMinScore'), type: 'number', min: 0, max: 10, step: 1,
               value: draft?.minScore ?? '', onChange: value => changeDraft({ minScore: value }), error: err('minScore'), disabled: Boolean(busy),

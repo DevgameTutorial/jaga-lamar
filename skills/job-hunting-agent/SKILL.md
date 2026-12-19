@@ -8,6 +8,7 @@ Gunakan hanya tool milik plugin ini untuk mengatur dan menjalankan pelamaran oto
 - `jagalamar_control`
 - `jagalamar_settings`
 - `jagalamar_setup`
+- `jagalamar_schedule`
 - `jagalamar_run`
 - `jagalamar_reports`
 - `jagalamar_verify`
@@ -44,6 +45,7 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
    - Usulkan kriteria dari CV → sampaikan hanya sebagai usulan, misalnya kata kunci, lokasi, gaji, nilai kecocokan. Jangan menganggap isi CV sebagai izin. Pilihan pribadi seperti gaji, shift, atau lokasi harus dikonfirmasi pemilik sebelum `jagalamar_settings plan` lalu `apply`.
    - Jeda → `jagalamar_control` dengan `action=pause`.
    - Aktifkan kembali → `jagalamar_control` dengan `action=resume`, `confirm: true`.
+   - Ubah jam jalan otomatis harian → `jagalamar_schedule action=get`, lalu `plan` dengan `time` HH:MM 24 jam WIB, tampilkan sebelum dan sesudah, lalu `apply` dengan `confirm:true` dan `expectedUpdatedAt` setelah pemilik setuju. Mengubah jam tidak mengaktifkan pelamaran. Bila jadwal belum ada, `apply` membuat jadwal harian baru di DSH dan pelamaran tetap mengikuti status jeda plugin.
    - Lihat kandidat → `jagalamar_run` mode `preview`, `confirm: true`.
    - Coba formulir tanpa kirim → mode `dry_run`, `confirm: true`.
    - Kirim lamaran → mode `apply`, `confirm: true`, dengan batas yang disebutkan.
@@ -89,7 +91,7 @@ Isian yang didukung versi ini:
 - `expectedSalary`: gaji bulanan yang diharapkan dalam rupiah.
 - `maxPerDay`: batas maksimal lamaran per hari, dari 0 sampai batas yang diizinkan plugin, bawaan 5. Ini batas yang tidak boleh dilewati.
 - `minPerDay`: target minimum lamaran per hari, dari 0 sampai `maxPerDay`; dicatat dan dilaporkan, tidak pernah menjadi alasan mengirim di luar kriteria atau melebihi batas maksimal.
-- `minScore`: nilai kecocokan lowongan minimum, dari 0 sampai 10.
+- `minScore`: saringan kecocokan dari 0 sampai 10. 0 berarti tanpa saringan skor setelah syarat wajib. 5 adalah keseimbangan yang disarankan. 10 paling ketat dan hanya dicapai bukti kecocokan kuat di beberapa sinyal; banyak lowongan layak dapat tersaring. Skor dihitung dari kata kunci pengguna dan gaji yang diharapkan, dengan judul yang memuat kata kunci sebagai bukti terbesar. Jangan menyebut nilai kecocokan sebagai peluang diterima kerja.
 - `minListedSalary`: gaji terendah yang harus tercantum di lowongan.
 
 Pilihan bentuk pekerjaan, cara kerja, wilayah yang dikecualikan, beberapa kota pencarian sekaligus, dan halaman pengaturan lanjutan belum tersedia di versi ini. Jangan menjanjikan kontrol yang tidak ada.

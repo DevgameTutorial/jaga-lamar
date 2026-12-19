@@ -764,5 +764,78 @@ class DefaultsAndIndependenceTests(unittest.TestCase):
                 self.assertNotIn(token, text, f"{token} ditemukan di {path.name}")
 
 
+class GenericMatchScoreTests(unittest.TestCase):
+    """Skor 0–10 harus benar-benar berasal dari kata kunci milik pengguna."""
+
+    def _score(self, config, candidate):
+        with patch.object(bot, "CONFIG", config):
+            return bot.score_job(candidate)
+
+    def _config(self, selection=None, **overrides):
+        config = {
+            "keywords": ["perawat", "rawat inap", "kesehatan", "icu"],
+            "expected_salary": 6_000_000,
+            "selection": {
+                "hard_exclude": [], "stack_block": [], "min_listed_salary": 1_000_000,
+                "anon_company_penalty": 1, "tier_a": [], "tier_b": [], "office_classification": [],
+            },
+        }
+        config["selection"].update(selection or {})
+        config.update(overrides)
+        return config
+
+    def test_default_fresh_install_uses_balanced_score_five(self):
+        config = json.loads((ENGINE_DIR / "defaults" / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(config["selection"]["min_score"], 5)
+
+    def test_zero_means_no_score_filter_but_required_filters_still_apply(self):
+        config = self._config(selection={"hard_exclude": ["sales"], "min_listed_salary": 3_000_000})
+        score, why = self._score(config, {"title": "Staf Gudang", "company": "PT Uji", "classification": "Logistik", "text": ""})
+        self.assertEqual(score, 0)
+        self.assertEqual(why, "")
+        self.assertEqual(self._score(config, {"title": "Sales Lapangan", "company": "PT Uji"}), (-99, "buang:sales"))
+        self.assertEqual(self._score(config, {"title": "Perawat", "company": "PT Uji", "salary": "Rp 2 juta"}), (-99, "gaji-terlalu-kecil"))
+
+    def test_single_title_keyword_scores_six_and_salary_adds_two_not_ten(self):
+        config = self._config()
+        score, why = self._score(config, {"title": "Perawat Klinik", "company": "RS Uji", "salary": "Rp 8.000.000", "classification": "", "text": ""})
+        # Satu kecocokan judul memberi enam; gaji di atas harapan menambah dua.
+        self.assertEqual(score, 8)
+        self.assertIn("judul:perawat", why)
+        self.assertIn("gaji>=harapan", why)
+        without_salary, _ = self._score(config, {"title": "Perawat Klinik", "company": "RS Uji", "salary": "", "classification": "", "text": ""})
+        self.assertEqual(without_salary, 6)
+        self.assertGreaterEqual(without_salary, 5)
+        self.assertLess(without_salary, 10)
+
+    def test_score_ten_needs_strong_evidence_across_signals(self):
+        config = self._config()
+        candidate = {"title": "Perawat Rawat Inap", "company": "RS Uji", "classification": "Kesehatan", "text": "Tim ICU profesional", "salary": "Rp 8 juta"}
+        score, why = self._score(config, candidate)
+        self.assertEqual(score, 10)
+        for token in ("judul:perawat", "judul-lain", "kategori-cocok", "teks-cocok", "gaji>=harapan"):
+            self.assertIn(token, why)
+        title_only, _ = self._score(config, {"title": "Perawat Rawat Inap", "company": "RS Uji", "classification": "", "text": "", "salary": ""})
+        self.assertEqual(title_only, 7)
+        self.assertLess(title_only, 10)
+
+    def test_other_professions_use_their_own_keywords_not_title_tiers(self):
+        akuntan = self._config(keywords=["akuntan", "pajak", "rekonsiliasi"])
+        score, why = self._score(akuntan, {"title": "Akuntan Pajak", "company": "PT Uji", "salary": "Rp 7 juta", "text": "Rekonsiliasi bulanan"})
+        self.assertEqual(score, 10)
+        self.assertIn("judul:akuntan", why)
+        unrelated, _ = self._score(akuntan, {"title": "Perawat Klinik", "company": "RS Uji", "salary": "Rp 8 juta"})
+        self.assertLess(unrelated, 5)
+
+    def test_expected_salary_below_target_no_bonus_and_anonymous_penalized(self):
+        config = self._config()
+        low, why = self._score(config, {"title": "Perawat Klinik", "company": "RS Uji", "salary": "Rp 4 juta", "classification": "", "text": ""})
+        self.assertEqual(low, 6)
+        self.assertNotIn("gaji>=harapan", why)
+        anon, why = self._score(config, {"title": "Perawat Klinik", "company": "Pengiklan Anonim", "salary": "", "classification": "", "text": ""})
+        self.assertEqual(anon, 5)
+        self.assertIn("anonim", why)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

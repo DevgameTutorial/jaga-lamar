@@ -612,6 +612,9 @@ function planChanges(options, raw, patch) {
     if ((next.min_per_day ?? 0) !== value) changes.push({ field: 'minPerDay', before: next.min_per_day ?? 0, after: value })
     next.min_per_day = value
   }
+  if ((next.min_per_day ?? 0) > (next.max_per_day ?? 0)) {
+    throw invalid([{ field: 'minPerDay', message: `target minimum tidak boleh melebihi batas maksimal (${next.max_per_day ?? 0})` }])
+  }
   if (patch.minScore !== undefined) {
     const value = integerField('minScore', patch.minScore)
     if (value < 0 || value > 10) throw invalid([{ field: 'minScore', message: 'harus bilangan bulat 0 sampai 10' }])

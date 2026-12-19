@@ -34,6 +34,8 @@ Versi **1.0.0** adalah rilis lokal yang sudah berjalan sebagai satu plugin mandi
 
 **Data pengguna terpisah dan lokal.** Profil, surat, kriteria, riwayat, laporan, dan sesi browser tersimpan di folder data pengguna. Paket yang dibagikan hanya berisi kode dan contoh kosong, bukan CV, identitas, surat, atau riwayat lamaran milik pembuatnya.
 
+**Jam jalan dapat disesuaikan.** Setiap pengguna dapat memilih jam otomatis harian dalam WIB melalui Ringkasan atau tool `jagalamar_schedule`. Jadwal yang ada diperbarui untuk kemunculan berikutnya, atau jadwal harian baru dibuat bila belum ada. Mengubah jam tidak mengaktifkan pelamaran dan tidak mengirim lamaran.
+
 ## Apa yang harus disiapkan sebelum memasang
 
 Periksa daftar ini lebih dulu agar pemasangan tidak terhenti di tengah jalan.
@@ -106,11 +108,15 @@ Tab **Kriteria Lowongan** menyusun pertanyaan sesuai cara berpikir pencari kerja
 - Gaji bulanan yang diharapkan dan gaji minimum yang tercantum di lowongan.
 - Nilai kecocokan minimum dari 0 sampai 10.
 
-Tab **Batas Harian** menjelaskan dua angka sebelum Anda mengubahnya. **Batas maksimal** adalah aturan keras yang tidak boleh dilewati. Angka bawaan plugin 5 lamaran per hari dan pengguna dapat menurunkannya, termasuk ke 0 untuk menghentikan pengiriman. Pengiriman berhenti ketika jumlah terkirim hari itu mencapai batas. **Target minimum** adalah patokan yang dicatat dan dilaporkan. Bila hanya tersedia sedikit lowongan yang layak, sistem berhenti di bawah target dan menunjukkan kekurangannya tanpa menurunkan kriteria.
+Tab **Batas Harian** menjelaskan dua angka sebelum Anda mengubahnya. **Batas maksimal** adalah aturan keras dari 0 sampai batas plugin (bawaan 5) yang tidak boleh dilewati. Angka **0 berarti seluruh pengiriman baru dihentikan**, meskipun ada lowongan yang cocok. **Target minimum** adalah patokan laporan dari 0 sampai batas maksimal. Nilai target **0 berarti tanpa target minimum**: sistem tetap dapat mengirim lowongan yang benar-benar cocok sampai batas maksimal. Bila tidak ada lowongan yang cocok, tidak ada yang dikirim walaupun target lebih dari 0. Target tidak pernah memaksa pengiriman lowongan di luar kriteria.
 
 Contoh: batas maksimal 5 dan target minimum 3. Hari ini baru 2 lamaran terkirim, jadi Ringkasan menyebut kekurangan 1 dari target. Sisa sampai batas maksimal masih 3. Bila lowongan layak habis sebelum target tercapai, laporan menyebut kekurangannya dan tidak ada lamaran di luar kriteria yang dikirim untuk menutup angka.
 
 Semua perubahan di kedua tab masih berupa draf. Hanya isian yang berubah dikirim untuk ditinjau. Bila pengaturan berubah dari pihak lain setelah tinjauan dimulai, penyimpanan ditolak agar nilai baru tidak tertimpa.
+
+Validasi menolak angka negatif, pecahan, batas maksimal di atas batas plugin, target yang melebihi batas maksimal, dan penurunan batas maksimal yang menyisakan target lebih besar darinya. Draf halaman menurunkan target mengikuti batas maksimal saat Anda menurunkan batas tersebut.
+
+Tab Kriteria Lowongan juga memuat panduan tiga titik nilai kecocokan. **0** berarti tanpa saringan skor: lowongan yang lolos syarat wajib tetap boleh diproses meski skornya rendah. **5** adalah titik seimbang yang disarankan: umumnya kata kunci perlu muncul di judul, lalu kecocokan bidang, isi lowongan, atau gaji menambah nilai. **10** adalah saringan paling ketat: hanya lowongan dengan bukti kecocokan kuat di beberapa tanda yang lolos, sehingga banyak lowongan layak dapat dilewati. Nilai kecocokan bukan peluang diterima kerja. Skor dihitung dari kata kunci pencarian dan gaji yang Anda atur, dengan kecocokan judul sebagai bukti terbesar.
 
 ## Mengaktifkan dan mencoba tanpa mengirim
 
@@ -120,15 +126,17 @@ Untuk uji pertama, minta agen dengan kalimat konkret, misalnya: “Tampilkan pra
 
 Setelah Anda yakin, pengiriman dilakukan dengan perintah jelas yang menyebut batasnya, misalnya: “Kirim paling banyak 1 lamaran hari ini.” Mesin memakai sisa batas maksimal, mencegah duplikat, dan melaporkan jumlah terkirim sebelum serta sesudah proses. Untuk keputusan yang lebih lebar, berikan izin sesuai lingkup yang Anda inginkan; JagaLamar tidak menganggap satu persetujuan percobaan sebagai izin permanen untuk semua tindakan.
 
+**Mengatur jam jalan.** Di kartu jadwal pada Ringkasan, pilih jam 24 jam WIB lalu tekan **Tinjau jam baru** atau **Buat jadwal harian**. Dialog menunjukkan perubahan jam sebelum disimpan. Bila jadwal JagaLamar belum ada, plugin membuat jadwal harian di DSH dengan instruksi yang tetap menghormati status jeda. Bila jadwal sudah ada, waktunya diperbarui untuk kemunculan berikutnya. Anda juga dapat meminta agen: “Ubah jam otomatis JagaLamar menjadi 19.30 WIB” atau memakai tool `jagalamar_schedule`.
+
 Mau berhenti? Tekan **Jeda sekarang** atau minta agen “Jeda pelamaran JagaLamar sekarang.” Jeda bersifat melindungi. Bila mesin sedang di tengah pengiriman, ia berhenti di titik aman berikutnya. Jika tidak selesai dalam batas waktu bawaan 45 detik, proses dihentikan paksa dan hasilnya dilaporkan jujur. Lamaran yang sudah masuk tahap kirim terakhir mungkin sudah selesai, jadi periksa bukti daripada menganggap semuanya belum terkirim.
 
 ## Isi Ruang Kendali
 
 | Tab | Gunanya |
 |---|---|
-| **Ringkasan** | Status dijeda atau aktif, alasan, pengiriman hari ini, sisa batas, target, proses berjalan, jadwal DSH, laporan terbaru. Tombol jeda dan aktif kembali ada di sini. |
+| **Ringkasan** | Status dijeda atau aktif, alasan, pengiriman hari ini terhadap batas maksimal yang tersimpan dan berlaku, sisa sampai batas, target minimum, proses berjalan, pengatur jam jadwal DSH, laporan terbaru. Tombol jeda dan aktif kembali ada di sini. |
 | **Profil & Surat** | Panduan penggunaan AI, sunting profil, surat utama, hingga delapan varian, aturan judul, serta tinjau dan simpan. |
-| **Kriteria Lowongan** | Tiga kelompok pengaturan: lowongan yang dicari, gaji, dan penilaian kecocokan. Setiap isian memiliki penjelasan dan contoh. |
+| **Kriteria Lowongan** | Tiga kelompok pengaturan: lowongan yang dicari, gaji, dan penilaian kecocokan. Panduan nilai kecocokan menjelaskan arti 0, 5, dan 10. Setiap isian memiliki penjelasan dan contoh. |
 | **Batas Harian** | Perbedaan batas maksimal dan target minimum, dua isian angka dengan tombol naik-turun, contoh perhitungan, dan catatan cadangan. |
 | **Laporan** | Daftar laporan lokal. Ringkasan Markdown dapat dibaca di halaman; berkas Excel dan Word dibuka melalui agen sebagai kartu berkas. |
 
@@ -160,7 +168,7 @@ Beberapa hal sengaja belum diklaim sebagai fitur:
 - Halaman belum memiliki tombol unggah CV yang langsung memanggil AI. Jalur yang sudah berjalan adalah agen membaca CV melalui percakapan DSH lalu menyimpan draf dengan `jagalamar_setup`; Anda menyuntingnya di Profil & Surat.
 - Login, OTP, dan tantangan keamanan JobStreet tidak diotomatiskan. Pengguna harus masuk sekali secara manual.
 - Halaman JobStreet dapat berubah. Bila tombol, kartu lowongan, atau pertanyaan formulir berubah, sebagian lowongan bisa dilewati atau gagal. Pertanyaan tak dikenal tidak dijawab dengan tebakan.
-- Rencana tugas berulang diatur melalui jadwal DSH. Plugin tidak membuat jadwal secara diam-diam. Penggunaan di luar Windows dan penggunaan oleh banyak akun sekaligus pada satu profil belum diuji.
+- Jam jadwal harian diatur dari Ringkasan atau tool jadwal. Plugin tidak membuat atau memindahkan jadwal tanpa tinjauan dan konfirmasi pengguna. Penggunaan di luar Windows dan penggunaan oleh banyak akun sekaligus pada satu profil belum diuji.
 - Pemulihan pengaturan otomatis dari halaman dan riwayat rinci per lowongan belum tersedia.
 
 ## Jika mengalami kendala

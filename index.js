@@ -14,6 +14,7 @@ import {
   PROFILE_FIELDS, LETTER_PLACEHOLDERS, control, getStatus, normalizeConfig, reports, runAutomation, settings, setup, skillFilePath, verifySite,
 } from './src/core.js'
 import { registerUiRoutes } from './src/ui-api.js'
+import { applySchedule, getSchedule, planSchedule } from './src/schedule.js'
 
 export const name = 'jagalamar'
 export const inject = ['tools', 'skills', 'webServer']
@@ -166,11 +167,36 @@ export function createTools(options, logger) {
     execute: toolResult(async (args, exec) => verifySite(options, args, exec.signal), logger, 'jagalamar_verify'),
   }
 
-  return [statusTool, controlTool, settingsTool, setupTool, runTool, reportsTool, verifyTool]
+  const scheduleTool = {
+    name: 'jagalamar_schedule',
+    description: 'Membaca atau mengubah jam jadwal harian JagaLamar melalui layanan jadwal DeepSeek Harness. action=get menampilkan jadwal dan waktu berikutnya. action=plan memeriksa usulan jam HH:MM 24 jam WIB tanpa mengubah jadwal. action=apply dengan confirm:true dan expectedUpdatedAt menyimpan jam baru untuk jadwal harian yang ada, atau membuat jadwal harian bila belum ada. Mengubah jadwal tidak mengaktifkan pelamaran dan tidak mengirim lamaran. Bila belum ada jadwal, jadwal baru memakai target sesi baru dan instruksi aman yang menghormati status jeda plugin.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['get', 'plan', 'apply'] },
+        confirm: { type: 'boolean', description: 'Wajib true hanya untuk action=apply.' },
+        time: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: 'Jam harian 24 jam HH:MM dalam WIB, misalnya 05:30 atau 19:45.' },
+        expectedUpdatedAt: { type: 'string', nullable: true, description: 'Nilai dari action=plan; apply ditolak bila jadwal berubah lebih dulu.' },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+    output: TEXT_OUTPUT,
+    timeoutMs: options.statusTimeoutMs + 5000,
+    execute: toolResult(async args => {
+      if (args.action === 'get') return getSchedule(options.scheduleProvider)
+      if (args.action === 'plan') return planSchedule(options.scheduleProvider, { time: args.time })
+      if (args.action === 'apply') return applySchedule(options.scheduleProvider, { time: args.time, confirm: args.confirm === true, expectedUpdatedAt: args.expectedUpdatedAt })
+      throw new JagaLamarError('INVALID_SCHEDULE_ACTION', 'Gunakan action "get", "plan", atau "apply".')
+    }, logger, 'jagalamar_schedule'),
+  }
+
+  return [statusTool, controlTool, settingsTool, setupTool, scheduleTool, runTool, reportsTool, verifyTool]
 }
 
 export function apply(ctx, rawConfig = {}) {
-  const options = normalizeConfig(rawConfig)
+  const scheduleProvider = () => ctx.get?.('schedule')
+  const options = { ...normalizeConfig(rawConfig), scheduleProvider }
   const tools = createTools(options, ctx.logger)
   for (const tool of tools) ctx.tools.register(tool)
 
@@ -189,23 +215,12 @@ export function apply(ctx, rawConfig = {}) {
   })
 
   async function readSchedule() {
-    const schedule = ctx.get?.('schedule')
-    if (!schedule || typeof schedule.catalog !== 'function') return null
-    const rows = await schedule.catalog()
-    if (!Array.isArray(rows)) return null
-    const row = rows.find(item => typeof item?.title === 'string' && item.title.toLowerCase().includes('jagalamar'))
-    if (!row) return null
-    return {
-      id: row.id,
-      title: row.title,
-      status: row.status ?? null,
-      scheduledAt: row.scheduledAt ?? null,
-      scheduledAtLocal: row.scheduledAtLocal ?? null,
-    }
+    const snapshot = await getSchedule(scheduleProvider)
+    return snapshot.available ? snapshot.schedule : null
   }
 
   if (typeof ctx.effect === 'function') {
-    ctx.effect(() => registerUiRoutes(ctx, options, { readSchedule }), 'jagalamar: Ruang Kendali routes')
+    ctx.effect(() => registerUiRoutes(ctx, options, { readSchedule, scheduleProvider }), 'jagalamar: Ruang Kendali routes')
   }
   ctx.logger?.info?.(`[jagalamar] ${PLUGIN_NAME} ${PLUGIN_VERSION}: registered ${tools.map(tool => tool.name).join(', ')} and skill ${SKILL_DISPLAY_NAME} (${SKILL_ID}); gate=${options.stateDir}`)
 }

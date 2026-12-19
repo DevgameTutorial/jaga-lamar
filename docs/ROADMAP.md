@@ -10,6 +10,8 @@ Versi plugin dibekukan pada **1.0.0** sampai pemilik meminta perubahannya. Isi p
 - [x] Enam tool lama dipertahankan dan `jagalamar_setup` ditambahkan untuk profil, varian surat, serta aturan judul. Semuanya memakai layanan inti yang sama dengan Ruang Kendali.
 - [x] Tab Profil & Surat: sunting profil, isi surat utama dan hingga delapan varian, tambah aturan kata kunci judul, tinjau, simpan atomik dengan cadangan dan riwayat, tolak revisi basi.
 - [x] `npm run setup` membuat lingkungan Python terisolasi, memasang Playwright, python-docx, openpyxl, dan Chromium. Login JobStreet tetap manual.
+- [x] Jam jalan otomatis harian dapat diatur dari Ringkasan atau `jagalamar_schedule`; jadwal berulang yang ada dibaca dan diperbarui menjadi jadwal harian pilihan pengguna.
+- [x] Nilai kecocokan umum 0–10 memakai kata kunci pengguna dan nilai bawaan baru 5; validasi batas minimum/maksimal dan perilaku batas 0 diuji.
 - [x] Teks halaman, README, keamanan, arsitektur, dan changelog menjelaskan bahwa Bladebro dan DonSeTch adalah alat MCP opsional di luar mesin.
 - [x] Tes JavaScript mencakup status mandiri, pengaturan, validasi dan penyimpanan profil/surat, penolakan tinjauan basi, ketiadaan data pribadi dalam defaults, serta regresi tool, HTTP, dan mesin tiruan.
 - [x] Dua puluh satu tes Python mesin asli memakai browser tiruan: gate fail-safe, jeda saat berjalan, batas percobaan uji tanpa kirim, larangan menekan kirim, renderer surat, scoring, laporan Excel/Word, dan verifikasi situs tiruan.

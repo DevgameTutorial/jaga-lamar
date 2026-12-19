@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 import { apply } from '../index.js'
 import { buildUiRoutes, UI_CLIENT_VALUE, UI_ORIGIN_HEADER, UI_API_PREFIX } from '../src/ui-api.js'
+import { applySchedule, getSchedule, planSchedule, SCHEDULE_PROMPT, SCHEDULE_TITLE } from '../src/schedule.js'
 import {
   JagaLamarError, SKILL_ID, setup, control, getStatus, normalizeConfig, readPluginState, readRunLock, reports, runAutomation, settings, verifySite,
 } from '../src/core.js'
@@ -42,7 +43,7 @@ async function expectCode(promise, code) {
   })
 }
 
-test('registers seven unique Host tools and the kebab-case runtime skill', async () => {
+test('registers eight unique Host tools and the kebab-case runtime skill', async () => {
   const env = workspace()
   try {
     const tools = new Map()
@@ -57,7 +58,7 @@ test('registers seven unique Host tools and the kebab-case runtime skill', async
       logger: { info() {}, warn() {} },
     }
     apply(ctx, { engineDir: env.engineDir, stateDir: env.stateDir })
-    assert.deepEqual([...tools.keys()].sort(), ['jagalamar_control', 'jagalamar_reports', 'jagalamar_run', 'jagalamar_settings', 'jagalamar_setup', 'jagalamar_status', 'jagalamar_verify'])
+    assert.deepEqual([...tools.keys()].sort(), ['jagalamar_control', 'jagalamar_reports', 'jagalamar_run', 'jagalamar_schedule', 'jagalamar_settings', 'jagalamar_setup', 'jagalamar_status', 'jagalamar_verify'])
     assert.equal(skills.length, 1)
     assert.equal(skills[0].name, SKILL_ID)
     assert.equal(skills[0].name, skills[0].name.toLowerCase())
@@ -65,7 +66,7 @@ test('registers seven unique Host tools and the kebab-case runtime skill', async
     assert.match(skills[0].content, /jagalamar_run/)
     assert.match(skills[0].content, /jagalamar_reports/)
     assert.equal(skills[0].invocation.modelInvocable, true)
-    assert.equal(routes.length, 10)
+    assert.equal(routes.length, 13)
     assert.ok(routes.every(route => route.auth === 'required' && route.kind === 'exact'))
     assert.ok(routes.some(route => route.path === `${UI_API_PREFIX}/status`))
     const status = await tools.get('jagalamar_status').execute({}, {})
@@ -605,5 +606,122 @@ test('mesin yang dipaketkan tidak memakai jalur atau kendali jobstreet-auto dan 
   for (const name of ['config.json', 'letters.json', 'profile.json']) {
     const source = readFileSync(path.join(defaults, name), 'utf8')
     assert.doesNotMatch(source, /Hafizh|Alviansyah|Bazcorp|Griya Bukit|089614|jobstreet-auto/i, `${name} membawa data pribadi`)
+  }
+})
+
+test('jadwal harian fleksibel: validasi jam, perlindungan revisi, dan jadwal baru tidak mengaktifkan plugin', async () => {
+  const stateDir = mkdtempSync(path.join(os.tmpdir(), 'jagalamar-schedule-'))
+  const calls = { edit: [], create: [] }
+  let entry = { id: 'sched-1', kind: 'daily', title: SCHEDULE_TITLE, prompt: SCHEDULE_PROMPT, time: '05:00', timeZone: 'Asia/Jakarta', status: 'active', scheduledAt: '2026-12-20T22:00:00.000Z', updatedAt: 'rev-1' }
+  const fake = {
+    async catalog() { return entry ? [entry] : [] },
+    async edit(request) {
+      calls.edit.push(request)
+      if (request.expectedUpdatedAt !== entry.updatedAt) return { code: 'schedule_conflict' }
+      entry = { ...entry, time: request.patch.timing.daily.time, timeZone: request.patch.timing.daily.time_zone, updatedAt: 'rev-2', scheduledAt: '2026-12-20T12:30:00.000Z' }
+      return entry
+    },
+    async create(request) {
+      calls.create.push(request)
+      entry = { id: 'sched-baru', ...request, time: request.timing.daily.time, timeZone: request.timing.daily.time_zone, status: 'active', scheduledAt: '2026-12-20T22:00:00.000Z', updatedAt: 'rev-1' }
+      return entry
+    },
+  }
+  try {
+    const recurring = await getSchedule({ async catalog() { return [{ ...entry, kind: 'rrule', time: undefined, timeZone: undefined, rrule: 'DTSTART;TZID=Asia/Jakarta:20261220T050000\nRRULE:FREQ=DAILY' }] } })
+    assert.equal(recurring.schedule.kind, 'rrule')
+    assert.equal(recurring.schedule.time, '05:00')
+    assert.equal(recurring.schedule.timeZone, 'Asia/Jakarta')
+    const initial = await getSchedule(fake)
+    assert.equal(initial.installed, true)
+    assert.equal(initial.schedule.time, '05:00')
+    assert.equal(initial.schedule.timeZone, 'Asia/Jakarta')
+    await expectCode(planSchedule(fake, { time: '25:00' }), 'INVALID_SCHEDULE_TIME')
+    await expectCode(planSchedule(fake, { time: '5:30' }), 'INVALID_SCHEDULE_TIME')
+    const unchanged = await planSchedule(fake, { time: '05:00' })
+    assert.equal(unchanged.changed, false)
+    const plan = await planSchedule(fake, { time: '19:30' })
+    assert.equal(plan.changed, true)
+    assert.equal(plan.before.time, '05:00')
+    assert.equal(plan.proposed.time, '19:30')
+    assert.equal(plan.expectedUpdatedAt, 'rev-1')
+    await expectCode(applySchedule(fake, { time: '19:30', expectedUpdatedAt: 'rev-1' }), 'CONFIRMATION_REQUIRED')
+    await expectCode(applySchedule(fake, { time: '19:30', confirm: true, expectedUpdatedAt: 'rev-lama' }), 'SCHEDULE_STALE')
+    const saved = await applySchedule(fake, { time: '19:30', confirm: true, expectedUpdatedAt: plan.expectedUpdatedAt })
+    assert.equal(saved.applied, true)
+    assert.equal(saved.schedule.time, '19:30')
+    assert.equal(calls.edit.length, 1)
+    assert.deepEqual(calls.edit[0].patch.timing, { kind: 'daily', daily: { time: '19:30', time_zone: 'Asia/Jakarta' } })
+    assert.equal(calls.edit[0].expectedUpdatedAt, 'rev-1')
+    // Mengatur jadwal tidak menulis state jeda atau mengaktifkan pelamaran.
+    assert.equal(existsSync(path.join(stateDir, 'state.json')), false)
+    entry = null
+    assert.equal((await getSchedule(fake)).installed, false)
+    const createPlan = await planSchedule(fake, { time: '06:15' })
+    assert.equal(createPlan.action, 'create')
+    assert.equal(createPlan.expectedUpdatedAt, null)
+    const created = await applySchedule(fake, { time: '06:15', confirm: true, expectedUpdatedAt: null })
+    assert.equal(created.applied, true)
+    assert.equal(calls.create.length, 1)
+    assert.equal(calls.create[0].title, SCHEDULE_TITLE)
+    assert.equal(calls.create[0].timing.kind, 'daily')
+    assert.equal(calls.create[0].timing.daily.time, '06:15')
+    assert.equal(calls.create[0].timing.daily.time_zone, 'Asia/Jakarta')
+    assert.equal(calls.create[0].target.kind, 'new')
+    assert.match(calls.create[0].prompt, /dijeda/)
+    assert.equal(existsSync(path.join(stateDir, 'state.json')), false)
+  } finally {
+    rmSync(stateDir, { recursive: true, force: true })
+  }
+})
+
+test('validasi batas minimum dan maksimal konsisten; batas maksimal 0 menghentikan pengiriman', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'jagalamar-limits-'))
+  try {
+    const stateDir = path.join(root, 'data')
+    const options = normalizeConfig({ stateDir, pythonExecutable: 'python' })
+    await getStatus(options)
+    await expectCode(settings(options, { action: 'plan', maxPerDay: 6 }), 'POLICY_CEILING')
+    await expectCode(settings(options, { action: 'plan', maxPerDay: -1 }), 'SETTINGS_INVALID')
+    await expectCode(settings(options, { action: 'plan', maxPerDay: 2, minPerDay: 3 }), 'SETTINGS_INVALID')
+    await expectCode(settings(options, { action: 'plan', minPerDay: 1.5 }), 'SETTINGS_INVALID')
+    await expectCode(settings(options, { action: 'plan', minPerDay: -1 }), 'SETTINGS_INVALID')
+    const planned = await settings(options, { action: 'plan', maxPerDay: 2, minPerDay: 2 })
+    const saved = await settings(options, { action: 'apply', confirm: true, expectedRevision: planned.revision, maxPerDay: 2, minPerDay: 2 })
+    assert.equal(saved.applied, true)
+    let status = await getStatus(options)
+    assert.equal(status.effectiveQuota.sentToday, 0)
+    assert.equal(status.effectiveQuota.maxPerDay, 2)
+    assert.equal(status.effectiveQuota.remaining, 2)
+    assert.equal(status.effectiveQuota.targetMinPerDay, 2)
+    assert.equal(status.effectiveQuota.shortfall, 2)
+    // Menurunkan batas maksimal saja di bawah target minimum yang tersimpan harus ditolak, bukan meninggalkan nilai tidak konsisten.
+    await expectCode(settings(options, { action: 'plan', maxPerDay: 0 }), 'SETTINGS_INVALID')
+    // UI mengirim kedua isian saat batas diturunkan: target ikut diturunkan ke 0.
+    const zero = await settings(options, { action: 'plan', maxPerDay: 0, minPerDay: 0 })
+    const appliedZero = await settings(options, { action: 'apply', confirm: true, expectedRevision: zero.revision, maxPerDay: 0, minPerDay: 0 })
+    assert.equal(appliedZero.applied, true)
+    status = await getStatus(options)
+    assert.equal(status.effectiveQuota.maxPerDay, 0)
+    assert.equal(status.effectiveQuota.remaining, 0)
+    assert.equal(status.effectiveQuota.targetMinPerDay, 0)
+    assert.equal(status.effectiveQuota.targetReached, true)
+    const init = await setup(options, { action: 'get' })
+    const profile = { ...init.profile, nama: 'Contoh Uji Batas' }
+    const setupPlan = await setup(options, { action: 'plan', profile })
+    await setup(options, { action: 'apply', profile, confirm: true, expectedRevision: setupPlan.revision })
+    await control(options, { action: 'resume', confirm: true })
+    await expectCode(runAutomation(options, { mode: 'apply', confirm: true, limit: 1 }), 'QUOTA_FULL')
+    assert.equal((await getStatus(options)).effectiveQuota.sentToday, 0)
+    // Target minimum 0 kembali: batas 2 boleh dipakai, tetapi bukan perintah untuk memaksa mengirim.
+    const open = await settings(options, { action: 'plan', maxPerDay: 2, minPerDay: 0 })
+    await settings(options, { action: 'apply', confirm: true, expectedRevision: open.revision, maxPerDay: 2, minPerDay: 0 })
+    status = await getStatus(options)
+    assert.equal(status.effectiveQuota.maxPerDay, 2)
+    assert.equal(status.effectiveQuota.targetMinPerDay, 0)
+    assert.equal(status.effectiveQuota.shortfall, 0)
+    assert.equal(status.effectiveQuota.sentToday, 0)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })
