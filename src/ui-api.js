@@ -11,14 +11,14 @@
  */
 
 import {
-  JagaLamarError, PLUGIN_VERSION, control, getStatus, reports, settings,
+  JagaLamarError, PLUGIN_VERSION, control, getStatus, reports, settings, setup,
 } from './core.js'
 
 export const UI_ORIGIN_HEADER = 'x-jagalamar-client'
 export const UI_CLIENT_VALUE = 'ruang-kendali-v1'
 export const UI_API_PREFIX = '/jagalamar/api'
 
-const BODY_LIMIT = 64 * 1024
+const BODY_LIMIT = 128 * 1024
 const EDITABLE_FIELDS = ['keywords', 'areas', 'areaSearchCenters', 'expectedSalary', 'maxPerDay', 'minPerDay', 'minScore', 'minListedSalary']
 const STATUS_BY_CODE = {
   CONFIRMATION_REQUIRED: 403,
@@ -29,6 +29,10 @@ const STATUS_BY_CODE = {
   POLICY_CEILING: 400,
   SETTINGS_INVALID: 400,
   SETTINGS_STALE: 409,
+  SETUP_INVALID: 400,
+  SETUP_STALE: 409,
+  SETUP_REQUIRED: 409,
+  INVALID_SETUP_ACTION: 400,
   INVALID_LIMIT: 400,
   INVALID_DATE: 400,
   INVALID_ARGUMENTS: 400,
@@ -203,6 +207,21 @@ export function buildUiRoutes(options, { origin, readSchedule }) {
         action,
         confirm: body.confirm === true,
         reason: typeof body.reason === 'string' ? body.reason.slice(0, 240) : undefined,
+      })
+    }),
+    route('/setup', ['GET'], async () => setup(options, { action: 'get' })),
+    route('/setup/plan', ['POST'], async ({ body }) => setup(options, {
+      action: 'plan',
+      ...(body.profile === undefined ? {} : { profile: body.profile }),
+      ...(body.letters === undefined ? {} : { letters: body.letters }),
+    })),
+    route('/setup/apply', ['POST'], async ({ body }) => {
+      if (body.confirm !== true) throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Menyimpan profil atau surat memerlukan konfirmasi eksplisit dari pemilik.')
+      if (typeof body.expectedRevision !== 'string' || body.expectedRevision.length === 0) throw new JagaLamarError('SETUP_STALE', 'Tinjau ulang profil dan surat sebelum menyimpan; revisi tidak disertakan.')
+      return setup(options, {
+        action: 'apply', confirm: true, expectedRevision: body.expectedRevision,
+        ...(body.profile === undefined ? {} : { profile: body.profile }),
+        ...(body.letters === undefined ? {} : { letters: body.letters }),
       })
     }),
     route('/reports', ['GET'], async ({ url }) => {

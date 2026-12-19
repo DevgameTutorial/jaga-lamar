@@ -1,28 +1,32 @@
 # Keamanan dan penggunaan yang aman
 
-JagaLamar dapat mengirim lamaran nyata di JobStreet. Perlakukan `jagalamar_run` dengan `mode: "apply"` dan `jagalamar_control` dengan `action: "resume"` sebagai tindakan berdampak besar.
+JagaLamar dapat mengirim lamaran nyata di JobStreet. Perlakukan `jagalamar_run` mode `apply`, `jagalamar_control` action `resume`, dan setiap perubahan kriteria atau templat sebagai tindakan yang memerlukan persetujuan pemilik.
 
 ## Keadaan bawaan
 
-- Folder status plugin yang baru dianggap dijeda.
-- Berkas status dan jadwal Windows otomasi lama tidak diubah plugin. Aplikasi hanya dijalankan setelah otomasi lama benar-benar berhenti: status lama dijeda, jadwal lama dimatikan, dan tidak ada program lama berjalan.
-- Setiap proses membuka browser nyata dan wajib memakai `confirm: true`.
-- Mode `apply` dibatasi sisa batas maksimal harian dan batas tertinggi yang diizinkan plugin.
-- Penyimpanan pengaturan bersifat atomik, membuat cadangan, dan tidak pernah mengaktifkan pelamaran otomatis.
-- Halaman Ruang Kendali tidak memiliki tombol menjalankan atau mengirim lamaran. Tombol jeda bersifat melindungi. Pengaktifan kembali dan penyimpanan pengaturan masing-masing memakai dialog konfirmasi.
+- Folder data baru dianggap dijeda. Berkas status hilang, rusak, atau bukan boolean aman selalu dijeda.
+- Pemasangan tidak menyentuh otomasi atau jadwal lain di luar plugin. Semua pemeriksaan dan status milik mesin JagaLamar sendiri di folder datanya.
+- Setiap mode proses membuka browser nyata dan wajib `confirm: true`. `dry_run` berhenti di halaman tinjauan; `apply` dibatasi sisa batas maksimal harian.
+- Mode selain pratinjau memerlukan profil bernama dan surat utama. Surat dirender dari data pengguna, bukan dari teks pribadi yang ditanam di paket.
+- Penyimpanan kriteria, profil, dan surat bersifat atomik, membuat cadangan, dan tidak pernah mengaktifkan pelamaran.
+- Ruang Kendali tidak memiliki tombol menjalankan atau mengirim. Jeda bersifat melindungi. Pengaktifan dan setiap penyimpanan memiliki dialog konfirmasi serta penjaga revisi.
+
+## Data pribadi dan CV
+
+CV, profil, dan surat adalah data pribadi. Isinya berada di folder data lokal pengguna dan tidak dikirim ke server milik plugin. Ketika pengguna meminta agen membaca CV, isinya diproses oleh penyedia model melalui koneksi DeepSeek Harness yang sudah aktif. Plugin tidak meminta kunci API tambahan dan tidak boleh mengirim CV tanpa permintaan tersebut. Jangan menaruh identitas, CV, surat, cookie, atau laporan nyata di repositori atau tes; gunakan data sintetis.
+
+AI hanya membuat draf awal atau revisi. Fakta yang tidak ada di sumber harus kosong, bukan dikarang. Draf AI belum berlaku sampai disimpan melalui `jagalamar_setup apply` dengan `confirm: true` atau disunting pengguna di Ruang Kendali. Suntingan pengguna tidak ditimpa tanpa persetujuan. Isi surat tidak dieksekusi dan tidak boleh memuat script; hanya tempat isian yang dikenali yang diganti saat mengirim.
 
 ## Route halaman
 
-Halaman memanggil `/jagalamar/api/` melalui jalur web DSH yang sudah terautentikasi. Setiap route menyatakan `auth: "required"` dan memastikan Peer yang masuk adalah pemilik. Permintaan harus membawa `x-jagalamar-client: ruang-kendali-v1`, Origin yang cocok bila diberikan, dan metadata `Sec-Fetch-Site` yang bukan lintas situs. Route POST mewajibkan `application/json` dengan badan paling banyak 64 KiB. Route hanya menerima tindakan dan isian yang diizinkan, lalu memanggil fungsi layanan yang sama dengan tool agen.
+Halaman memanggil `/jagalamar/api/` melalui jalur web DSH yang terautentikasi. Setiap route memakai `auth: "required"`, memeriksa Peer pemilik, header `x-jagalamar-client: ruang-kendali-v1`, Origin yang cocok bila diberikan, dan metadata `Sec-Fetch-Site` yang bukan lintas situs. POST wajib `application/json` dengan badan paling banyak 128 KiB. Route hanya menerima isian yang didaftarkan lalu memanggil fungsi layanan yang sama dengan tool.
 
-Penyimpanan pengaturan memakai pemeriksaan revisi. Rencana tinjauan mengembalikan revisi SHA-256 dari pengaturan aktif yang sudah diurai. Halaman hanya mengirim isian yang berbeda dari acuannya beserta revisi tersebut. Bila revisi tidak cocok, layanan mengembalikan `SETTINGS_STALE` sebelum membuat cadangan atau menulis, sehingga dialog lama tidak dapat memulihkan nilai yang sudah diubah. Tool agen boleh tidak menyertakan revisi dan akan memeriksa terhadap pengaturan terbaru; bila menyertakan `expectedRevision`, perlindungannya sama.
+Pengaturan dan setup memakai revisi SHA-256. Halaman mengirim isian yang berbeda beserta revisi tinjauan. Bila berkas berubah setelah tinjauan, layanan menolak dengan `SETTINGS_STALE` atau `SETUP_STALE` sebelum menulis. Tool agen dapat memberi `expectedRevision` agar mendapat pemeriksaan yang sama.
 
-Header khusus adalah perlindungan permintaan lintas situs, bukan faktor autentikasi. Autentikasi tetap menjadi tanggung jawab DSH. Skrip same-origin yang sudah berjalan di halaman pemilik memiliki kewenangan yang sama dengan halaman Ruang Kendali. Karena itu, tinjau plugin klien pihak ketiga dengan batas kepercayaan tersebut.
+## Browser dan mesin
+
+Hanya proses Python milik paket yang dijalankan dengan mode yang diizinkan. Node pemegang `run.lock` adalah satu-satunya penulis status. Mesin hanya membaca status jeda serta menulis log, laporan, dan cache detail di folder data plugin. Profil browser berada di folder data plugin atau lokasi yang dipilih pemilik; kredensial login dan cookie tidak pernah disimpan repositori. Penghentian paksa setelah batas waktu dapat terjadi setelah lamaran memasuki tahap akhir; periksa bukti dan jangan mengklaim nol terkirim tanpa bukti.
 
 ## Melaporkan masalah
 
-Jangan membuka masalah publik berisi cookie, kredensial akun, pengaturan pribadi, riwayat lamaran, log, atau tangkapan layar akun nyata yang sedang masuk. Sampai alamat pelaporan pribadi tersedia, bagikan hanya reproduksi bersih yang dibuat dengan `test/fixtures/fake-engine`. Tangkapan layar halaman nyata dapat memuat sidebar pribadi lain; potong atau gambar ulang dari data contoh sebelum dibagikan.
-
-## Cakupan
-
-Repositori plugin tidak pernah menyimpan profil browser atau sesi JobStreet. Plugin memanggil aplikasi lokal yang sudah ada. Keamanan aplikasi itu, Playwright, Chrome, Windows Task Scheduler, dan akun JobStreet tetap menjadi tanggung jawab pemiliknya masing-masing.
+Jangan membuka masalah publik berisi cookie, kredensial, pengaturan pribadi, riwayat, log nyata, atau tangkapan layar akun yang sedang masuk. Gunakan reproduksi dengan data sintetis atau mesin tiruan. Keamanan JobStreet, Chrome, Playwright, dan akun tetap menjadi tanggung jawab pemiliknya.

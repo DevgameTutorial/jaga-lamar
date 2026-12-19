@@ -1,50 +1,32 @@
-# Arsitektur JagaLamar
+# Arsitektur JagaLamar mandiri
 
-JagaLamar menghubungkan satu profil DeepSeek Harness ke satu salinan lokal `jobstreet-auto`. Plugin menambahkan lapisan pemeriksaan, enam tool untuk agen, dan halaman Ruang Kendali di sekitar aplikasi yang sudah menjadi pelaksana teknis.
+JagaLamar adalah satu paket plugin DeepSeek Harness dengan mesin pelaksana sendiri di `runtime/engine/`. Pemasangan tidak lagi membaca kode, konfigurasi, atau status dari `jobstreet-auto`. Data pengguna berada di folder data plugin (`~/.jagalamar` secara bawaan), bukan di folder paket.
 
 | Bagian | Lokasi | Tanggung jawab |
 |---|---|---|
-| Pendaftaran plugin | `cordis.patch.yml` | Memasang plugin Host `jagalamar` sebagai `dsh-jagalamar`. |
-| Plugin Host | `index.js` | Mendaftarkan enam tool, panduan runtime, jadwal otomatis DSH bila tersedia, dan route halaman yang terautentikasi. |
-| Operasi layanan | `src/core.js` | Menyimpan status jeda, memeriksa draf dan pengaturan, membatasi pengiriman, mengunci proses, mencatat log, membaca laporan, memeriksa bukti, dan memanggil penghubung Python. |
-| Penghubung | `runtime/jagamalar_bridge.py` | Membaca status aplikasi tanpa browser, lalu menjalankan aplikasi dengan mode yang diizinkan setelah memastikan otomasi lama sudah berhenti. Memeriksa status jeda plugin di titik aman aplikasi. |
-| Panduan | `skills/job-hunting-agent/SKILL.md` | Mengatur kapan tool dipakai, izin apa yang harus diminta, dan cara melaporkan bukti. Identifier runtime DSH: `job-hunting-agent`. |
-| Route halaman | `src/ui-api.js` | Menyediakan operasi GET/POST terbatas untuk halaman Ruang Kendali dan menerjemahkan kesalahan. Memanggil `src/core.js`, bukan salinan aturan kedua. |
-| Halaman Ruang Kendali | `client.js` | JavaScript biasa yang dimuat DSH. Mendaftarkan sidebar dan halaman utama, menampilkan empat tab berbahasa Indonesia, dan memanggil `/jagalamar/api/`. |
+| Plugin Host | `index.js` | Mendaftarkan tujuh tool, panduan runtime, jadwal DSH bila tersedia, dan route halaman terautentikasi. |
+| Layanan inti | `src/core.js` | Status jeda, pengaturan atomik, profil dan surat, batas pengiriman, kunci proses, log, laporan, pemeriksaan, dan pemanggilan mesin. |
+| Route halaman | `src/ui-api.js` | GET/POST terbatas untuk Ruang Kendali; memanggil fungsi yang sama dengan tool. |
+| Halaman | `client.js` | Lima tab: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, Laporan. |
+| Panduan | `skills/job-hunting-agent/SKILL.md` | Mengatur alur agen, termasuk membaca CV menjadi draf terverifikasi. |
+| Mesin Python | `runtime/engine/bot.py` | Mencari lowongan, menilai, mengisi formulir, mengirim sesuai batas, mencatat log dan ringkasan. |
+| Surat | `runtime/engine/letters.py` | Merender `letters.json` dengan nilai `profile.json` dan nama posisi/perusahaan. Tidak memuat identitas pribadi. |
+| Laporan | `runtime/engine/report.py` | Membuat Excel dan Word dari log terkirim dan cache detail. |
+| Pemeriksaan | `runtime/engine/verify.py` | Membaca riwayat situs untuk membandingkan judul terkirim hari ini tanpa mengirim. |
+| Pemasang | `scripts/setup.mjs` | Satu perintah yang membuat lingkungan Python terisolasi dan memasang kebutuhan mesin. |
 
-## Batas kepercayaan
+## Berkas data pengguna
 
-1. **Model ke tool plugin.** Panduan meminta izin eksplisit. Tool juga mewajibkan `confirm: true` untuk mode browser, aktif kembali, dan penyimpanan pengaturan. Plugin tidak dapat membaca isi percakapan untuk menyimpulkan izin; model wajib meminta lebih dulu lalu menyertakan konfirmasi eksplisit.
-2. **Plugin ke aplikasi.** Jadwal Windows lama dan berkas statusnya tidak diubah plugin. Penghubung memastikan status lama dijeda, jadwal lama dimatikan, dan tidak ada proses lama berjalan. Baru setelah itu ia memakai status jeda plugin di titik aman aplikasi. Jeda dapat menghentikan proses di titik aman; setelah batas waktu 45 detik, program beserta turunannya dihentikan paksa dan hasilnya dilaporkan apa adanya.
-3. **Browser ke plugin.** Setiap route meminta Peer pemilik DSH. Route juga memeriksa header `x-jagalamar-client`, Origin bila diberikan, dan metadata permintaan yang tidak lintas situs. Pemeriksaan ini melengkapi autentikasi DSH dan menolak formulir dari situs lain.
-4. **Plugin ke repositori.** Repositori tidak memuat konfigurasi akun, identitas asli, log, laporan, cadangan, profil browser, cookie, atau status plugin. Berkas saat berjalan berada di `~/.jagalamar` secara bawaan dan diabaikan Git serta paket npm.
+Di `stateDir` (bawaan `~/.jagalamar`): `config.json` kriteria nonidentitas, `profile.json` fakta yang disetujui pemilik, `letters.json` varian dan aturan judul, `state.json` status jeda, `run.lock`, `browser-profile/`, `applied-log.csv`, `details/`, `reports/`, `backups/`, `runs/`, `settings-history.jsonl`, dan `setup-history.jsonl`. Paket hanya mengirim cadangan awal umum di `runtime/engine/defaults/`; tidak ada CV, surat, laporan, cookie, atau riwayat milik pemilik sebelumnya.
 
-## Alur utama
+## Pemisahan AI dan mesin
 
-### Ringkasan dan status
+Agen dengan koneksi model DSH membaca CV dan membuat usulan teks melalui `jagalamar_setup plan`. Belum ada berkas yang ditulis. Setelah pemilik meninjau atau menyunting di UI, `apply` dengan `confirm: true` dan `expectedRevision` menyalin cadangan lalu menulis secara atomik. Kriteria memakai jalur serupa dengan `jagalamar_settings`. Saat mengirim, tidak ada panggilan model: mesin merender templat tersimpan dan memilih varian dengan aturan judul yang dikonfirmasi.
 
-`jagalamar_status` atau GET `/jagalamar/api/status` memanggil `getStatus()`. Fungsi ini membaca status plugin dan menjalankan perintah baca-saja `status` milik penghubung. Hasilnya memuat keadaan otomasi lama, jadwal Windows, proses berjalan, jumlah terkirim hari ini, batas maksimal yang dikonfigurasi, batas efektif di bawah batas tertinggi plugin, selisih target minimum, serta nama laporan terbaru. Identitas dan kontak tidak dikembalikan. Halaman hanya memilih kolom yang akan ditampilkan.
+## Keselamatan
 
-### Jeda dan proses terjaga
+Status yang hilang atau rusak selalu dijeda. Tool berisiko mewajibkan konfirmasi sesuai tingkatnya. Batas maksimal efektif adalah nilai terkecil antara pengaturan dan batas plugin; target minimum hanya untuk laporan. Mesin membaca `state.json` di setiap titik aman. Jeda kooperatif dapat berakhir penghentian paksa setelah batas waktu dan dilaporkan sebagai `forcedStop`. Menyimpan profil, surat, atau pengaturan tidak pernah mengaktifkan pelamaran.
 
-POST `/jagalamar/api/control` menangani jeda dan pengaktifan kembali. Pengiriman hanya tersedia melalui tool agen `jagalamar_run`; Ruang Kendali tidak memiliki tombol jalankan atau kirim.
+## Kompatibilitas
 
-`runAutomation()` memeriksa status aman, mode, konfirmasi, status aktif, kunci proses, dan bahwa otomasi lama sudah berhenti. Penghubung hanya meneruskan `--preview <n>`, `--dry-run --limit <n>`, atau `--limit <n>` ke `bot.py` yang sudah ada. Untuk `apply`, batas efektif adalah `min(permintaan, batas efektif - terkirim hari ini)`. Setiap proses menulis log lokal dan melaporkan jumlah terkirim sebelum dan sesudah serta keadaan target minimum.
-
-### Kriteria Lowongan dan Batas Harian
-
-GET `/settings` mengembalikan pengaturan yang didukung setelah dibersihkan dan revisi SHA-256 dari berkas pengaturan aktif. Halaman menyimpan revisi itu sebagai acuan. Hanya isian yang berubah yang dikirim ke POST `/settings/plan`. Layanan memeriksa, membandingkan dengan pengaturan aktif, lalu mengembalikan nilai Sebelum dan Sesudah tanpa menulis berkas.
-
-Simpan hanya mengirim perubahan yang direncanakan, konfirmasi, dan revisi yang sudah ditinjau. `settings()` menolak bila revisi tidak cocok dengan `SETTINGS_STALE` sebelum membuat cadangan atau menulis. Bila cocok, layanan membuat cadangan di folder data plugin, mengganti `config.json` secara atomik, menambahkan catatan ke `settings-history.jsonl`, dan mengembalikan revisi baru. Penyimpanan tidak pernah mengubah status jeda plugin.
-
-### Laporan dan pemeriksaan bukti
-
-`jagalamar_reports` dan GET `/reports` membaca nama laporan Markdown, Excel, dan Word yang dikenali di folder laporan aplikasi. Hanya Markdown bertanggal atau terbaru yang dikembalikan sebagai teks. Berkas biner tetap tersedia melalui tool present/document.
-
-`jagalamar_verify` memerlukan konfirmasi, status aktif, tanpa proses berjalan, dan otomasi lama sudah berhenti. Ia menjalankan `verify.py` tanpa menulis data terkirim dan melaporkan hasil, waktu, batas waktu, serta keadaan jeda ke log lokal.
-
-## Kompatibilitas dan batas
-
-Paket menyasar DeepSeek Harness `^0.3.0-rc.4` dan sudah dijalankan pada profil desktop dengan rilis tersebut. Halaman berupa JavaScript biasa tanpa modul pihak ketiga, langkah build, CDN, iframe, atau salinan paket klien Harness.
-
-Versi 1.0.0 mendukung satu kota awal pencarian, satu daftar lokasi diterima, dua isian gaji, nilai kecocokan minimum, batas maksimal, dan target minimum. Bentuk pekerjaan, cara kerja, wilayah yang dikecualikan, beberapa kota, ringkasan umpan balik, riwayat aktivitas, dan pemulihan pengaturan dari halaman masih dalam peta pengembangan. Lihat [ROADMAP.md](ROADMAP.md) dan [SECURITY.md](../SECURITY.md).
+DSH `^0.3.0-rc.4`; sasaran mesin saat ini Windows dengan Python 3.11+. Browser memakai Chrome sistem atau Chromium yang disiapkan pemasang. Bladebro dan DonSeTch adalah alat MCP opsional di luar mesin; tidak ada ketergantungan kode padanya. Selector JobStreet berasal dari mesin yang sudah berjalan dan tetap dapat berubah bila situs memperbarui tampilannya.

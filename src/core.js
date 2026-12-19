@@ -1,17 +1,16 @@
 /**
  * JagaLamar host-side service.
  *
- * The plugin never launches a browser itself. It owns a fail-safe gate, a
- * validated settings draft, and an allow-listed bridge to an installed
- * jobstreet-auto engine. The legacy engine's Windows Task and automation
- * state stay untouched and disabled; the bridge verifies that before it
- * runs the existing bot.py under a plugin-scoped, in-process gate.
+ * The plugin never launches a browser itself. Mesin mandiri ada di
+ * runtime/engine dan semua data pengguna disimpan di stateDir. Opsi engineDir
+ * hanya dipakai tes lama dengan mesin tiruan; pemasangan biasa tidak pernah
+ * mencari folder aplikasi lain.
  */
 
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
-  closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync,
+  closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync,
   renameSync, statSync, unlinkSync, writeFileSync, writeSync,
 } from 'node:fs'
 import os from 'node:os'
@@ -26,8 +25,9 @@ export const SKILL_DISPLAY_NAME = 'Job-Hunting-Agent'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const PLUGIN_ROOT = path.resolve(HERE, '..')
 const BRIDGE = path.join(PLUGIN_ROOT, 'runtime', 'jagamalar_bridge.py')
+export const BUNDLED_ENGINE = path.join(PLUGIN_ROOT, 'runtime', 'engine')
 const SKILL_FILE = path.join(PLUGIN_ROOT, 'skills', 'job-hunting-agent', 'SKILL.md')
-const REQUIRED_ENGINE_FILES = ['bot.py', 'automation_control.py', 'config.json']
+const REQUIRED_ENGINE_FILES = ['bot.py', 'engine_control.py', 'runtime_paths.py']
 const MAX_CAPTURE_BYTES = 4 * 1024 * 1024
 
 export class JagaLamarError extends Error {
@@ -70,12 +70,15 @@ export function normalizeConfig(config = {}) {
   if (!Number.isFinite(verifyTimeoutMs) || verifyTimeoutMs < 10000 || verifyTimeoutMs > 1800000) {
     throw new JagaLamarError('INVALID_CONFIG', 'verifyTimeoutMs harus berupa angka dari 10000 sampai 1800000.')
   }
+  const stateDir = expandPath(raw.stateDir ?? '') || path.join(os.homedir(), '.jagalamar')
+  const venvPython = process.platform === 'win32'
+    ? path.join(stateDir, 'venv', 'Scripts', 'python.exe')
+    : path.join(stateDir, 'venv', 'bin', 'python')
+  const configuredPython = typeof raw.pythonExecutable === 'string' && raw.pythonExecutable.trim() ? raw.pythonExecutable.trim() : ''
   return {
     engineDir: expandPath(raw.engineDir ?? ''),
-    pythonExecutable: typeof raw.pythonExecutable === 'string' && raw.pythonExecutable.trim()
-      ? raw.pythonExecutable.trim()
-      : 'python',
-    stateDir: expandPath(raw.stateDir ?? '') || path.join(os.homedir(), '.jagalamar'),
+    pythonExecutable: configuredPython || (existsSync(venvPython) ? venvPython : 'python'),
+    stateDir,
     policyMaxPerDay: policy,
     statusTimeoutMs,
     runTimeoutMs,
@@ -111,32 +114,37 @@ function validEngineDir(dir) {
 }
 
 export function resolveEngineDir(options) {
+  // Mode pengujian lama masih boleh memberi folder mesin tiruan secara eksplisit.
+  // Pemasangan biasa selalu memakai mesin yang ikut di dalam paket plugin.
   if (options.engineDir) {
     if (validEngineDir(options.engineDir)) return options.engineDir
+    if (existsSync(path.join(options.engineDir, 'bot.py')) && existsSync(path.join(options.engineDir, 'automation_control.py'))) return options.engineDir
     throw new JagaLamarError(
       'ENGINE_NOT_FOUND',
-      'Folder aplikasi yang diatur untuk JagaLamar tidak berisi bot.py, automation_control.py, dan config.json.',
+      'Folder mesin yang diatur untuk JagaLamar tidak berisi mesin yang dikenali.',
       { engineDir: options.engineDir },
     )
   }
-  const candidates = [
-    expandPath(process.env.JAGALAMAR_ENGINE_DIR ?? ''),
-    expandPath(process.env.JOBSTREET_AUTO_DIR ?? ''),
-    path.join(os.homedir(), 'Documents', 'deepseek-harness', 'default-workspace', 'jobstreet-auto'),
-    path.resolve(PLUGIN_ROOT, '..', 'jobstreet-auto'),
-    path.resolve(process.cwd(), 'jobstreet-auto'),
-    process.cwd(),
-  ]
-  const seen = new Set()
-  for (const candidate of candidates) {
-    if (!candidate || seen.has(candidate)) continue
-    seen.add(candidate)
-    if (validEngineDir(candidate)) return candidate
+  if (validEngineDir(BUNDLED_ENGINE)) return BUNDLED_ENGINE
+  throw new JagaLamarError('ENGINE_NOT_FOUND', 'Mesin JagaLamar yang ikut di dalam paket plugin tidak ditemukan. Pasang ulang paket plugin.')
+}
+
+export function isBundledEngine(options) {
+  return !options.engineDir
+}
+
+function defaultsDir() {
+  return path.join(BUNDLED_ENGINE, 'defaults')
+}
+
+function seedUserData(options) {
+  if (!isBundledEngine(options)) return
+  mkdirSync(options.stateDir, { recursive: true })
+  for (const [source, target] of [['config.json', 'config.json'], ['letters.json', 'letters.json'], ['profile.json', 'profile.json']]) {
+    const destination = path.join(options.stateDir, target)
+    const sourceFile = path.join(defaultsDir(), source)
+    if (!existsSync(destination) && existsSync(sourceFile)) copyFileSync(sourceFile, destination)
   }
-  throw new JagaLamarError(
-    'ENGINE_NOT_FOUND',
-    'Aplikasi jobstreet-auto yang sesuai tidak ditemukan. Atur engineDir pada konfigurasi plugin atau variabel JAGALAMAR_ENGINE_DIR.',
-  )
 }
 
 function writeJsonAtomic(file, value) {
@@ -148,6 +156,87 @@ function writeJsonAtomic(file, value) {
 
 function readText(file) {
   return readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+}
+
+function readJsonFile(file, fallback = null) {
+  try {
+    return JSON.parse(readText(file))
+  } catch {
+    return fallback
+  }
+}
+
+function parseCsv(text) {
+  const rows = []
+  let row = []
+  let cell = ''
+  let quoted = false
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index]
+    if (quoted) {
+      if (char === '"' && text[index + 1] === '"') { cell += '"'; index += 1 }
+      else if (char === '"') quoted = false
+      else cell += char
+    } else if (char === '"') quoted = true
+    else if (char === ',') { row.push(cell); cell = '' }
+    else if (char === '\n') { row.push(cell.replace(/\r$/, '')); rows.push(row); row = []; cell = '' }
+    else cell += char
+  }
+  if (cell.length || row.length) { row.push(cell.replace(/\r$/, '')); rows.push(row) }
+  if (!rows.length) return []
+  const header = rows[0]
+  return rows.slice(1).filter(line => line.some(value => value !== '')).map(line => Object.fromEntries(header.map((name, index) => [name, line[index] ?? ''])))
+}
+
+function jakartaDate(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
+  const pick = type => parts.find(part => part.type === type)?.value ?? ''
+  return `${pick('year')}-${pick('month')}-${pick('day')}`
+}
+
+export function engineEnvironment(options) {
+  const env = {
+    JAGALAMAR_DATA_DIR: options.stateDir,
+    JAGALAMAR_STATE_FILE: statePath(options),
+    JAGALAMAR_BROWSER_CHANNEL: 'chrome',
+  }
+  if (process.env.JAGALAMAR_BROWSER_PROFILE) env.JAGALAMAR_BROWSER_PROFILE = process.env.JAGALAMAR_BROWSER_PROFILE
+  if (process.env.JAGALAMAR_BROWSER_CHANNEL) env.JAGALAMAR_BROWSER_CHANNEL = process.env.JAGALAMAR_BROWSER_CHANNEL
+  return env
+}
+
+function standaloneStatus(options) {
+  seedUserData(options)
+  const raw = readJsonFile(path.join(options.stateDir, 'config.json'), {})
+  const day = jakartaDate()
+  const log = path.join(options.stateDir, 'applied-log.csv')
+  const rows = existsSync(log) ? parseCsv(readText(log)) : []
+  const sentToday = rows.filter(row => String(row.ts ?? '').startsWith(day) && row.status === 'sent').length
+  const maxPerDay = Number(raw.max_per_day ?? 0)
+  const minPerDay = Number(raw.min_per_day ?? 0)
+  const reportsDir = path.join(options.stateDir, 'reports')
+  const reportsList = existsSync(reportsDir) ? readdirSync(reportsDir, { withFileTypes: true }).filter(item => item.isFile()).map(item => ({ name: item.name, bytes: statSync(path.join(reportsDir, item.name)).size })).sort((a, b) => b.name.localeCompare(a.name)).slice(0, 20) : []
+  const profiles = path.join(options.stateDir, 'browser-profile')
+  return {
+    ok: true,
+    now: new Date().toISOString(),
+    engine: { directory: BUNDLED_ENGINE, python: options.pythonExecutable, embedded: true, ready: existsSync(path.join(BUNDLED_ENGINE, 'bot.py')), browserProfile: profiles },
+    legacy: { paused: true, updatedAt: null, reason: 'Mesin berjalan mandiri di dalam plugin; tidak memakai otomasi lama.', task: { exists: false, enabled: false, state: 'Tidak dipakai', nextRun: null, lastRun: null, lastResult: null }, runningPids: [], warnings: [], quiescent: true },
+    config: {
+      maxPerDay: Number.isFinite(maxPerDay) ? maxPerDay : 0,
+      minPerDay: Number.isFinite(minPerDay) ? minPerDay : 0,
+      expectedSalary: raw.expected_salary ?? null,
+      keywordsCount: Array.isArray(raw.keywords) ? raw.keywords.length : 0,
+      areasCount: Array.isArray(raw.areas) ? raw.areas.length : 0,
+      areaSearchCenters: Array.isArray(raw.area_search_centers) ? raw.area_search_centers : [],
+      minScore: raw.selection?.min_score ?? null,
+      minListedSalary: raw.selection?.min_listed_salary ?? null,
+      maxCandidates: raw.selection?.max_candidates ?? null,
+      defaultLetterVariant: raw.default_letter_variant ?? null,
+    },
+    quota: { sentToday, logRows: rows.length, date: day, configuredMaxPerDay: maxPerDay, targetMinPerDay: minPerDay, targetReached: sentToday >= minPerDay, shortfall: Math.max(0, minPerDay - sentToday) },
+    reports: reportsList,
+  }
 }
 
 function statePath(options) {
@@ -296,6 +385,7 @@ function runProcess(command, args, { cwd, env, timeoutMs, signal, onSpawn, maxBy
 }
 
 async function bridgeStatus(options) {
+  if (isBundledEngine(options)) return standaloneStatus(options)
   const engineDir = resolveEngineDir(options)
   let result
   try {
@@ -410,11 +500,14 @@ export async function control(options, args = {}) {
       )
     }
     const state = savePluginState(options, false, typeof args.reason === 'string' && args.reason.trim() ? args.reason.trim() : 'Diaktifkan kembali melalui plugin JagaLamar atas konfirmasi pemilik.')
+    const embedded = isBundledEngine(options)
     return {
       ok: true,
       action: 'resume',
       state,
-      note: 'Pelamaran otomatis sudah aktif kembali. Sistem hanya berjalan melalui perintah yang Anda setujui atau jadwal DSH yang sudah diatur. Status otomasi lama dan jadwal Windows lama tidak diubah.',
+      note: embedded
+        ? 'Pelamaran otomatis sudah aktif kembali. Sistem hanya berjalan melalui perintah yang Anda setujui atau jadwal DSH yang sudah diatur. Mesin bekerja mandiri tanpa otomasi lama.'
+        : 'Pelamaran otomatis sudah aktif kembali. Sistem hanya berjalan melalui perintah yang Anda setujui atau jadwal DSH yang sudah diatur. Status otomasi lama dan jadwal Windows lama tidak diubah.',
     }
   }
   throw new JagaLamarError('INVALID_CONTROL_ACTION', 'Gunakan action "pause" atau "resume".')
@@ -465,7 +558,8 @@ function publicSettings(raw) {
 }
 
 function readRawConfig(options) {
-  const engineDir = resolveEngineDir(options)
+  seedUserData(options)
+  const engineDir = isBundledEngine(options) ? options.stateDir : resolveEngineDir(options)
   try {
     return { engineDir, raw: JSON.parse(readText(path.join(engineDir, 'config.json'))) }
   } catch (error) {
@@ -613,6 +707,171 @@ export async function settings(options, args = {}) {
   }
 }
 
+export const PROFILE_FIELDS = ['nama', 'ringkasan', 'pendidikan', 'pengalaman', 'keterampilan', 'sertifikasi', 'portofolio', 'ketersediaan', 'kota', 'email', 'telepon']
+export const LETTER_PLACEHOLDERS = ['nama_posisi', 'nama_perusahaan', ...PROFILE_FIELDS]
+const PROFILE_LIMITS = { nama: 160, ringkasan: 1800, pendidikan: 4000, pengalaman: 8000, keterampilan: 4000, sertifikasi: 2500, portofolio: 1800, ketersediaan: 600, kota: 120, email: 180, telepon: 80 }
+
+function setupInvalid(errors) {
+  return new JagaLamarError('SETUP_INVALID', 'Draf profil atau surat belum dapat disimpan.', { errors })
+}
+
+function normalizeProfileInput(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw setupInvalid([{ field: 'profile', message: 'Profil harus berupa objek isian.' }])
+  const normalized = {}
+  const errors = []
+  for (const field of PROFILE_FIELDS) {
+    let raw = value[field] ?? ''
+    if (Array.isArray(raw)) raw = raw.map(item => typeof item === 'string' ? item : '').filter(Boolean).join('\n')
+    if (typeof raw !== 'string') raw = String(raw)
+    const text = raw.replace(/\r\n/g, '\n').trim()
+    if (text.length > PROFILE_LIMITS[field]) errors.push({ field: `profile.${field}`, message: `terlalu panjang; maksimal ${PROFILE_LIMITS[field]} karakter` })
+    normalized[field] = text
+  }
+  const unknown = Object.keys(value).filter(key => !PROFILE_FIELDS.includes(key))
+  if (unknown.length) errors.push({ field: 'profile', message: `isian tidak dikenal: ${unknown.join(', ')}` })
+  if (errors.length) throw setupInvalid(errors)
+  return normalized
+}
+
+function normalizeLetterCatalogInput(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw setupInvalid([{ field: 'letters', message: 'Katalog surat harus berupa objek.' }])
+  const errors = []
+  const allow = new Set(LETTER_PLACEHOLDERS)
+  const rawVariants = Array.isArray(value.variants) ? value.variants : []
+  if (!rawVariants.length) errors.push({ field: 'letters.variants', message: 'Tambahkan sedikitnya satu surat.' })
+  if (rawVariants.length > 8) errors.push({ field: 'letters.variants', message: 'Gunakan paling banyak 8 varian surat.' })
+  const variants = []
+  const ids = new Set()
+  rawVariants.forEach((item, index) => {
+    const id = typeof item?.id === 'string' ? item.id.trim().toLowerCase() : ''
+    const label = typeof item?.label === 'string' && item.label.trim() ? item.label.trim() : id
+    const body = typeof item?.body === 'string' ? item.body.replace(/\r\n/g, '\n').trim() : ''
+    const prefix = `letters.variants.${index}`
+    if (!/^[a-z][a-z0-9-]{0,31}$/.test(id)) errors.push({ field: `${prefix}.id`, message: 'Gunakan 1–32 huruf kecil, angka, atau tanda hubung; diawali huruf.' })
+    else if (ids.has(id)) errors.push({ field: `${prefix}.id`, message: `id varian ganda: ${id}` })
+    else ids.add(id)
+    if (!body) errors.push({ field: `${prefix}.body`, message: 'Isi surat tidak boleh kosong.' })
+    else if (body.length > 6000) errors.push({ field: `${prefix}.body`, message: 'Isi surat maksimal 6000 karakter.' })
+    if (label.length > 80) errors.push({ field: `${prefix}.label`, message: 'Nama varian maksimal 80 karakter.' })
+    for (const match of body.matchAll(/{{\s*([^}]*)\s*}}/g)) {
+      if (!allow.has(match[1])) errors.push({ field: `${prefix}.body`, message: `tempat isian tidak dikenal: {{${match[1]}}}` })
+    }
+    const stripped = body.replace(/{{\s*([^}]*)\s*}}/g, '')
+    if (stripped.includes('{{') || stripped.includes('}}')) errors.push({ field: `${prefix}.body`, message: 'tanda tempat isian {{...}} tidak lengkap' })
+    if (/<script[\s>]/i.test(body)) errors.push({ field: `${prefix}.body`, message: 'isi surat tidak boleh memuat kode' })
+    variants.push({ id, label, body })
+  })
+  const defaultVariant = typeof value.defaultVariant === 'string' ? value.defaultVariant.trim().toLowerCase() : ''
+  if (!ids.has(defaultVariant)) errors.push({ field: 'letters.defaultVariant', message: 'pilih satu varian yang tersedia sebagai surat utama' })
+  const rawRules = Array.isArray(value.rules) ? value.rules : []
+  if (rawRules.length > 50) errors.push({ field: 'letters.rules', message: 'Gunakan paling banyak 50 aturan judul.' })
+  const rules = []
+  rawRules.forEach((rule, index) => {
+    const prefix = `letters.rules.${index}`
+    if (!Array.isArray(rule?.match)) { errors.push({ field: `${prefix}.match`, message: 'Daftar kata kunci harus berupa larik teks.' }); return }
+    const matches = [...new Set(rule.match.filter(item => typeof item === 'string').map(item => item.trim().toLowerCase()).filter(Boolean))]
+    if (!matches.length) errors.push({ field: `${prefix}.match`, message: 'Isi sedikitnya satu kata kunci judul.' })
+    if (matches.length > 40) errors.push({ field: `${prefix}.match`, message: 'Gunakan paling banyak 40 kata kunci per aturan.' })
+    if (matches.some(item => item.length > 80)) errors.push({ field: `${prefix}.match`, message: 'Setiap kata kunci maksimal 80 karakter.' })
+    const variant = typeof rule?.variant === 'string' ? rule.variant.trim().toLowerCase() : ''
+    if (!ids.has(variant)) errors.push({ field: `${prefix}.variant`, message: 'Aturan merujuk varian yang tidak tersedia.' })
+    rules.push({ match: matches, variant })
+  })
+  if (errors.length) throw setupInvalid(errors)
+  return { defaultVariant, variants, rules }
+}
+
+function readSetupData(options) {
+  seedUserData(options)
+  const profile = normalizeProfileInput(readJsonFile(path.join(options.stateDir, 'profile.json'), {}))
+  const letters = normalizeLetterCatalogInput(readJsonFile(path.join(options.stateDir, 'letters.json'), {}))
+  return { profile, letters }
+}
+
+function setupRevision(data) {
+  return createHash('sha256').update(JSON.stringify(data)).digest('hex')
+}
+
+export async function setup(options, args = {}) {
+  const action = args.action
+  if (!['get', 'plan', 'apply'].includes(action)) {
+    throw new JagaLamarError('INVALID_SETUP_ACTION', 'Gunakan action "get", "plan", atau "apply".')
+  }
+  const current = readSetupData(options)
+  const revision = setupRevision(current)
+  const readiness = {
+    profile: Boolean(current.profile.nama.trim()),
+    letters: current.letters.variants.some(item => item.id === current.letters.defaultVariant && item.body.trim()),
+  }
+  if (action === 'get') {
+    return {
+      ok: true,
+      action: 'get',
+      profile: current.profile,
+      letters: current.letters,
+      revision,
+      ready: readiness,
+      placeholders: LETTER_PLACEHOLDERS,
+      aiGuide: 'Agen dapat membaca CV melalui koneksi DeepSeek Harness yang sedang aktif, lalu memanggil jagalamar_setup action=plan dengan profile dan letters. Tunjukkan hasil kepada pemilik. Simpan hanya setelah persetujuan eksplisit dengan action=apply, confirm=true, dan expectedRevision.',
+      limitations: [
+        'Profil hanya menyimpan fakta yang disetujui pemilik. Jangan mengarang pendidikan, pengalaman, sertifikat, atau keterampilan.',
+        'AI hanya membuat draf saat pengisian awal atau penyuntingan. Pengiriman memakai templat tetap yang sudah disimpan, tanpa memanggil model per lowongan.',
+        'Satu surat utama dapat ditambah beberapa varian dengan aturan kata kunci judul. Teks yang ditulis pengguna tidak ditimpa tanpa persetujuan.',
+      ],
+    }
+  }
+  const hasProfile = Object.hasOwn(args, 'profile') && args.profile !== undefined
+  const hasLetters = Object.hasOwn(args, 'letters') && args.letters !== undefined
+  if (!hasProfile && !hasLetters) throw setupInvalid([{ field: 'profile', message: 'Sertakan profile, letters, atau keduanya.' }])
+  const nextProfile = hasProfile ? normalizeProfileInput(args.profile) : current.profile
+  const nextLetters = hasLetters ? normalizeLetterCatalogInput(args.letters) : current.letters
+  const next = { profile: nextProfile, letters: nextLetters }
+  const changedProfile = PROFILE_FIELDS.filter(field => current.profile[field] !== nextProfile[field])
+  const lettersChanged = JSON.stringify(current.letters) !== JSON.stringify(nextLetters)
+  if (action === 'plan') {
+    return {
+      ok: true,
+      action: 'plan',
+      profile: nextProfile,
+      letters: nextLetters,
+      changes: { profileFields: changedProfile, lettersChanged },
+      changed: changedProfile.length > 0 || lettersChanged,
+      revision,
+      applied: false,
+      note: changedProfile.length || lettersChanged ? 'Draf belum disimpan. Tinjau lalu panggil action=apply dengan confirm=true dan expectedRevision yang sama.' : 'Tidak ada perubahan.',
+    }
+  }
+  if (args.confirm !== true) throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Menyimpan profil atau surat memerlukan confirm: true dari pemilik.')
+  if (args.expectedRevision !== undefined && args.expectedRevision !== revision) {
+    throw new JagaLamarError('SETUP_STALE', 'Profil atau surat berubah setelah ditinjau. Muat ulang lalu tinjau kembali sebelum menyimpan.')
+  }
+  if (!changedProfile.length && !lettersChanged) return { ok: true, action: 'apply', applied: false, changes: { profileFields: [], lettersChanged: false }, revision, note: 'Tidak ada perubahan untuk ditulis.' }
+  const backupDir = path.join(options.stateDir, 'backups')
+  mkdirSync(backupDir, { recursive: true })
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  if (changedProfile.length) {
+    copyFileSync(path.join(options.stateDir, 'profile.json'), path.join(backupDir, `profile-${stamp}.json`))
+    writeJsonAtomic(path.join(options.stateDir, 'profile.json'), nextProfile)
+  }
+  if (lettersChanged) {
+    copyFileSync(path.join(options.stateDir, 'letters.json'), path.join(backupDir, `letters-${stamp}.json`))
+    writeJsonAtomic(path.join(options.stateDir, 'letters.json'), nextLetters)
+  }
+  const record = { at: new Date().toISOString(), profileFields: changedProfile, lettersChanged, revisionBefore: revision, revisionAfter: setupRevision(next) }
+  writeFileSync(path.join(options.stateDir, 'setup-history.jsonl'), `${JSON.stringify(record)}\n`, { encoding: 'utf8', flag: 'a' })
+  return {
+    ok: true,
+    action: 'apply',
+    applied: true,
+    profile: nextProfile,
+    letters: nextLetters,
+    changes: { profileFields: changedProfile, lettersChanged },
+    revision: record.revisionAfter,
+    ready: { profile: Boolean(nextProfile.nama.trim()), letters: nextLetters.variants.some(item => item.id === nextLetters.defaultVariant) },
+    note: 'Profil dan surat yang disetujui sudah disimpan. Pengiriman berikutnya memakai teks tersimpan; pelamaran otomatis tidak ikut diaktifkan.',
+  }
+}
+
 export function buildRunArgs(mode, limit) {
   if (mode === 'preview') return ['--preview', String(limit)]
   if (mode === 'dry_run') return ['--dry-run', '--limit', String(limit)]
@@ -636,6 +895,13 @@ export async function runAutomation(options, args = {}, signal) {
     throw new JagaLamarError('INVALID_LIMIT', 'limit harus bilangan bulat positif.')
   }
   const engineDir = resolveEngineDir(options)
+  const embedded = isBundledEngine(options)
+  if (embedded && mode !== 'preview') {
+    const readyData = readSetupData(options)
+    if (!readyData.profile.nama.trim()) {
+      throw new JagaLamarError('SETUP_REQUIRED', 'Profil surat belum lengkap. Isi profil dan surat terlebih dahulu sebelum mencoba atau mengirim lamaran.')
+    }
+  }
   const lock = acquireRunLock(options, mode)
   try {
     const before = await bridgeStatus(options)
@@ -669,15 +935,18 @@ export async function runAutomation(options, args = {}, signal) {
     let stdoutText = ''
     let stderrText = ''
     const active = { child: null, graceTimer: null, forceStopped: false }
-    const command = [
-      BRIDGE, 'run', '--engine-dir', engineDir, '--mode', mode, '--limit', String(effectiveLimit),
-      '--state-file', statePath(options),
-    ]
+    const command = embedded
+      ? [path.join(engineDir, 'bot.py'), ...buildRunArgs(mode, effectiveLimit)]
+      : [
+        BRIDGE, 'run', '--engine-dir', engineDir, '--mode', mode, '--limit', String(effectiveLimit),
+        '--state-file', statePath(options),
+      ]
     try {
       result = await runProcess(options.pythonExecutable, command, {
         cwd: engineDir,
         timeoutMs: options.runTimeoutMs,
         signal,
+        env: embedded ? engineEnvironment(options) : undefined,
         onSpawn: child => {
           lock.childPid = child.pid ?? null
           active.child = child
@@ -766,7 +1035,7 @@ function listReportFiles(engineDir) {
 
 export async function reports(options, args = {}) {
   const action = args.action ?? 'list'
-  const engineDir = resolveEngineDir(options)
+  const engineDir = isBundledEngine(options) ? options.stateDir : resolveEngineDir(options)
   const all = listReportFiles(engineDir)
   if (action === 'list') {
     const limit = args.limit ?? 20
@@ -824,6 +1093,7 @@ export async function verifySite(options, args = {}, signal) {
     throw new JagaLamarError('PLUGIN_PAUSED', 'Pelamaran otomatis sedang dijeda. Pemeriksaan di situs tidak dijalankan.', { state: plugin })
   }
   const engineDir = resolveEngineDir(options)
+  const embedded = isBundledEngine(options)
   const verifier = path.join(engineDir, 'verify.py')
   if (!existsSync(verifier)) {
     throw new JagaLamarError('VERIFY_UNAVAILABLE', 'Aplikasi tidak menyediakan verify.py.')
@@ -843,10 +1113,11 @@ export async function verifySite(options, args = {}, signal) {
     let stdoutText = ''
     let stderrText = ''
     try {
-      result = await runProcess(options.pythonExecutable, ['verify.py'], {
+      result = await runProcess(options.pythonExecutable, embedded ? [verifier] : ['verify.py'], {
         cwd: engineDir,
         timeoutMs: options.verifyTimeoutMs,
         signal,
+        env: embedded ? engineEnvironment(options) : undefined,
         onSpawn: child => {
           lock.childPid = child.pid ?? null
           active.child = child

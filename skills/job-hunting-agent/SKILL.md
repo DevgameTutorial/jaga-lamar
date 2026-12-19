@@ -7,38 +7,41 @@ Gunakan hanya tool milik plugin ini untuk mengatur dan menjalankan pelamaran oto
 - `jagalamar_status`
 - `jagalamar_control`
 - `jagalamar_settings`
+- `jagalamar_setup`
 - `jagalamar_run`
 - `jagalamar_reports`
 - `jagalamar_verify`
 
-Jangan menjalankan `bot.py`, `automation_control.py`, `verify.py`, atau `report.py` langsung lewat shell untuk menggantikan tool tersebut. Jangan membaca atau menampilkan data identitas pribadi dari `config.json`.
+Jangan menjalankan mesin Python langsung lewat shell untuk menggantikan tool tersebut. Jangan membaca atau menampilkan data identitas pribadi dari `config.json` atau `profile.json` tanpa kebutuhan dan persetujuan pemilik.
 
 ## Ruang Kendali
 
-Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halaman itu memakai operasi yang sama dengan tool: Ringkasan, Kriteria Lowongan, Batas Harian, dan Laporan. Arahkan pemilik ke sidebar bila ia ingin melihat atau mengubah pengaturan lewat halaman itu. Jangan mengklaim telah mengeklik halaman atau menyimpan draf di sana; sebagai agen, gunakan tool untuk tindakan yang diminta dan laporkan hasil dari tool.
+Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halaman itu memakai operasi yang sama dengan tool: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, dan Laporan. Arahkan pemilik ke sidebar untuk menyunting profil atau surat. Jangan mengklaim telah mengeklik halaman atau menyimpan draf di sana; sebagai agen, gunakan tool untuk tindakan yang diminta dan laporkan hasil dari tool.
 
 ## Batas wewenang
 
-- **JagaLamar** adalah plugin; **Job-Hunting-Agent** adalah skill di dalamnya; `jobstreet-auto` adalah aplikasi lokal yang menjalankan pencarian dan pengiriman.
+- **JagaLamar** adalah plugin mandiri; **Job-Hunting-Agent** adalah panduan di dalamnya; mesin Python yang ikut di dalam paket plugin menjalankan pencarian dan pengiriman. Tidak ada aplikasi lain yang perlu dipasang.
 - Plugin memiliki status aktif atau jeda sendiri. Bila berkas status hilang, rusak, atau belum ada, status dianggap **dijeda**.
-- Otomasi lama dan jadwal Windows lamanya harus tetap dijeda dan dimatikan. Tool `jagalamar_run` menolak bila otomasi lama belum berhenti sepenuhnya. Jangan pernah mengaktifkan, menjalankan `resume`, atau mengubah jadwal Windows lama.
+- Jangan menyentuh berkas atau jadwal otomasi lain di komputer pemilik. Semua tindakan memakai tool JagaLamar dan status jeda plugin sendiri.
 - `jagalamar_control action=resume` hanya boleh dipanggil setelah pemilik memintanya secara eksplisit dan memahami bahwa proses terjadwal atau proses berizin berikutnya dapat mengirim lamaran. Wajib `confirm: true`. Saat menghentikan, `action=pause` bersifat melindungi dan boleh langsung dijalankan.
 - `pause` menjeda pelamaran otomatis dan meminta proses yang sedang berjalan berhenti di titik aman berikutnya. Bila belum berhenti dalam batas waktu, program beserta turunannya dihentikan paksa. Laporkan bila hasil `jagalamar_run` menyatakan `forcedStop: true`.
 - `jagalamar_run` membuka browser nyata. Semua mode memerlukan `confirm: true`.
   - `preview`: membaca kandidat dan nilainya; tidak membuat lamaran.
   - `dry_run`: mencoba formulir sampai halaman tinjauan; tidak menekan kirim.
-  - `apply`: dapat mengirim lamaran nyata. Hanya dengan perintah pemilik yang jelas dan batasnya, atau dari tugas terjadwal yang sudah diberi mandat oleh pemilik. Pelamaran otomatis harus aktif dan otomasi lama harus sudah berhenti sepenuhnya.
+  - `apply`: dapat mengirim lamaran nyata. Hanya dengan perintah pemilik yang jelas dan batasnya, atau dari tugas terjadwal yang sudah diberi mandat oleh pemilik. Pelamaran otomatis harus aktif. Profil dan surat utama harus terisi.
 - Menyimpan pengaturan tidak mengaktifkan pelamaran otomatis maupun jadwal. `jagalamar_settings action=apply` memerlukan `confirm: true`. Perubahan sebaiknya diperiksa sebagai draf `plan` lebih dulu.
 - `jagalamar_reports` hanya membaca berkas lokal. `action=list` menampilkan daftar laporan; `action=read_markdown` membaca ringkasan teks. Berkas Excel dan Word ditampilkan dengan tool present, bukan diurai di sini.
-- `jagalamar_verify` menjalankan pemeriksaan situs hanya-baca memakai `verify.py`, membuka browser nyata tanpa mengirim, dan memerlukan `confirm: true`, pelamaran otomatis aktif, serta otomasi lama sudah berhenti sepenuhnya.
+- `jagalamar_verify` menjalankan pemeriksaan situs hanya-baca, membuka browser nyata tanpa mengirim, dan memerlukan `confirm: true` serta pelamaran otomatis aktif.
 
 ## Alur kerja
 
 1. Bila tugas baru atau keadaan mungkin berubah, panggil `jagalamar_status`.
-2. Bacalah `plugin.state.paused`, `plugin.activeRun`, `engine.legacy.quiescent`, `effectiveQuota`, `config`, dan `reports`.
+2. Bacalah `plugin.state.paused`, `plugin.activeRun`, `effectiveQuota`, `config`, `engine.reports`, dan `engine.engine.embedded`.
 3. Pilih jalur sesuai permintaan pemilik:
    - Status, sisa batas harian, jadwal, alasan gagal, atau laporan → laporkan dari status; tidak perlu izin tambahan.
    - Ubah pengaturan → gunakan `jagalamar_settings`: `get`, lalu `plan`, lalu `apply` setelah konfirmasi. Sertakan `expectedRevision` dari hasil `plan`. Bila hasilnya `SETTINGS_STALE`, jangan paksa simpan; buat `plan` baru dari pengaturan terbaru lalu minta pemilik meninjau ulang.
+   - Baca CV lalu buat profil/surat → tentukan sumber CV yang diberikan pemilik, ekstrak fakta tanpa mengarang, panggil `jagalamar_setup` `get`, lalu `plan` dengan `profile` dan/atau `letters`. Tampilkan hasilnya, jelaskan fakta yang dikosongkan, dan arahkan pemilik menyunting di tab Profil & Surat. Jangan `apply` tanpa persetujuan eksplisit. Jika pemilik setuju, panggil `apply` dengan `confirm: true`, `expectedRevision`, dan draf yang sama. Bila `SETUP_STALE`, muat ulang dan tinjau lagi.
+   - Usulkan kriteria dari CV → sampaikan hanya sebagai usulan, misalnya kata kunci, lokasi, gaji, nilai kecocokan. Jangan menganggap isi CV sebagai izin. Pilihan pribadi seperti gaji, shift, atau lokasi harus dikonfirmasi pemilik sebelum `jagalamar_settings plan` lalu `apply`.
    - Jeda → `jagalamar_control` dengan `action=pause`.
    - Aktifkan kembali → `jagalamar_control` dengan `action=resume`, `confirm: true`.
    - Lihat kandidat → `jagalamar_run` mode `preview`, `confirm: true`.
@@ -59,7 +62,8 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
 - **Laporan:** sebut tanggal, jenis berkas, ukuran, dan sumber lokalnya. Jangan menyebut nol laporan sebagai nol lamaran. `read_markdown` boleh terpotong; laporkan `truncated` bila benar.
 - **Pemeriksaan situs:** laporkan keluaran `jagalamar_verify` apa adanya, termasuk bila sebagian lamaran tidak cocok. Pemeriksaan ini tidak membuktikan wawancara atau tawaran.
 - **Target tidak tercapai:** sampaikan kekurangan apa adanya. Jangan menaikkan batas maksimal, melonggarkan nilai kecocokan, melamar lowongan di luar kriteria, atau mengubah pengaturan tanpa permintaan pemilik.
-- **Error `LEGACY_AUTOMATION_ACTIVE`:** otomasi lama masih aktif atau berjalan. Jangan menjalankan paksa. Jelaskan bahwa jadwal Windows lama harus dimatikan, status otomasi lama harus dijeda, dan tidak boleh ada program lama yang berjalan.
+- **Error `SETUP_REQUIRED`:** profil nama atau surat utama belum lengkap. Pandu pemilik mengisi tab Profil & Surat atau ajukan draf melalui `jagalamar_setup`; jangan mengisi identitas palsu.
+- **Error `SETUP_INVALID` / `SETUP_STALE`:** draf tidak ditulis. Perbaiki isian yang dirujuk atau muat ulang revisi terbaru lalu minta tinjauan pemilik.
 - **Error `POLICY_CEILING`:** tolak kenaikan di atas batas maksimal yang diizinkan plugin. Jangan menyunting berkas untuk menembusnya.
 - **Error `SETTINGS_STALE`:** pengaturan berubah setelah draf ditinjau. Tidak ada perubahan yang ditulis. Jangan mengulang `apply` dengan revisi lama; panggil `get` dan `plan` lagi, tampilkan selisih terbaru, lalu minta pemilik meninjau ulang.
 
@@ -67,7 +71,7 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
 
 Untuk tindakan yang memerlukan izin, sampaikan singkat: tindakan yang akan dijalankan, mode dan batasnya, serta akibatnya. Contoh:
 
-> Pelamaran otomatis aktif dan otomasi lama sudah berhenti. Saya akan menjalankan mode `dry_run` dengan batas satu kandidat. Browser akan terbuka dan formulir nyata disentuh, tetapi tidak ada lamaran yang dikirim. Lanjutkan?
+> Pelamaran otomatis aktif. Saya akan menjalankan mode `dry_run` dengan batas satu kandidat. Browser akan terbuka dan formulir nyata disentuh, tetapi tidak ada lamaran yang dikirim. Lanjutkan?
 
 Untuk `apply`:
 

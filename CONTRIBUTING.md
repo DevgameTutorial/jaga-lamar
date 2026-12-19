@@ -6,7 +6,7 @@ JagaLamar adalah plugin pelamaran kerja yang berjalan lokal. Jaga perubahan teta
 
 - Buka masalah GitHub untuk perubahan perilaku. Laporan keamanan mengikuti [SECURITY.md](SECURITY.md), bukan masalah publik.
 - Jangan menempel cookie, kredensial, kontak, riwayat lamaran nyata, laporan akun pribadi, atau tangkapan layar JobStreet yang sedang masuk akun. Gunakan contoh dari `test/fixtures/fake-engine`.
-- Pastikan perubahan memang milik plugin. Penilaian lowongan, pengisian formulir, pembuatan surat, dan kendali otomasi lama berada di `jobstreet-auto`. Plugin memiliki status jeda, tool agen, Ruang Kendali, pemeriksaan pengaturan, dan penyajian bukti.
+- Pastikan perubahan memang milik plugin. Seluruh mesin kini berada di `runtime/engine/` dalam repositori ini. Jangan menambah ketergantungan runtime pada folder aplikasi lain atau membawa data pribadi, CV, surat, laporan, atau state nyata ke paket.
 
 ## Penyiapan lokal
 
@@ -26,8 +26,9 @@ Untuk memuat plugin di profil DSH lokal, ikuti langkah pemasangan di [README.md]
 - Tool agen dan Ruang Kendali memanggil fungsi layanan yang sama di `src/core.js`. Jangan menggandakan aturan jeda atau pengaturan di `client.js`.
 - Pengiriman nyata dan pengaktifan kembali tetap tindakan eksplisit. Menyimpan pengaturan, memuat ulang halaman, atau mencoba lagi tidak boleh mengaktifkan pelamaran otomatis.
 - Teks halaman berbahasa Indonesia sehari-hari melalui layanan bahasa DSH. Gunakan token tema `--dsw-alias-*` dan warisi huruf DSH. Jangan memasang paket klien DSH atau iframe.
-- Jangan mengubah berkas status lama atau jadwal Windows lama. Penghubung memastikan otomasi lama sudah berhenti sebelum menjalankan aplikasi.
+- Profil dan surat adalah data pengguna. Jangan menanam identitas atau templat pribadi di `runtime/engine/defaults/`. AI hanya menyusun draf yang divalidasi; jangan menambah panggilan model pada jalur pengiriman.
 - Tambahkan tes untuk setiap perubahan perilaku. Untuk tinjauan pengaturan yang basi, pertahankan pemeriksaan revisi dan pastikan nilai yang diubah pihak lain tidak tertimpa.
+- Jalankan `npm test`, tes Python `python -B -m unittest discover -s test -p "engine*.py" -v`, dan `npm run check`. Uji browser nyata hanya dengan izin pemilik dan jangan mengklaim pengujian yang tidak dilakukan.
 - Perbarui [CHANGELOG.md](CHANGELOG.md), [README.md](README.md), dan [docs/ROADMAP.md](docs/ROADMAP.md) bila perilaku atau cakupan berubah. Tulis hanya yang sudah diperiksa.
 
 ## Pull request

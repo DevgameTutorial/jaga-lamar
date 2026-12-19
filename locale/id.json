@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "JagaLamar",
-    "description": "Bantuan pelamaran kerja JobStreet untuk DeepSeek Harness. Panduan Job-Hunting-Agent membaca keadaan terbaru, menampilkan kandidat atau mencoba formulir tanpa mengirim, menjeda atau mengaktifkan kembali pelamaran otomatis, mengubah pengaturan yang didukung, dan hanya mengirim lamaran nyata setelah Anda memberikan izin eksplisit ketika pelamaran otomatis sedang aktif. Halaman Ruang Kendali tersedia dalam bahasa Indonesia."
+    "description": "Plugin pelamaran kerja JobStreet mandiri untuk DeepSeek Harness dengan mesin di dalam paket. Panduan Job-Hunting-Agent membaca keadaan, boleh membantu mengisi profil, kriteria, dan templat surat dari CV melalui koneksi model yang aktif, menjeda atau mengaktifkan kembali pelamaran, dan hanya mengirim setelah izin eksplisit. Ruang Kendali berbahasa Indonesia dapat menyunting profil serta varian surat milik pengguna."
   }
 }

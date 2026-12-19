@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
   JagaLamarError, PLUGIN_NAME, PLUGIN_VERSION, SKILL_DISPLAY_NAME, SKILL_ID,
-  control, getStatus, normalizeConfig, reports, runAutomation, settings, skillFilePath, verifySite,
+  PROFILE_FIELDS, LETTER_PLACEHOLDERS, control, getStatus, normalizeConfig, reports, runAutomation, settings, setup, skillFilePath, verifySite,
 } from './src/core.js'
 import { registerUiRoutes } from './src/ui-api.js'
 
@@ -47,7 +47,7 @@ function toolResult(fn, logger, label) {
 export function createTools(options, logger) {
   const statusTool = {
     name: 'jagalamar_status',
-    description: 'Membaca keadaan JagaLamar tanpa membuka browser atau mengubah apa pun: status pelamaran otomatis (dijeda/aktif), keadaan otomasi lama, jadwal Windows (aktif/dimatikan), program lama yang masih berjalan, jumlah lamaran terkirim hari ini, sisa batas harian, target minimum, dan laporan terbaru.',
+    description: 'Membaca keadaan mesin mandiri JagaLamar tanpa membuka browser atau mengubah apa pun: status pelamaran otomatis (dijeda/aktif), proses berjalan, jumlah lamaran terkirim hari ini, sisa batas harian, target minimum, tempat data lokal, dan laporan terbaru.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: TEXT_OUTPUT,
     timeoutMs: options.statusTimeoutMs + 5000,
@@ -56,7 +56,7 @@ export function createTools(options, logger) {
 
   const controlTool = {
     name: 'jagalamar_control',
-    description: 'Hanya mengatur status aktif atau jeda pelamaran otomatis di plugin JagaLamar. action=pause langsung menjeda dan bersifat melindungi. action=resume mengaktifkan kembali untuk proses berikutnya yang sudah dikonfirmasi dan WAJIB confirm:true; permintaan ditolak bila otomasi lama belum berhenti sepenuhnya. Tindakan ini tidak mengubah jadwal Windows atau berkas status otomasi lama dan tidak mengirim lamaran.',
+    description: 'Hanya mengatur status aktif atau jeda pelamaran otomatis di plugin JagaLamar. action=pause langsung menjeda dan bersifat melindungi. action=resume mengaktifkan kembali untuk proses berikutnya yang sudah dikonfirmasi dan WAJIB confirm:true. Tindakan ini tidak mengirim lamaran.',
     parameters: {
       type: 'object',
       properties: {
@@ -97,9 +97,28 @@ export function createTools(options, logger) {
     execute: toolResult(async args => settings(options, args), logger, 'jagalamar_settings'),
   }
 
+  const setupTool = {
+    name: 'jagalamar_setup',
+    description: 'Mengelola profil dan katalog surat lamaran milik pengguna pada mesin mandiri JagaLamar. get membaca profil, varian surat, aturan, daftar tempat isian, dan revisi. plan memvalidasi usulan yang dibuat agen setelah membaca CV tanpa menulis berkas. apply menyimpan usulan dengan confirm:true dan expectedRevision, membuat cadangan serta riwayat, lalu tidak mengaktifkan pelamaran. Profil berisi teks: ' + PROFILE_FIELDS.join(', ') + '. Surat berupa {defaultVariant, variants:[{id,label,body}], rules:[{match:[kata kunci judul],variant}]}. Tempat isian yang dikenali: ' + LETTER_PLACEHOLDERS.map(item => `{{${item}}}`).join(', ') + '. Hanya tulis fakta dari CV atau yang dikonfirmasi pemilik; jangan mengarang pengalaman, pendidikan, atau sertifikat. AI membuat draf awal atau revisi, bukan menulis surat baru pada tiap pengiriman.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['get', 'plan', 'apply'] },
+        confirm: { type: 'boolean', description: 'Wajib true untuk action=apply setelah pemilik menyetujui draf.' },
+        expectedRevision: { type: 'string', description: 'Revisi dari get atau plan; apply ditolak bila berkas berubah.' },
+        profile: { type: 'object', additionalProperties: false, description: 'Profil lengkap. Isian yang tidak diketahui CV diisi kosong; pemilik dapat mengoreksi di Ruang Kendali.', properties: Object.fromEntries(PROFILE_FIELDS.map(field => [field, { type: 'string' }])) },
+        letters: { type: 'object', additionalProperties: false, description: 'Katalog lengkap berisi defaultVariant, variants, dan rules.', properties: { defaultVariant: { type: 'string' }, variants: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { id: { type: 'string' }, label: { type: 'string' }, body: { type: 'string' } }, required: ['id', 'body'] } }, rules: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { match: { type: 'array', items: { type: 'string' } }, variant: { type: 'string' } }, required: ['match', 'variant'] } } } },
+      },
+      required: ['action'],
+      additionalProperties: false,
+    },
+    output: TEXT_OUTPUT,
+    execute: toolResult(async args => setup(options, args), logger, 'jagalamar_setup'),
+  }
+
   const runTool = {
     name: 'jagalamar_run',
-    description: 'Menjalankan aplikasi lokal jobstreet-auto melalui penghubung JagaLamar yang diizinkan. Memerlukan pelamaran otomatis dalam keadaan aktif, otomasi lama sudah berhenti sepenuhnya, dan confirm:true karena semua mode membuka browser nyata dan menyentuh JobStreet. mode=preview membaca kandidat dan nilainya tanpa mengirim; mode=dry_run mencoba formulir nyata sampai halaman tinjauan tanpa menekan kirim; mode=apply dapat mengirim lamaran nyata dan dibatasi ketat oleh sisa batas harian. Hasil mencakup lokasi log proses serta jumlah terkirim sebelum dan sesudah.',
+    description: 'Menjalankan mesin mandiri di dalam plugin JagaLamar. Memerlukan pelamaran otomatis aktif dan confirm:true karena semua mode membuka browser nyata dan menyentuh JobStreet. mode=preview membaca kandidat dan nilainya tanpa mengirim; mode=dry_run mencoba formulir nyata sampai halaman tinjauan tanpa menekan kirim dan wajib memiliki profil serta surat; mode=apply dapat mengirim lamaran nyata memakai profil dan templat surat tersimpan, dibatasi ketat oleh sisa batas harian. Hasil mencakup lokasi log proses serta jumlah terkirim sebelum dan sesudah.',
     parameters: {
       type: 'object',
       properties: {
@@ -134,7 +153,7 @@ export function createTools(options, logger) {
 
   const verifyTool = {
     name: 'jagalamar_verify',
-    description: 'Menjalankan pemeriksaan bukti baca saja memakai verify.py milik aplikasi. Pemeriksaan membuka browser nyata, membaca daftar lamaran di situs, lalu membandingkan judul lowongan yang tercatat terkirim hari ini tanpa mengirim apa pun. Memerlukan confirm:true, pelamaran otomatis aktif, tidak ada proses lain yang berjalan, dan otomasi lama sudah berhenti sepenuhnya. Hasil mencakup teks pemeriksaan dan lokasi log lokal. Pemeriksaan ini tidak membuktikan wawancara atau tawaran kerja.',
+    description: 'Menjalankan pemeriksaan bukti baca saja memakai mesin mandiri JagaLamar. Pemeriksaan membuka browser nyata, membaca daftar lamaran di situs, lalu membandingkan judul lowongan yang tercatat terkirim hari ini tanpa mengirim apa pun. Memerlukan confirm:true, pelamaran otomatis aktif, dan tidak ada proses lain yang berjalan. Hasil mencakup teks pemeriksaan dan lokasi log lokal. Pemeriksaan ini tidak membuktikan wawancara atau tawaran kerja.',
     parameters: {
       type: 'object',
       properties: {
@@ -147,7 +166,7 @@ export function createTools(options, logger) {
     execute: toolResult(async (args, exec) => verifySite(options, args, exec.signal), logger, 'jagalamar_verify'),
   }
 
-  return [statusTool, controlTool, settingsTool, runTool, reportsTool, verifyTool]
+  return [statusTool, controlTool, settingsTool, setupTool, runTool, reportsTool, verifyTool]
 }
 
 export function apply(ctx, rawConfig = {}) {

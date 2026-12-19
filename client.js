@@ -22,6 +22,7 @@
     refresh: 'Muat ulang status',
     refreshing: 'Memuat ulang…',
     overview: 'Ringkasan',
+    setup: 'Profil & Surat',
     preferences: 'Kriteria Lowongan',
     limits: 'Batas Harian',
     reports: 'Laporan',
@@ -188,6 +189,54 @@
     footer: '{plugin} {version} · Panduan {skill} · Aplikasi {state}',
     engineConnected: 'terhubung',
     engineUnknown: 'tidak tersedia',
+    setupTitle: 'Profil dan surat lamaran Anda',
+    setupDesc: 'Isi fakta yang benar tentang diri Anda dan atur surat yang dipakai saat melamar. Agen Job-Hunting-Agent dapat membaca CV melalui percakapan DeepSeek Harness lalu mengisi draf profil, kriteria, dan beberapa surat untuk Anda. Periksa dan sunting hasilnya di sini sebelum disimpan.',
+    setupAiTitle: 'Dibantu AI, tetap Anda yang memutuskan',
+    setupAiBody: 'Di percakapan, minta agen membaca CV Anda lalu membuatkan profil dan surat. Sebutkan bidang atau varian yang diinginkan. Agen memakai koneksi API DeepSeek Harness yang sudah aktif dan menyimpan hasil sebagai draf melalui tool jagalamar_setup. AI hanya menyusun teks dari fakta yang Anda berikan; periksa kembali sebelum menyimpan. Setelah templat tersimpan, pengiriman memakai teks itu secara tetap tanpa memanggil AI per lowongan.',
+    setupPrivacy: 'CV dan profil adalah data pribadi. Isinya hanya disimpan di folder data lokal JagaLamar dan dikirim ke penyedia model melalui koneksi DeepSeek Harness ketika Anda meminta agen membacanya. Jangan memasukkan password, OTP, cookie, atau data orang lain.',
+    profileSection: 'Profil untuk surat',
+    profileSectionDesc: 'Teks di bawah mengisi tempat isian pada surat. Kosongkan bagian yang tidak Anda miliki; jangan menambah pengalaman atau sertifikat yang tidak benar.',
+    profileFieldName: 'Nama lengkap',
+    profileFieldSummary: 'Ringkasan singkat tentang diri Anda',
+    profileFieldEducation: 'Pendidikan',
+    profileFieldExperience: 'Pengalaman kerja atau proyek',
+    profileFieldSkills: 'Keterampilan',
+    profileFieldCertifications: 'Sertifikasi atau pelatihan',
+    profileFieldPortfolio: 'Portofolio atau karyamu',
+    profileFieldAvailability: 'Ketersediaan kerja',
+    profileFieldCity: 'Kota domisili',
+    profileFieldEmail: 'Email',
+    profileFieldPhone: 'Telepon',
+    lettersSection: 'Surat lamaran',
+    lettersSectionDesc: 'Surat utama dipakai untuk semua lowongan kecuali judulnya cocok dengan aturan varian. Tambah varian untuk bidang lain yang benar-benar Anda kuasai, lalu atur kata kunci judul yang memilih varian itu.',
+    lettersDefault: 'Surat utama',
+    lettersVariantLabel: 'Nama varian',
+    lettersVariantBody: 'Isi surat',
+    lettersAdd: 'Tambah varian surat',
+    lettersRemove: 'Hapus varian {label}',
+    lettersRulesTitle: 'Aturan pemilihan berdasarkan judul lowongan',
+    lettersRulesDesc: 'Aturan diperiksa dari atas ke bawah. Bila judul memuat salah satu kata kunci, varian pada baris itu yang dipakai. Bila tidak ada yang cocok, surat utama yang dipakai.',
+    lettersRuleMatch: 'Kata kunci judul, pisahkan dengan koma',
+    lettersRuleVariant: 'Varian yang dipakai',
+    lettersRuleAdd: 'Tambah aturan judul',
+    lettersAddRule: 'Tambah aturan judul',
+    lettersRuleRemove: 'Hapus aturan {number}',
+    lettersPlaceholdersTitle: 'Tempat isian yang dapat dipakai di isi surat',
+    lettersPlaceholdersBody: 'Tulis dengan dua kurung kurawal, misalnya {{nama}}, {{nama_posisi}}, {{nama_perusahaan}}, {{ringkasan}}, {{pendidikan}}, {{pengalaman}}, {{keterampilan}}, {{sertifikasi}}, {{portofolio}}, {{ketersediaan}}, {{kota}}, {{email}}, {{telepon}}. Nama posisi dan perusahaan diisi dari lowongan saat melamar.',
+    setupReviewTitle: 'Simpan profil dan surat ini?',
+    setupReviewDesc: 'Salinan lama dicadangkan lalu diganti dengan isi yang Anda tinjau. Surat tersimpan dipakai pada pelamaran berikutnya. Tindakan ini tidak mengaktifkan pelamaran otomatis dan tidak mengirim lamaran.',
+    setupSaved: 'Profil dan surat sudah disimpan. Pelamaran otomatis tetap mengikuti status jeda atau aktif yang berlaku.',
+    setupNoChanges: 'Tidak ada perubahan profil atau surat yang perlu disimpan.',
+    setupStale: 'Profil atau surat berubah setelah Anda mulai menyunting. Muat ulang halaman untuk mengambil data terbaru lalu tinjau kembali.',
+    setupLoadFailed: 'Profil dan surat tidak dapat dimuat.',
+    setupProfileChanges: 'Isian profil yang berubah: {fields}',
+    setupLettersChanged: 'Katalog surat atau aturan varian berubah.',
+    setupProfileOnly: 'Profil',
+    setupLettersOnly: 'Surat',
+    errSetupInvalid: 'Ada isian profil atau surat yang belum benar. Periksa pesan dari layanan.',
+    errSetupRequired: 'Lengkapi nama pada profil dan surat utama sebelum mencoba atau mengirim lamaran.',
+    savedProfile: 'Profil dan surat tersimpan.',
+    savingSetup: 'Menyimpan profil…',
   }
 
   const CSS = `
@@ -453,6 +502,9 @@
       case 'POLICY_CEILING': return fill(t('errPolicyCeiling'), { policy })
       case 'SETTINGS_INVALID': return t('errSettingsInvalid')
       case 'SETTINGS_STALE': return t('settingsStale')
+      case 'SETUP_INVALID': return safeMessage(error, t('errSetupInvalid'))
+      case 'SETUP_STALE': return t('setupStale')
+      case 'SETUP_REQUIRED': return t('errSetupRequired')
       case 'REPORT_NOT_FOUND': return t('errReportNotFound')
       case 'INTERNAL_ERROR': return t('errInternal')
       case 'NETWORK_ERROR': return t('errNetwork')
@@ -761,6 +813,7 @@
     const paused = plugin.state.paused
     const active = plugin.activeRun
     const legacy = engine.legacy
+    const embedded = engine.engine?.embedded === true
     const quota = effectiveQuota
     const max = Math.max(0, quota.maxPerDay ?? 0)
     const pct = max > 0 ? Math.min(100, (quota.sentToday / max) * 100) : 0
@@ -808,7 +861,7 @@
         quota.configuredMaxPerDay > policy.maxPerDay ? React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'warn' }, fill(t('policyCapped'), { effective: quota.maxPerDay, configured: quota.configuredMaxPerDay }))) : null,
         quota.targetMinPerDay > 0 && !quota.targetReached ? React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'warn' }, fill(t('shortfall'), { value: quota.shortfall }))) : null),
 
-      React.createElement('section', { className: 'jlm-card' },
+      embedded ? null : React.createElement('section', { className: 'jlm-card' },
         React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('legacyTitle'))),
         React.createElement('dl', { className: 'jlm-kv' }, legacyRows.map(([label, value, icon]) => React.createElement('div', { key: label },
           React.createElement('dt', null, label), React.createElement('dd', null, React.createElement('span', { className: 'jlm-inline' }, React.createElement('span', { style: { display: 'inline-flex' } }, React.createElement(Glyph, { name: icon, size: 14 })), value))))),
@@ -880,6 +933,128 @@
           React.createElement(Button, { variant: 'ghost', className: 'jlm-btn--small', icon: 'close', onClick: () => setPreview(null) }, t('closePreview'))),
         preview.truncated ? React.createElement(Alert, { kind: 'warn' }, fill(t('previewTruncated'), { count: preview.text.length })) : null,
         React.createElement('pre', null, preview.text)) : null)
+  }
+
+  function SetupTab({ t }) {
+    const h = React.createElement
+    const [baseline, setBaseline] = React.useState(null)
+    const [draft, setDraft] = React.useState(null)
+    const [revision, setRevision] = React.useState(null)
+    const [loading, setLoading] = React.useState(true)
+    const [busy, setBusy] = React.useState(null)
+    const [error, setError] = React.useState(null)
+    const [notice, setNotice] = React.useState(null)
+    const [dialog, setDialog] = React.useState(null)
+    const alive = React.useRef(true)
+    const clone = value => JSON.parse(JSON.stringify(value))
+    const applyResult = result => {
+      const next = { profile: result.profile, letters: result.letters }
+      const copy = clone(next)
+      setBaseline(copy); setDraft(clone(copy)); setRevision(result.revision)
+    }
+    const load = React.useCallback(async () => {
+      setLoading(true); setError(null); setNotice(null)
+      try {
+        const result = await apiRequest('/setup')
+        if (alive.current) applyResult(result)
+      } catch (cause) {
+        if (alive.current) setError(translateError(cause, t))
+      } finally { if (alive.current) setLoading(false) }
+    }, [t])
+    React.useEffect(() => { alive.current = true; load(); return () => { alive.current = false } }, [load])
+    const fields = [
+      ['nama', 'profileFieldName', false], ['ringkasan', 'profileFieldSummary', true], ['pendidikan', 'profileFieldEducation', true],
+      ['pengalaman', 'profileFieldExperience', true], ['keterampilan', 'profileFieldSkills', true], ['sertifikasi', 'profileFieldCertifications', true],
+      ['portofolio', 'profileFieldPortfolio', true], ['ketersediaan', 'profileFieldAvailability', true], ['kota', 'profileFieldCity', false],
+      ['email', 'profileFieldEmail', false], ['telepon', 'profileFieldPhone', false],
+    ]
+    const labels = Object.fromEntries(fields.map(([key, label]) => [key, t(label)]))
+    if (loading && !draft) return h('div', { className: 'jlm-card' }, h('div', { className: 'jlm-loading', role: 'status' }, h(Spinner), t('loading')))
+    if (!draft) return h('div', { role: 'tabpanel', id: 'jlm-panel-setup', 'aria-labelledby': 'jlm-tab-setup' }, h(Alert, { kind: 'error' }, error || t('setupLoadFailed')), h('div', { style: { marginTop: '14px' } }, h(Button, { variant: 'secondary', icon: 'refresh', onClick: load }, t('retry'))))
+    const dirty = JSON.stringify(draft) !== JSON.stringify(baseline)
+    const disabled = Boolean(busy)
+    const setProfile = (field, value) => { setNotice(null); setDraft(prev => ({ ...prev, profile: { ...prev.profile, [field]: value } })) }
+    const setLetters = updater => { setNotice(null); setDraft(prev => ({ ...prev, letters: updater(prev.letters) })) }
+    const addVariant = () => setLetters(letters => {
+      if (letters.variants.length >= 8) return letters
+      let number = letters.variants.length + 1
+      let id = `varian-${number}`
+      while (letters.variants.some(item => item.id === id)) { number += 1; id = `varian-${number}` }
+      return { ...letters, variants: [...letters.variants, { id, label: `Varian ${number}`, body: 'Kepada Tim Rekrutmen {{nama_perusahaan}}\n\nSaya {{nama}}, melamar posisi {{nama_posisi}} di {{nama_perusahaan}}.\n\n{{ringkasan}}\n\nHormat saya,\n{{nama}}' }] }
+    })
+    const removeVariant = id => setLetters(letters => {
+      if (letters.variants.length <= 1) return letters
+      const variants = letters.variants.filter(item => item.id !== id)
+      return { ...letters, variants, defaultVariant: id === letters.defaultVariant ? variants[0].id : letters.defaultVariant, rules: letters.rules.filter(rule => rule.variant !== id) }
+    })
+    const updateVariant = (id, patch) => setLetters(letters => ({ ...letters, variants: letters.variants.map(item => item.id === id ? { ...item, ...patch } : item) }))
+    const addRule = () => setLetters(letters => ({ ...letters, rules: [...letters.rules, { match: [], variant: letters.defaultVariant }] }))
+    const updateRule = (index, patch) => setLetters(letters => ({ ...letters, rules: letters.rules.map((rule, at) => at === index ? { ...rule, ...patch } : rule) }))
+    const removeRule = index => setLetters(letters => ({ ...letters, rules: letters.rules.filter((_, at) => at !== index) }))
+    async function review() {
+      if (busy || !dirty) return
+      setBusy('plan'); setError(null); setNotice(null)
+      try {
+        const plan = await apiRequest('/setup/plan', { method: 'POST', body: { profile: draft.profile, letters: draft.letters } })
+        if (!plan.changed) { setNotice({ kind: 'info', message: t('setupNoChanges') }); return }
+        setDialog({ plan, revision: plan.revision })
+      } catch (cause) {
+        const details = Array.isArray(cause?.details?.errors) ? cause.details.errors.map(item => `${item.field}: ${item.message}`).join(' · ') : ''
+        const message = translateError(cause, t)
+        setError(details ? `${message} ${details}` : message)
+      } finally { if (alive.current) setBusy(null) }
+    }
+    async function save() {
+      if (!dialog || busy) return
+      setBusy('save'); setError(null); setNotice(null)
+      try {
+        const result = await apiRequest('/setup/apply', { method: 'POST', body: { profile: draft.profile, letters: draft.letters, expectedRevision: dialog.revision, confirm: true } })
+        setDialog(null); applyResult(result); setNotice({ kind: 'success', message: t('setupSaved') })
+      } catch (cause) {
+        setDialog(null); setError(translateError(cause, t))
+      } finally { if (alive.current) setBusy(null) }
+    }
+    const stack = { display: 'grid', gap: '12px' }
+    const textAreaStyle = { minHeight: '110px', resize: 'vertical', paddingTop: '10px', paddingBottom: '10px', fontFamily: 'inherit', lineHeight: '1.55' }
+    return h('div', { role: 'tabpanel', id: 'jlm-panel-setup', 'aria-labelledby': 'jlm-tab-setup' },
+      error ? h(Alert, { kind: 'error' }, error) : null,
+      notice ? h(Alert, { kind: notice.kind }, notice.message) : null,
+      h('section', { className: 'jlm-card', style: { marginBottom: '16px' } },
+        h('h2', { className: 'jlm-card-title' }, t('setupAiTitle')),
+        h('p', { className: 'jlm-card-desc' }, t('setupAiBody')),
+        h('div', { style: { marginTop: '14px' } }, h(Alert, { kind: 'info' }, t('setupPrivacy')))),
+      h('form', { className: 'jlm-card jlm-form', noValidate: true, onSubmit: event => { event.preventDefault(); review() } },
+        h('div', { className: 'jlm-card-head' }, h('div', null, h('h2', { className: 'jlm-form-title' }, t('setupTitle')), h('p', { className: 'jlm-card-desc' }, t('setupDesc'))), h(Button, { variant: 'secondary', className: 'jlm-btn--icon', icon: 'refresh', 'aria-label': t('refresh'), busy: loading, disabled, onClick: load })),
+        h('fieldset', { className: 'jlm-fieldset', disabled, style: { border: 0, padding: 0, margin: 0 } },
+          h(FieldGroupHeading, { title: t('profileSection'), description: t('profileSectionDesc') }),
+          h('div', { className: 'jlm-fields', style: { marginBottom: '28px' } }, fields.map(([key, labelKey, long]) => h('div', { className: `jlm-field${long ? ' jlm-field--wide' : ''}`, key },
+            h('label', { className: 'jlm-label', htmlFor: `jlm-profile-${key}` }, t(labelKey)),
+            h(long ? 'textarea' : 'input', { id: `jlm-profile-${key}`, className: 'jlm-input', style: long ? { ...textAreaStyle, width: '100%', boxSizing: 'border-box' } : { width: '100%', boxSizing: 'border-box' }, rows: long ? 3 : undefined, type: long ? undefined : 'text', value: draft.profile[key] ?? '', onChange: event => setProfile(key, event.target.value) })))),
+          h(FieldGroupHeading, { title: t('lettersSection'), description: t('lettersSectionDesc') }),
+          h('div', { className: 'jlm-field jlm-field--wide' }, h('label', { className: 'jlm-label', htmlFor: 'jlm-default-letter' }, t('lettersDefault')), h('select', { id: 'jlm-default-letter', className: 'jlm-input', style: { width: '100%', maxWidth: '420px' }, value: draft.letters.defaultVariant, onChange: event => setLetters(letters => ({ ...letters, defaultVariant: event.target.value })) }, draft.letters.variants.map(item => h('option', { key: item.id, value: item.id }, `${item.label} (${item.id})`)))),
+          h('div', { style: stack }, draft.letters.variants.map((variant, index) => h('section', { key: variant.id, style: { border: '1px solid var(--dsw-alias-border-l2)', borderRadius: '12px', padding: '16px' } },
+            h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center', marginBottom: '10px' } }, h('strong', null, `${t('lettersVariantLabel')} ${index + 1} · ${variant.id}`), draft.letters.variants.length > 1 ? h(Button, { variant: 'ghost', className: 'jlm-btn--small', icon: 'close', onClick: () => removeVariant(variant.id), disabled }, fill(t('lettersRemove'), { label: variant.label || variant.id })) : null),
+            h('label', { className: 'jlm-label', htmlFor: `jlm-variant-label-${variant.id}` }, t('lettersVariantLabel')),
+            h('input', { id: `jlm-variant-label-${variant.id}`, className: 'jlm-input', style: { width: '100%', boxSizing: 'border-box', marginBottom: '10px' }, value: variant.label, onChange: event => updateVariant(variant.id, { label: event.target.value }) }),
+            h('label', { className: 'jlm-label', htmlFor: `jlm-variant-body-${variant.id}` }, t('lettersVariantBody')),
+            h('textarea', { id: `jlm-variant-body-${variant.id}`, className: 'jlm-input', style: { ...textAreaStyle, width: '100%', boxSizing: 'border-box', minHeight: '190px' }, value: variant.body, onChange: event => updateVariant(variant.id, { body: event.target.value }) })))),
+          h('div', { style: { marginTop: '12px' } }, h(Button, { variant: 'secondary', icon: 'plus', onClick: addVariant, disabled: draft.letters.variants.length >= 8 }, t('lettersAdd'))),
+          h('div', { style: { marginTop: '18px' } }, h('p', { className: 'jlm-hint' }, t('lettersPlaceholdersTitle')), h('p', { className: 'jlm-hint' }, t('lettersPlaceholdersBody'))),
+          h('div', { style: { marginTop: '26px' } }, h('h3', null, t('lettersRulesTitle')), h('p', { className: 'jlm-hint' }, t('lettersRulesDesc'))),
+          draft.letters.rules.length ? h('div', { style: { ...stack, marginTop: '12px' } }, draft.letters.rules.map((rule, index) => h('div', { key: index, style: { display: 'grid', gridTemplateColumns: 'minmax(160px, 1fr) minmax(130px, 0.6fr) auto', gap: '8px', alignItems: 'end' } },
+            h('div', null, h('label', { className: 'jlm-label', htmlFor: `jlm-rule-match-${index}` }, t('lettersRuleMatch')), h('input', { id: `jlm-rule-match-${index}`, className: 'jlm-input', style: { width: '100%', boxSizing: 'border-box' }, value: rule.match.join(', '), onChange: event => updateRule(index, { match: event.target.value.split(',').map(item => item.trim()).filter(Boolean) }) })),
+            h('div', null, h('label', { className: 'jlm-label', htmlFor: `jlm-rule-variant-${index}` }, t('lettersRuleVariant')), h('select', { id: `jlm-rule-variant-${index}`, className: 'jlm-input', style: { width: '100%' }, value: rule.variant, onChange: event => updateRule(index, { variant: event.target.value }) }, draft.letters.variants.map(item => h('option', { key: item.id, value: item.id }, item.label)))),
+            h(Button, { variant: 'ghost', className: 'jlm-btn--small', icon: 'close', 'aria-label': fill(t('lettersRuleRemove'), { number: index + 1 }), onClick: () => removeRule(index), disabled })))) : null,
+          h('div', { style: { marginTop: '12px' } }, h(Button, { variant: 'secondary', icon: 'plus', onClick: addRule, disabled: draft.letters.rules.length >= 50 }, t('lettersAddRule')))),
+        h('div', { className: 'jlm-form-actions' },
+          h('p', { className: 'jlm-draft-state' }, dirty ? h('span', { className: 'jlm-dirty-dot', 'aria-hidden': 'true' }) : null, dirty ? t('draftDirty') : t('draftClean')),
+          h('div', { className: 'jlm-form-buttons' },
+            h(Button, { variant: 'ghost', onClick: () => { setDraft(clone(baseline)); setError(null); setNotice(null) }, disabled: !dirty || disabled }, t('discard')),
+            h(Button, { variant: 'primary', type: 'submit', icon: 'check', busy: busy === 'plan', disabled: !dirty || disabled }, busy === 'plan' ? t('checking') : t('review'))))),
+      dialog ? h(Modal, { t, title: t('setupReviewTitle'), description: t('setupReviewDesc'), onClose: () => { if (!busy) setDialog(null) }, onConfirm: save, confirmLabel: t('saveChanges'), busy: busy === 'save', busyLabel: t('savingSetup') },
+        h('div', { className: 'jlm-dialog-changes' },
+          dialog.plan.changes.profileFields.length ? h('p', { className: 'jlm-dialog-note' }, fill(t('setupProfileChanges'), { fields: dialog.plan.changes.profileFields.map(field => labels[field] || field).join(', ') })) : null,
+          dialog.plan.changes.lettersChanged ? h('p', { className: 'jlm-dialog-note' }, t('setupLettersChanged')) : null)) : null)
   }
 
   function JagaLamarApp({ t }) {
@@ -1041,7 +1216,7 @@
       else if (dialog.kind === 'settings') saveSettings(dialog.patch, dialog.revision)
     }
 
-    const tabs = [['overview', t('overview')], ['preferences', t('preferences')], ['limits', t('limits')], ['reports', t('reports')]]
+    const tabs = [['overview', t('overview')], ['setup', t('setup')], ['preferences', t('preferences')], ['limits', t('limits')], ['reports', t('reports')]]
     const onTabKeyDown = event => {
       const index = tabs.findIndex(item => item[0] === tab)
       let next = null
@@ -1074,6 +1249,7 @@
         onPause: () => performControl('pause', false),
         onViewReports: () => switchTab('reports'),
       })
+      if (tab === 'setup') content = React.createElement(SetupTab, { t })
       if (tab === 'preferences' || tab === 'limits') {
         const idPrefix = 'jlm-field'
         const err = field => fieldErrors[field]

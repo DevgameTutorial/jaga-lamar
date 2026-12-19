@@ -1,0 +1,11 @@
+{
+  "defaultVariant": "generic",
+  "variants": [
+    {
+      "id": "generic",
+      "label": "Umum",
+      "body": "Kepada Tim Rekrutmen {{nama_perusahaan}}\n\nSaya {{nama}}, melamar posisi {{nama_posisi}} di {{nama_perusahaan}}.\n\n{{ringkasan}}\n\nPendidikan: {{pendidikan}}\nPengalaman: {{pengalaman}}\nKeterampilan: {{keterampilan}}\nSertifikasi: {{sertifikasi}}\nPortofolio: {{portofolio}}\nKetersediaan: {{ketersediaan}}\n\nHormat saya,\n{{nama}}\n{{email}} | {{telepon}} | {{kota}}"
+    }
+  ],
+  "rules": []
+}

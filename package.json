@@ -9,13 +9,17 @@
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./setup": "./scripts/setup.mjs"
   },
   "files": [
     "index.js",
     "client.js",
     "src/*.js",
-    "runtime/jagamalar_bridge.py",
+    "runtime/**/*.py",
+    "runtime/**/*.json",
+    "runtime/**/*.txt",
+    "scripts/setup.mjs",
     "skills/job-hunting-agent/SKILL.md",
     "locale",
     "cordis.patch.yml",
@@ -47,8 +51,9 @@
     "node": ">=20"
   },
   "scripts": {
+    "setup": "node scripts/setup.mjs",
     "test": "node --test",
-    "check": "node --check index.js && node --check client.js && node --check src/core.js && node --check src/ui-api.js && node --check scripts/verify-release.mjs && python -m py_compile runtime/jagamalar_bridge.py && node scripts/verify-release.mjs",
+    "check": "node --check index.js && node --check client.js && node --check src/core.js && node --check src/ui-api.js && node --check scripts/verify-release.mjs && node --check scripts/setup.mjs && python -B -m compileall -q runtime && node scripts/verify-release.mjs",
     "verify:release": "node scripts/verify-release.mjs"
   },
   "keywords": [

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { apply } from '../index.js'
 import { buildUiRoutes, UI_CLIENT_VALUE, UI_ORIGIN_HEADER, UI_API_PREFIX } from '../src/ui-api.js'
 import {
-  JagaLamarError, SKILL_ID, control, getStatus, normalizeConfig, readPluginState, readRunLock, reports, runAutomation, settings, verifySite,
+  JagaLamarError, SKILL_ID, setup, control, getStatus, normalizeConfig, readPluginState, readRunLock, reports, runAutomation, settings, verifySite,
 } from '../src/core.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -42,7 +42,7 @@ async function expectCode(promise, code) {
   })
 }
 
-test('registers six unique Host tools and the kebab-case runtime skill', async () => {
+test('registers seven unique Host tools and the kebab-case runtime skill', async () => {
   const env = workspace()
   try {
     const tools = new Map()
@@ -57,7 +57,7 @@ test('registers six unique Host tools and the kebab-case runtime skill', async (
       logger: { info() {}, warn() {} },
     }
     apply(ctx, { engineDir: env.engineDir, stateDir: env.stateDir })
-    assert.deepEqual([...tools.keys()].sort(), ['jagalamar_control', 'jagalamar_reports', 'jagalamar_run', 'jagalamar_settings', 'jagalamar_status', 'jagalamar_verify'])
+    assert.deepEqual([...tools.keys()].sort(), ['jagalamar_control', 'jagalamar_reports', 'jagalamar_run', 'jagalamar_settings', 'jagalamar_setup', 'jagalamar_status', 'jagalamar_verify'])
     assert.equal(skills.length, 1)
     assert.equal(skills[0].name, SKILL_ID)
     assert.equal(skills[0].name, skills[0].name.toLowerCase())
@@ -65,7 +65,7 @@ test('registers six unique Host tools and the kebab-case runtime skill', async (
     assert.match(skills[0].content, /jagalamar_run/)
     assert.match(skills[0].content, /jagalamar_reports/)
     assert.equal(skills[0].invocation.modelInvocable, true)
-    assert.equal(routes.length, 7)
+    assert.equal(routes.length, 10)
     assert.ok(routes.every(route => route.auth === 'required' && route.kind === 'exact'))
     assert.ok(routes.some(route => route.path === `${UI_API_PREFIX}/status`))
     const status = await tools.get('jagalamar_status').execute({}, {})
@@ -513,5 +513,97 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
   } finally {
     if (server) await new Promise(resolve => server.close(resolve))
     cleanup(env)
+  }
+})
+
+test('mode mandiri memakai mesin di dalam plugin dan data pengguna di stateDir, bukan jobstreet-auto', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'jagalamar-standalone-'))
+  try {
+    const stateDir = path.join(root, 'data')
+    const options = normalizeConfig({ stateDir, pythonExecutable: 'python', statusTimeoutMs: 15000 })
+    const status = await getStatus(options)
+    assert.equal(status.ok, true)
+    assert.equal(status.plugin.version, '1.0.0')
+    assert.equal(status.plugin.state.paused, true)
+    assert.equal(status.engine.engine.embedded, true)
+    assert.equal(status.engine.engine.directory, path.join(HERE, '..', 'runtime', 'engine'))
+    assert.equal(status.engine.legacy.quiescent, true)
+    assert.equal(status.engine.quota.sentToday, 0)
+    for (const file of ['config.json', 'letters.json', 'profile.json']) assert.ok(existsSync(path.join(stateDir, file)), `${file} awal harus ada`)
+    const before = await settings(options, { action: 'get' })
+    assert.deepEqual(before.settings.keywords, [])
+    const plan = await settings(options, { action: 'plan', keywords: ['perawat'], areas: ['Bandung'], areaSearchCenters: ['Bandung'], expectedSalary: 5000000, minScore: 3 })
+    assert.equal(plan.applied, false)
+    assert.equal(plan.changes.length, 5)
+    const saved = await settings(options, { action: 'apply', confirm: true, expectedRevision: plan.revision, keywords: ['perawat'], areas: ['Bandung'], areaSearchCenters: ['Bandung'], expectedSalary: 5000000, minScore: 3 })
+    assert.equal(saved.applied, true)
+    assert.ok(existsSync(path.join(stateDir, 'config.json')))
+    assert.equal((await settings(options, { action: 'get' })).settings.keywords[0], 'perawat')
+    const again = await getStatus(options)
+    assert.equal(again.engine.config.keywordsCount, 1)
+    assert.equal(again.engine.quota.sentToday, 0)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('profil dan surat buatan AI tervalidasi, dapat disunting, disimpan atomik, dan menolak tinjauan basi', async () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'jagalamar-setup-'))
+  try {
+    const stateDir = path.join(root, 'data')
+    const options = normalizeConfig({ stateDir, pythonExecutable: 'python' })
+    const initial = await setup(options, { action: 'get' })
+    assert.equal(initial.ready.profile, false)
+    assert.equal(initial.letters.defaultVariant, 'generic')
+    assert.match(initial.placeholders.join(','), /nama_posisi/)
+    const profile = {
+      nama: 'Contoh Perawat', ringkasan: 'Perawat rawat inap dengan pengalaman triase.', pendidikan: 'D3 Keperawatan',
+      pengalaman: 'Tiga tahun merawat pasien rawat inap.', keterampilan: 'Triase, komunikasi pasien.', sertifikasi: 'STR aktif',
+      portofolio: '', ketersediaan: 'Shift malam', kota: 'Bandung', email: 'contoh@example.invalid', telepon: '000-000',
+    }
+    const letters = {
+      defaultVariant: 'umum',
+      variants: [
+        { id: 'umum', label: 'Utama untuk semua bidang', body: 'Kepada Tim Rekrutmen {{nama_perusahaan}}\n\nSaya {{nama}}, melamar posisi {{nama_posisi}}. {{ringkasan}}' },
+        { id: 'kesehatan', label: 'Kesehatan', body: 'Kepada Tim {{nama_perusahaan}}\n\nSaya {{nama}}, melamar posisi {{nama_posisi}}. {{pengalaman}}' },
+      ],
+      rules: [{ match: ['perawat', 'nurse'], variant: 'kesehatan' }],
+    }
+    const plan = await setup(options, { action: 'plan', profile, letters })
+    assert.equal(plan.changed, true)
+    assert.equal(plan.applied, false)
+    assert.ok(plan.changes.profileFields.includes('nama'))
+    assert.equal(plan.changes.lettersChanged, true)
+    const unsaved = JSON.parse(readFileSync(path.join(stateDir, 'profile.json'), 'utf8'))
+    assert.equal(unsaved.nama, '')
+    const edited = { ...profile, ringkasan: 'Ringkasan sudah disunting pengguna.' }
+    const saved = await setup(options, { action: 'apply', profile: edited, letters, confirm: true, expectedRevision: plan.revision })
+    assert.equal(saved.applied, true)
+    assert.equal(saved.profile.ringkasan, 'Ringkasan sudah disunting pengguna.')
+    assert.equal(saved.letters.rules[0].variant, 'kesehatan')
+    assert.ok(existsSync(path.join(stateDir, 'setup-history.jsonl')))
+    assert.ok(readdirSync(path.join(stateDir, 'backups')).some(name => name.startsWith('profile-')))
+    await expectCode(setup(options, { action: 'apply', profile, letters, confirm: true, expectedRevision: plan.revision }), 'SETUP_STALE')
+    await expectCode(setup(options, { action: 'plan', letters: { ...letters, defaultVariant: 'hilang' } }), 'SETUP_INVALID')
+    await expectCode(setup(options, { action: 'plan', letters: { ...letters, variants: [{ id: 'umum', label: 'X', body: 'Halo {{rahasia}}' }], defaultVariant: 'umum', rules: [] } }), 'SETUP_INVALID')
+    await expectCode(setup(options, { action: 'apply', profile, letters, expectedRevision: saved.revision }), 'CONFIRMATION_REQUIRED')
+    const reread = await setup(options, { action: 'get' })
+    assert.equal(reread.profile.nama, 'Contoh Perawat')
+    assert.equal(reread.ready.letters, true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('mesin yang dipaketkan tidak memakai jalur atau kendali jobstreet-auto dan tidak memuat identitas pribadi pemilik', () => {
+  const engineDir = path.join(HERE, '..', 'runtime', 'engine')
+  for (const name of ['bot.py', 'report.py', 'verify.py', 'letters.py', 'engine_control.py', 'runtime_paths.py']) {
+    const source = readFileSync(path.join(engineDir, name), 'utf8')
+    assert.doesNotMatch(source, /from\s+automation_control|import\s+automation_control|\.blade|jobstreet-auto/i, `${name} masih mengikat mesin lama`)
+  }
+  const defaults = path.join(engineDir, 'defaults')
+  for (const name of ['config.json', 'letters.json', 'profile.json']) {
+    const source = readFileSync(path.join(defaults, name), 'utf8')
+    assert.doesNotMatch(source, /Hafizh|Alviansyah|Bazcorp|Griya Bukit|089614|jobstreet-auto/i, `${name} membawa data pribadi`)
   }
 })

@@ -17,6 +17,10 @@ Versi rilis lokal dengan antarmuka berbahasa Indonesia. Angka versi ditetapkan a
 - Route `/jagalamar/api/` yang memerlukan izin, memanggil fungsi layanan yang sama dengan tool. Pemeriksaan pemilik, header klien, Origin atau metadata situs, metode, ukuran badan permintaan, konfirmasi, dan revisi tinjauan dicakup tes.
 - Manifes bagian halaman, kamus bahasa Indonesia melalui layanan bahasa DSH, dan CSS dengan token tema DeepSeek Harness serta pengurangan gerak.
 - Pemeriksaan rilis `npm run check` tanpa dependensi, alur GitHub Actions untuk `windows-latest`, aturan kontribusi, formulir laporan masalah, daftar periksa privasi pull request, dan catatan arsitektur.
+- **Mesin mandiri di dalam paket:** `runtime/engine/` kini membawa pencarian lowongan, penilaian, pengisian formulir, pengiriman, laporan Excel/Word, dan pemeriksaan bukti. Tidak ada pembacaan kode, konfigurasi, state, profil browser, atau jadwal Windows dari `jobstreet-auto`.
+- **Profil dan surat milik pengguna:** `jagalamar_setup` dan tab **Profil & Surat** menyediakan `get`, `plan`, `apply`, isian profil yang dapat disunting, surat utama, hingga delapan varian, aturan pemilihan berdasarkan judul, validasi tempat isian, cadangan, riwayat, dan perlindungan revisi. Agen dapat membaca CV melalui koneksi DSH lalu mengisi draf; pengiriman merender templat tersimpan tanpa memanggil model per lowongan.
+- **Pemasang satu perintah:** `npm run setup` menyiapkan lingkungan Python terisolasi, Playwright, python-docx, openpyxl, dan Chromium. Chrome sistem dipakai lebih dulu; login JobStreet tetap manual. Bladebro dan DonSeTch didokumentasikan sebagai alat MCP opsional, bukan ketergantungan mesin.
+- **Data terpisah per pengguna:** keadaan, kriteria, profil, surat, log, laporan, dan riwayat berada di `~/.jagalamar` atau `stateDir` pilihan. Paket hanya memuat konfigurasi dan templat generik tanpa identitas pribadi.
 
 ### Diperbaiki setelah tinjauan UI/UX independen
 
