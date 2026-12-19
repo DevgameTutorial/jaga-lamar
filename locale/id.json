@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "JagaLamar",
+    "description": "Otomasi lamaran JobStreet yang terjaga. Skill bawaan Job-Hunting-Agent membaca status, menampilkan pratinjau atau dry-run, menjeda atau melanjutkan gerbang plugin, mengatur preferensi yang didukung, dan mengirim lamaran nyata hanya dengan konfirmasi eksplisit saat plugin aktif."
+  }
+}

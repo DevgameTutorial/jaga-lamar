@@ -1,0 +1,26 @@
+node_modules/
+__pycache__/
+*.py[cod]
+*.log
+.env
+.env.*
+!.env.example
+
+# Local runtime state never belongs in the repository.
+.jagalamar/
+.jagalamar-state/
+state.json
+state.json.tmp-*
+run.lock
+runs/
+backups/
+settings-history.jsonl
+
+# Real personal engine data or local overrides.
+config.local.json
+cookies*.sqlite
+*.docx
+*.xlsx
+*.pdf
+.DS_Store
+Thumbs.db

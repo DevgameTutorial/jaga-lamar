@@ -1,0 +1,19 @@
+{
+  "identity": {
+    "name": "Test Person",
+    "email": "private@example.invalid",
+    "phone": "+000000000"
+  },
+  "expected_salary": 6000000,
+  "max_per_day": 5,
+  "areas": ["Gunung Putri", "Depok"],
+  "area_search_centers": ["Bogor"],
+  "keywords": ["IT Support", "Web Developer"],
+  "selection": {
+    "min_score": 4,
+    "max_candidates": 14,
+    "min_listed_salary": 4500000,
+    "hard_exclude": ["guru"]
+  },
+  "default_letter_variant": "generic"
+}

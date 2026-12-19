@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "JagaLamar",
+    "description": "Guarded JobStreet application automation. The bundled Job-Hunting-Agent skill reads live status, previews or dry-runs candidates, pauses or resumes the plugin gate, tunes supported preferences, and sends real applications only with explicit confirmation and an active plugin state."
+  }
+}

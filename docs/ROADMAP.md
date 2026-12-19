@@ -1,0 +1,66 @@
+# JagaLamar roadmap
+
+This is the implementation roadmap derived from the internal design record v1.3 and public whitepaper v1.1. It records only what the repository actually contains.
+
+## M0 · Concept and naming — complete
+
+- Plugin: **JagaLamar**.
+- Skill: **Job-Hunting-Agent** (DSH runtime id `job-hunting-agent`).
+- Engine: existing local `jobstreet-auto`.
+- Internal design record and public whitepaper live with the owner, not in this repository.
+
+## M1 · Host foundation v0.1.0 — current
+
+- [x] Installable Host-only DSH bundle with localized metadata and original icon.
+- [x] Runtime skill registration under the kebab-case id.
+- [x] `jagalamar_status` read-only status with sanitized preferences, legacy state, quota, and reports.
+- [x] Plugin-scoped fail-safe gate; fresh install and invalid state are paused.
+- [x] `jagalamar_control` pause/resume with explicit confirmation and legacy-quiescence refusal.
+- [x] `jagalamar_settings` get/plan/apply for supported preferences; atomic write, backup, audit history, no activation on apply.
+- [x] `jagalamar_run` preview/dry_run/apply through an allow-listed Python bridge and existing engine.
+- [x] Hard quota cap and target-minimum reporting; old gate/task untouched.
+- [x] Run logs, structured errors, fake-engine tests without live submissions.
+- [x] Installed into the owner's desktop profile and verified read-only against the real engine.
+- [x] New DSH daily automation task authored for the replacement path, with legacy tasks left off.
+
+## M2 · Trusted controls and reporting
+
+- [ ] In-flight cancellation: pause should signal the active bridge process, wait at a safe checkpoint, and report forced termination honestly.
+- [ ] `jagalamar_reports`: locate today's Markdown/Excel/Word reports, present them, and parse consistent summary fields.
+- [ ] `jagalamar_verify`: wrap the engine's site comparison as a read-only evidence check with clear limits.
+- [ ] `jagalamar_feedback`: read evaluation notes and propose filter changes without applying them.
+- [ ] Settings restore from backup via a new draft and review; never silent rollback.
+- [ ] Windows Task preflight tests on a copied fixture and explicit operator diagnostics.
+
+## M3 · Ruang Kendali v1
+
+Build the actual DSH client UI, not a mock:
+
+- Native DSH slot/panel using host theme tokens and locale; no iframe or raw host DOM.
+- Ringkasan: plugin and legacy state, active run, progress to target/ceiling, next schedule, recent report/files.
+- Preferensi: keyword chips, supported job filters, location centers/areas, salary, draft badge, before/after review.
+- Batas harian: min/max steppers, hard policy ceiling, explanatory examples.
+- Validation summary with focus management, inline errors, no color-only status, keyboard and screen-reader labels.
+- Preference changes only via draft → review → apply; never resume automation from a settings action.
+
+## M4 · Engine capabilities behind the remaining controls
+
+These require explicit engine changes and tests, not merely new buttons:
+
+- [ ] Structured employment type: full-time, contract, part-time, internship, freelance.
+- [ ] Work arrangement: on-site, hybrid, remote, including conservative handling of missing metadata.
+- [ ] Multiple search centers iterated fairly, replacing the single first center and hard-coded Depok fallback.
+- [ ] Excluded-area list that wins over accepted areas, including alias normalization.
+- [ ] Structured role-family presets mapping to tested tier/exclusion rules.
+- [ ] `min_per_day` integrated into scheduling/reporting with explicit shortfall semantics.
+- [ ] Safe live validation of unknown application questions; never guess or auto-expand rules.
+
+## M5 · Release readiness before any GitHub push
+
+- [ ] Public README reviewed for factuality and a security/privacy section.
+- [ ] Automated CI: Node tests, Python syntax, manifest validation, packaging file-list check.
+- [ ] DSH compatibility rechecked on the installed release; upgrade guide tested.
+- [ ] No personal data, real state, logs, backups, cookies, or machine-specific absolute paths in tracked files.
+- [ ] License, contribution notes, issue templates, and changelog reviewed.
+- [ ] Fresh-profile install test and uninstall/reinstall test.
+- [ ] Owner explicitly approves publication. Until then no remote and no push.

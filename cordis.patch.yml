@@ -1,0 +1,7 @@
+# JagaLamar is a Host-only DSH bundle. Its engine directory is discovered
+# automatically when this checkout sits beside jobstreet-auto; installation-
+# specific overrides belong in the user's profile patch, not in this file.
+- insert:
+    - id: jagalamar
+      name: dsh-jagalamar
+      config: {}
