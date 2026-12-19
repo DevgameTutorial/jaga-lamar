@@ -88,7 +88,7 @@
     fieldAreas: 'Accepted locations',
     hintAreas: 'Location text fragments that may match a job.',
     fieldCenter: 'Search center city',
-    hintCenter: 'One city on v0.2. The engine searches from the first center only.',
+    hintCenter: 'One city on this version. The engine searches from the first center only.',
     fieldExpected: 'Expected monthly salary (IDR)',
     hintExpected: 'A positive whole number in rupiah.',
     fieldMinScore: 'Minimum fitness score',
@@ -121,6 +121,7 @@
     saveFailed: 'Preferences could not be saved.',
     controlFailed: 'The gate could not be changed.',
     settingsStale: 'Settings changed after this review started. Your draft was kept and the latest baseline was loaded. Review the changes again before saving.',
+    settingsStaleReloadFailed: 'Settings changed after this review started. Your draft was kept, but the latest baseline could not be reloaded. Restore connection or refresh, then review again before saving.',
     errConfirmationRequired: 'This action needs explicit confirmation from the owner.',
     errLegacyActive: 'Legacy automation is still active or running. Its Windows Task must be disabled, its state paused, and no old bot running before the gate can open or a run can start.',
     errRunInProgress: 'A run is still active. Wait for it to stop before changing the gate or settings.',
@@ -128,11 +129,15 @@
     errQuotaFull: 'Today’s application quota is full. Nothing was started.',
     errPolicyCeiling: 'The requested daily ceiling is above the plugin policy limit ({policy}).',
     errSettingsInvalid: 'Some preference values were rejected by the Host.',
+    errReportNotFound: 'That report could not be found locally.',
+    errInternal: 'The Host reported an internal error. Try again or check the DSH logs.',
     errValidationField: 'Check this value.',
     errEngineUnavailable: 'The local engine or its Python bridge is unavailable. Check the engine folder and Python executable.',
     errNetwork: 'Ruang Kendali could not reach the Host.',
     errProtocol: 'The Host returned an unreadable response.',
     errUnknown: 'The Host could not complete the request.',
+    validationKeywordsMax: 'Use no more than 100 keywords.',
+    validationAreasMax: 'Use no more than 100 accepted locations.',
     validationSummary: 'Check the highlighted fields.',
     validationKeywords: 'Add at least one keyword.',
     validationAreas: 'Add at least one accepted location.',
@@ -398,6 +403,8 @@
       case 'POLICY_CEILING': return fill(t('errPolicyCeiling'), { policy })
       case 'SETTINGS_INVALID': return t('errSettingsInvalid')
       case 'SETTINGS_STALE': return t('settingsStale')
+      case 'REPORT_NOT_FOUND': return t('errReportNotFound')
+      case 'INTERNAL_ERROR': return t('errInternal')
       case 'NETWORK_ERROR': return t('errNetwork')
       case 'API_PROTOCOL': return t('errProtocol')
       case 'ENGINE_NOT_FOUND':
@@ -411,10 +418,10 @@
     }
   }
 
-  function localizedFieldMessage(field, t) {
+  function localizedFieldMessage(field, t, hostMessage = '') {
     switch (field) {
-      case 'keywords': return t('validationKeywords')
-      case 'areas': return t('validationAreas')
+      case 'keywords': return hostMessage.includes('100') ? t('validationKeywordsMax') : t('validationKeywords')
+      case 'areas': return hostMessage.includes('100') ? t('validationAreasMax') : t('validationAreas')
       case 'areaSearchCenters': return t('validationCenter')
       case 'expectedSalary': return t('validationExpected')
       case 'minScore': return t('validationScore')
@@ -505,7 +512,9 @@
     const errors = []
     const add = (field, message) => errors.push({ field, message })
     if (!draft.keywords.length) add('keywords', t('validationKeywords'))
+    else if (draft.keywords.length > 100) add('keywords', t('validationKeywordsMax'))
     if (!draft.areas.length) add('areas', t('validationAreas'))
+    else if (draft.areas.length > 100) add('areas', t('validationAreasMax'))
     if (!draft.center.trim()) add('areaSearchCenters', t('validationCenter'))
     const expected = numeric(draft.expectedSalary)
     if (!Number.isInteger(expected) || expected < 1 || expected > 1_000_000_000_000) add('expectedSalary', t('validationExpected'))
@@ -884,7 +893,7 @@
     function apiErrorToForm(error) {
       const code = error?.code
       const errors = code === 'SETTINGS_INVALID' && Array.isArray(error?.details?.errors)
-        ? error.details.errors.filter(item => item && typeof item.field === 'string').map(item => ({ field: item.field, message: localizedFieldMessage(item.field, t) }))
+        ? error.details.errors.filter(item => item && typeof item.field === 'string').map(item => ({ field: item.field, message: localizedFieldMessage(item.field, t, typeof item.message === 'string' ? item.message : '') }))
         : []
       return { code, message: translateError(error, t, status?.policy?.maxPerDay ?? 5), errors }
     }
@@ -922,12 +931,15 @@
         refreshStatus()
       } catch (error) {
         setDialog(null)
-        setFormError(apiErrorToForm(error))
+        const mapped = apiErrorToForm(error)
+        setFormError(mapped)
         if (error?.code === 'SETTINGS_STALE') {
           try {
             const latest = await apiRequest('/settings')
             if (mounted.current) applySettingsResult(latest, { resetDraft: false })
-          } catch {}
+          } catch {
+            if (mounted.current) setFormError({ ...mapped, message: t('settingsStaleReloadFailed') })
+          }
         }
       } finally {
         if (mounted.current) setBusy(null)

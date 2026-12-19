@@ -17,8 +17,8 @@ All notable changes to JagaLamar are documented here. The project follows semant
 
 - Review now sends only changed fields and carries the inspected config revision. A concurrent config change is rejected with `SETTINGS_STALE` before any write; the draft stays in place, the new baseline loads, and another review is required.
 - Preferences and Daily limits expose proper tabpanel IDs and labels. Discard moves focus to the form heading; successful saves and gate changes focus the status notice; unavailable modal openers no longer swallow focus.
-- Control failures use a gate-specific heading. Known Host error codes and field errors map to localized panel copy instead of showing raw Indonesian Host messages in the English UI.
-- Initial-load retry calls the data loader again instead of reloading the whole DSH window.
+- Control failures use a gate-specific heading. Known Host error codes, report/internal failures, and field errors map to localized panel copy instead of showing raw Indonesian Host messages in the English UI; list-length validation is checked before calling the Host.
+- Initial-load retry calls the data loader again instead of reloading the whole DSH window. A stale-save baseline reload that also fails reports that failure instead of claiming the baseline was refreshed.
 - Loading hides the version footer until status is known, and engine failures map to localized copy.
 
 ### Verified
