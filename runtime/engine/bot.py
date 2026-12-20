@@ -979,6 +979,7 @@ def main(argv=None):
     report_failed = False
     skipped_company = 0
     candidate_cap = max(1, int(CONFIG["selection"].get("max_candidates", 20) or 20))
+    max_search_pages = max(1, int(CONFIG["selection"].get("max_pages", 5) or 5))
     cards_scanned = 0
     unique_cards = 0
     duplicate_cards = 0
@@ -988,6 +989,7 @@ def main(argv=None):
         "judul-diblokir": 0, "kedaluwarsa": 0, "kartu-ditolak": 0, "anonim": 0,
     }
     outside_area_samples = []
+    outside_area_counts = {}
     recommended = []
     review = []
     rejected_count = 0
@@ -1042,10 +1044,12 @@ def main(argv=None):
                 "max_per_day": int(CONFIG.get("max_per_day", 0) or 0),
                 "min_per_day": int(CONFIG.get("min_per_day", 0) or 0),
                 "max_candidates": candidate_cap,
+                "max_search_pages": max_search_pages,
             },
             "counts": counts,
             "card_skips": {key: value for key, value in card_skips.items() if value},
             "outside_area_samples": list(outside_area_samples),
+            "outside_area_counts": dict(sorted(outside_area_counts.items(), key=lambda item: (-item[1], item[0]))[:40]),
             "evaluations": evaluations,
         }
         try:
@@ -1163,6 +1167,7 @@ def main(argv=None):
                                 continue
                             if not in_area(c["location"]):
                                 card_skips["luar-area"] += 1
+                                outside_area_counts[c["location"]] = outside_area_counts.get(c["location"], 0) + 1
                                 if len(outside_area_samples) < 8 and c["location"] not in outside_area_samples:
                                     outside_area_samples.append(c["location"])
                                 continue
@@ -1202,7 +1207,7 @@ def main(argv=None):
                         log(f"  '{kw}' @ {where} hal.1: {len(cards)} kartu, {fresh} kandidat baru")
                         nap(1.5, 3.0)
 
-                    for next_page in (2, 3):
+                    for next_page in range(2, max_search_pages + 1):
                         if len(cands) >= candidate_cap:
                             break
                         for kw in keywords:

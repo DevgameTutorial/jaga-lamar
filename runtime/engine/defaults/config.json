@@ -8,6 +8,7 @@
   "selection": {
     "min_score": 5,
     "max_candidates": 20,
+    "max_pages": 5,
     "anon_company_penalty": 1,
     "skip_anonymous": false,
     "salary_bonus_min": 1,

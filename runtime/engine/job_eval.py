@@ -89,6 +89,10 @@ AREA_REGIONS = {
     "tapos": ("depok",),
     "margonda": ("depok",),
 }
+AREA_ALIASES = {
+    "kelapa nunggal": ("klapanunggal",),
+    "klapanunggal": ("kelapa nunggal",),
+}
 
 _SKILL_LEAD = re.compile(
     r"^(?:menguasai|memahami|mahir(?:\s+dalam)?|terbiasa(?:\s+dengan)?|"
@@ -137,6 +141,27 @@ def first_hit(text: Any, keywords: Any) -> str:
         if hit(text, keyword):
             return text_of(keyword)
     return ""
+
+
+_ROLE_KEYWORD = re.compile(
+    r"^(full stack|fullstack|backend|frontend|web|software)\s+(developer|engineer|programmer)$"
+)
+
+
+def _keyword_variants(keyword: Any) -> list[str]:
+    """Varian sederhana untuk frasa peran, tanpa melonggarkan daftar blokir."""
+    base = fold(keyword)
+    if not base:
+        return []
+    match = _ROLE_KEYWORD.match(base)
+    if not match:
+        return [base]
+    modifier = match.group(1)
+    return [f"{modifier} {noun}" for noun in ("developer", "engineer", "programmer")]
+
+
+def keyword_hit(text: Any, keyword: Any) -> bool:
+    return any(hit(text, variant) for variant in _keyword_variants(keyword))
 
 
 def _numeric_value(token: str, unit: str) -> float:
@@ -263,7 +288,13 @@ def profile_skills(profile: dict[str, Any] | None) -> list[str]:
 
 
 def area_match_kind(location: Any, areas: Any) -> str:
-    """Kembalikan ``direct``, ``parent``, atau kosong untuk lokasi lowongan."""
+    """Kembalikan ``direct``, ``region``, ``parent``, atau kosong untuk lokasi lowongan.
+
+    ``region`` berarti pengguna secara eksplisit menerima nama kota/kabupaten
+    (misalnya "Kabupaten Bogor") sehingga label kota tanpa awalan di lowongan
+    tetap dianggap cocok. ``parent`` hanya dugaan dari kecamatan dan diterima
+    untuk membuka detail, bukan untuk meloloskan lokasi di tahap akhir.
+    """
     loc = fold(location)
     if not loc:
         return ""
@@ -271,8 +302,19 @@ def area_match_kind(location: Any, areas: Any) -> str:
     for area in active:
         if area in loc:
             return "direct"
+        for alias in AREA_ALIASES.get(area, ()):
+            if re.search(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", loc):
+                return "direct"
     for area in active:
-        for parent in AREA_REGIONS.get(area, ()):
+        prefix = re.match(r"^(?:kota|kabupaten|kab\.?|kecamatan|kec\.?)\s+", area)
+        if prefix:
+            base = area[prefix.end():].strip()
+            if base and re.search(rf"(?<![a-z0-9]){re.escape(base)}(?![a-z0-9])", loc):
+                return "region"
+    for area in active:
+        prefix = re.match(r"^(?:kota|kabupaten|kab\.?|kecamatan|kec\.?)\s+", area)
+        base = area[prefix.end():].strip() if prefix else area
+        for parent in AREA_REGIONS.get(base, ()) or AREA_REGIONS.get(area, ()):
             if re.search(rf"(?<![a-z]){re.escape(parent)}(?![a-z])", loc):
                 return "parent"
     return ""
@@ -280,7 +322,7 @@ def area_match_kind(location: Any, areas: Any) -> str:
 
 def in_area(location: Any, areas: Any, *, allow_parent: bool = False) -> bool:
     kind = area_match_kind(location, areas)
-    return kind == "direct" or (allow_parent and kind == "parent")
+    return kind in ("direct", "region") or (allow_parent and kind == "parent")
 
 
 def title_blocked(title: Any, blocked: Any) -> bool:
@@ -292,7 +334,7 @@ def _quote(text: str, keyword: str, limit: int = 220) -> str:
     chunks = re.split(r"(?<=[.!?])\s+|\n+", text_of(text))
     for chunk in chunks:
         clean = re.sub(r"\s+", " ", chunk).strip(" -•●|")
-        if clean and hit(clean, keyword):
+        if clean and keyword_hit(clean, keyword):
             return clean[:limit] + ("..." if len(clean) > limit else "")
     clean = re.sub(r"\s+", " ", text_of(text))
     return clean[:limit] + ("..." if len(clean) > limit else "")
@@ -326,7 +368,7 @@ def _description_body(description: str, title: str) -> str:
 
 
 def _matched(text: str, keywords: list[str]) -> list[str]:
-    return [keyword for keyword in keywords if hit(text, keyword)]
+    return [keyword for keyword in keywords if keyword_hit(text, keyword)]
 
 
 def _keywords(config: dict[str, Any]) -> list[str]:
@@ -590,13 +632,32 @@ def evaluate_job(
             skill_hits=skill_hits,
             salary=salary,
         )
-    if not description_hits:
+    evidence_groups = sum(bool(group) for group in (
+        description_hits, title_hits, classification_hits, skill_hits,
+    ))
+    # Judul saja, atau satu kata kunci yang muncul sendirian, belum cukup.
+    # Lowongan boleh lolos bila buktinya datang dari dua kelompok berbeda
+    # (misalnya judul + keterampilan profil, atau kategori + keterampilan
+    # profil), atau bila deskripsi menyebut dua kata kunci peran berbeda.
+    sufficient_evidence = evidence_groups >= 2 or len(description_hits) >= 2
+    if not sufficient_evidence:
+        found = []
+        if description_hits:
+            found.append("deskripsi menyebut " + ", ".join(f'"{item}"' for item in description_hits[:2]))
+        if title_hits:
+            found.append("judul memuat " + ", ".join(f'"{item}"' for item in title_hits[:2]))
+        if classification_hits:
+            found.append("kategori cocok " + ", ".join(f'"{item}"' for item in classification_hits[:2]))
+        if skill_hits:
+            found.append("keterampilan profil muncul: " + ", ".join(skill_hits[:2]))
+        proof = "; ".join(found) if found else "tidak ada sinyal yang cocok"
         return _empty_result(
             DECISION_REJECTED,
             score=score,
-            why="tolak:deskripsi-tanpa-kata-kunci," + ",".join(why_tags[:5]),
+            why="tolak:bukti-tidak-cukup," + ",".join(why_tags[:5]),
             reasons=[
-                "Deskripsi lowongan tidak menyebut kata kunci pekerjaan yang dicari; judul saja tidak cukup.",
+                f"Bukti lowongan belum cukup: {proof}. Diperlukan sedikitnya dua sinyal bukti "
+                "yang berbeda (deskripsi, judul, kategori, keterampilan profil), atau dua kata kunci peran di deskripsi.",
                 *positive_reasons[:3],
             ],
             warnings=warnings,
@@ -608,6 +669,22 @@ def evaluate_job(
             skill_hits=skill_hits,
             salary=salary,
         )
+    if not description_hits:
+        # Bukan gagal, tetapi beri tahu pembaca bahwa bukti utamanya bukan
+        # kecocokan frasa di deskripsi.
+        support = []
+        if title_hits:
+            support.append("judul")
+        if classification_hits:
+            support.append("kategori")
+        if skill_hits:
+            support.append("keterampilan profil")
+        if support:
+            positive_reasons.insert(
+                0,
+                "Deskripsi tidak menyebut kata kunci peran; kecocokan bersandar pada "
+                + ", ".join(support[:3]) + ", bukan judul semata.",
+            )
     if score < min_score:
         return _empty_result(
             DECISION_REJECTED,

@@ -33,4 +33,4 @@ Untuk memuat plugin di profil DSH lokal, ikuti langkah pemasangan di [README.md]
 
 ## Pull request
 
-Jelaskan masalah, perubahan, akibat keamanannya, dan perintah yang sudah dijalankan. Sertakan tangkapan layar hanya berisi data contoh atau tanpa informasi akun. Pull request tidak berarti izin melakukan push, publikasi npm, atau mengaktifkan lamaran nyata. Pemilik repositori yang memutuskan publikasi dan pengaktifan. Angka versi plugin saat ini 1.2.0; perubahan versi berikutnya mengikuti persetujuan pemilik.
+Jelaskan masalah, perubahan, akibat keamanannya, dan perintah yang sudah dijalankan. Sertakan tangkapan layar hanya berisi data contoh atau tanpa informasi akun. Pull request tidak berarti izin melakukan push, publikasi npm, atau mengaktifkan lamaran nyata. Pemilik repositori yang memutuskan publikasi dan pengaktifan. Angka versi plugin saat ini 1.1.0; perubahan versi berikutnya mengikuti persetujuan pemilik.

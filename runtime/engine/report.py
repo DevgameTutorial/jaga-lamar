@@ -183,8 +183,15 @@ def _normalize_run_record(data):
         "max_per_day": _num(criteria.get("max_per_day")),
         "min_per_day": _num(criteria.get("min_per_day")),
         "max_candidates": _num(criteria.get("max_candidates")),
+        "max_search_pages": _num(criteria.get("max_search_pages")),
     }
     clean["outside_area_samples"] = _string_list(data.get("outside_area_samples"))[:20]
+    raw_counts = data.get("outside_area_counts") if isinstance(data.get("outside_area_counts"), dict) else {}
+    clean["outside_area_counts"] = {
+        safe_text(location): _num(count)
+        for location, count in raw_counts.items()
+        if safe_text(location) and _num(count) > 0
+    }
     clean["duration_seconds"] = data.get("duration_seconds", 0) if isinstance(data.get("duration_seconds"), (int, float)) else 0
     evaluations = []
     raw_evals = data.get("evaluations") if isinstance(data.get("evaluations"), list) else []
@@ -269,6 +276,7 @@ def criteria_rows(run):
         ("Batas maksimal per hari", _num(criteria.get("max_per_day"))),
         ("Target minimum per hari", _num(criteria.get("min_per_day"))),
         ("Maksimal kandidat diperiksa", _num(criteria.get("max_candidates"))),
+        ("Halaman maksimum per kata kunci", _num(criteria.get("max_search_pages"))),
     ]
 
 
@@ -283,6 +291,13 @@ def skipped_card_rows(run):
     if dropped:
         rows.append(("Tidak masuk antrean detail (batas kandidat)", dropped))
     return rows
+
+
+def outside_location_rows(run, limit=12):
+    counts = (run or {}).get("outside_area_counts") or {}
+    rows = [(location, _num(value)) for location, value in counts.items() if _num(value)]
+    rows.sort(key=lambda item: (-item[1], item[0]))
+    return rows[:limit]
 
 
 def evaluation_groups(run):
@@ -602,8 +617,12 @@ def build_markdown(date_str, items, runs, include_all=False):
         if skip_rows:
             lines += ["", "## Alasan lowongan dilewati sebelum detail", ""]
             lines += _md_table(["Alasan", "Jumlah"], skip_rows)
+        outside_rows = outside_location_rows(latest)
+        if outside_rows:
+            lines += ["", "## Lokasi kartu di luar area", ""]
+            lines += _md_table(["Lokasi pada kartu", "Jumlah"], outside_rows)
         samples = [str(x) for x in latest.get("outside_area_samples") or [] if str(x).strip()]
-        if samples:
+        if samples and not outside_rows:
             lines += ["", "Contoh lokasi kartu yang ditolak karena di luar area: " + "; ".join(samples) + "."]
         lines += ["", "## Hasil evaluasi kandidat", ""]
         groups = evaluation_groups(latest)
@@ -732,6 +751,9 @@ def _build_summary_sheet(wb, date_label, items, runs):
         skips = skipped_card_rows(latest)
         if skips:
             row = _excel_block(ws, row, "Alasan lowongan dilewati sebelum detail", skips)
+        outside_rows = outside_location_rows(latest)
+        if outside_rows:
+            row = _excel_block(ws, row, "Lokasi kartu di luar area (terbanyak)", outside_rows)
     else:
         ws.cell(row=row, column=1, value="Belum ada catatan sesi pemeriksaan untuk tanggal ini.").font = Font(italic=True)
 
@@ -1058,8 +1080,12 @@ def _docx_run_overview(doc, runs, items):
     if skips:
         doc.add_heading("Alasan Lowongan Dilewati Sebelum Detail", level=2)
         _docx_table(doc, ["Alasan", "Jumlah"], [[label, value] for label, value in skips], widths=[Cm(12.4), Cm(3.6)])
+    outside_rows = outside_location_rows(latest)
+    if outside_rows:
+        doc.add_heading("Lokasi Kartu di Luar Area", level=2)
+        _docx_table(doc, ["Lokasi pada kartu", "Jumlah"], [[loc, count] for loc, count in outside_rows], widths=[Cm(12.4), Cm(3.6)])
     samples = [str(x) for x in latest.get("outside_area_samples") or [] if str(x).strip()]
-    if samples:
+    if samples and not outside_rows:
         doc.add_paragraph("Contoh lokasi kartu di luar area: " + "; ".join(samples) + ".")
     doc.add_heading("Hasil Evaluasi Kandidat", level=2)
     groups = evaluation_groups(latest)

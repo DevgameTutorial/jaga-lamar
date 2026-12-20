@@ -32,10 +32,12 @@ Agen dengan koneksi model DSH membaca CV dan membuat usulan teks melalui `jagala
 
 Kartu pencarian hanya dipakai untuk menentukan urutan halaman yang dibuka dan menyaring syarat kasar. Semua kandidat yang akan diproses dibuka halaman detailnya. `job_eval.evaluate_job` lalu memeriksa:
 
-1. Syarat objektif: lokasi, gaji tercantum minimum, daftar blokir, dan pengiklan anonim bila dikecualikan. Kartu boleh cocok ke wilayah induk agar halaman detail dibuka; kecamatan harus cocok langsung di detail. Bila detail hanya menyebut kota induk sementara daftar hanya berisi kecamatan, hasilnya `review`.
+1. Syarat objektif: lokasi, gaji tercantum minimum, daftar blokir, dan pengiklan anonim bila dikecualikan. Kartu boleh cocok ke wilayah induk agar halaman detail dibuka. Bila pengguna menerima nama kabupaten/kota seperti `Kabupaten Bogor`, label `Bogor, Jawa Barat` juga cocok. Bila daftar hanya berisi kecamatan dan detail hanya menyebut kota induk, hasilnya `review`.
 2. Keterbacaan deskripsi: deskripsi kosong, terlalu pendek, atau halaman gagal dibaca menghasilkan `review`, bukan lolos.
-3. Bukti peran: sedikitnya satu kata kunci pekerjaan harus muncul di deskripsi. Judul saja tidak cukup.
+3. Cukup bukti: sedikitnya dua kelompok bukti berbeda dari deskripsi, judul, kategori, atau keterampilan profil yang disetujui; alternatifnya dua kata kunci peran berbeda di deskripsi. Judul saja tidak cukup. Frasa peran seperti `backend developer` mengenali `backend engineer`.
 4. Skor bukti 0–10: kata kunci di deskripsi, judul, kategori, keterampilan di profil yang disetujui, dan gaji yang memenuhi harapan. Ambangnya `selection.min_score`.
+
+Pencarian membaca hingga lima halaman per kata kunci (`selection.max_pages`) selama antrean kandidat belum penuh. Setiap sesi menyimpan sebaran lokasi kartu yang ditolak karena di luar area, sehingga pengguna bisa melihat apakah pusat pencarian terlalu jauh atau area yang diterima perlu diubah.
 
 Hanya keputusan `recommended` yang masuk antrean `dry_run` atau `apply`. `review` dan `rejected` dicatat sebagai lewatan; `review` juga ditampilkan di preview. Tidak ada skor yang ditafsirkan sebagai peluang diterima kerja.
 

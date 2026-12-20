@@ -89,13 +89,13 @@ Jangan meminta konfirmasi ulang untuk hal yang sudah secara eksplisit dan spesif
 
 Isian yang didukung versi ini:
 
-- `keywords[]`: kata kunci atau nama posisi yang dicari; sedikitnya satu. Kata kunci dipakai untuk mencari dan menjadi bukti peran. Lowongan yang direkomendasikan harus menyebut sedikitnya satu kata kunci di deskripsi; kecocokan di judul saja tidak cukup.
-- `areas[]`: kota atau kecamatan yang diterima; sedikitnya satu. Jika kartu atau detail hanya menyebut kota induk sementara daftar hanya berisi kecamatan, lowongan masuk `review`; sarankan pemilik menambahkan nama kota hanya bila seluruh kota itu memang boleh.
+- `keywords[]`: kata kunci atau nama posisi yang dicari; sedikitnya satu. Dipakai untuk mencari dan menjadi bukti peran. Frasa peran seperti `backend developer` juga mengenali `backend engineer`.
+- `areas[]`: kota atau kecamatan yang diterima; sedikitnya satu. Nama seperti `Kabupaten Bogor` mengenali label `Bogor, Jawa Barat`. Jika kartu atau detail hanya menyebut kota induk sementara daftar hanya berisi kecamatan, lowongan masuk `review`; sarankan pemilik menambahkan nama kota/kabupaten hanya bila seluruh wilayah itu memang boleh.
 - `areaSearchCenters[]`: satu kota awal pencarian.
 - `expectedSalary`: gaji bulanan yang diharapkan dalam rupiah.
 - `maxPerDay`: batas maksimal lamaran per hari, dari 0 sampai batas yang diizinkan plugin, bawaan 5. Ini batas yang tidak boleh dilewati.
 - `minPerDay`: target minimum lamaran per hari, dari 0 sampai `maxPerDay`; dicatat dan dilaporkan, tidak pernah menjadi alasan mengirim di luar kriteria atau melebihi batas maksimal.
-- `minScore`: saringan kecocokan 0 sampai 10 yang dihitung setelah halaman detail dibuka. Bukti utama dari deskripsi lowongan: kata kunci peran 5 poin (6 bila dua kata kunci berbeda). Judul 2 poin (3 bila dua), kategori 1, keterampilan profil yang disebut lowongan maksimal 2, dan gaji sesuai harapan 1. Nilai 0 mematikan ambang angka, tetapi kata kunci tetap harus muncul di deskripsi. 5 disarankan; 10 paling ketat. Jangan menyebut nilai kecocokan sebagai peluang diterima kerja.
+- `minScore`: saringan kecocokan 0 sampai 10 yang dihitung setelah halaman detail dibuka. Kata kunci peran di deskripsi 5 poin (6 bila dua kata kunci berbeda), judul 2 poin (3 bila dua), kategori 1, keterampilan profil yang disebut lowongan maksimal 2, dan gaji sesuai harapan 1. Nilai 0 mematikan ambang angka, tetapi lowongan tetap wajib punya sedikitnya dua sinyal bukti berbeda (deskripsi, judul, kategori, keterampilan profil) atau dua kata kunci peran di deskripsi. 5 disarankan; 10 paling ketat. Jangan menyebut nilai kecocokan sebagai peluang diterima kerja.
 - `minListedSalary`: gaji terendah yang boleh tercantum di lowongan. Rentang dinilai dari batas bawahnya; gaji yang tidak dicantumkan tidak dianggap lebih kecil.
 
 Pilihan bentuk pekerjaan, cara kerja, wilayah yang dikecualikan, beberapa kota pencarian sekaligus, dan halaman pengaturan lanjutan belum tersedia di versi ini. Jangan menjanjikan kontrol yang tidak ada.

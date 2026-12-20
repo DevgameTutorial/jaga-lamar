@@ -1,6 +1,6 @@
 # Peta pengembangan JagaLamar
 
-Versi plugin saat ini **1.2.0**. Isi peta ini mengikuti keadaan yang diperiksa di repositori dan profil desktop pengembang.
+Versi plugin saat ini **1.1.0**. Isi peta ini mengikuti keadaan yang diperiksa di repositori dan profil desktop pengembang.
 
 ## Selesai pada rilis lokal mandiri
 
@@ -13,10 +13,11 @@ Versi plugin saat ini **1.2.0**. Isi peta ini mengikuti keadaan yang diperiksa d
 - [x] Jam jalan otomatis harian dapat diatur dari Ringkasan atau `jagalamar_schedule`; jadwal berulang yang ada dibaca dan diperbarui menjadi jadwal harian pilihan pengguna.
 - [x] Nilai kecocokan umum 0–10 memakai kata kunci pengguna dan nilai bawaan baru 5; validasi batas minimum/maksimal dan perilaku batas 0 diuji.
 - [x] Pencarian dan seleksi berbasis halaman detail: `job_detail.py` membaca deskripsi dengan kontrak yang sama untuk preview, dry-run, apply, dan laporan; `job_eval.py` menolak judul tanpa dukungan deskripsi, memasukkan halaman tidak terbaca ke tinjauan, memakai keterampilan profil sebagai bukti, dan menghasilkan keputusan beserta kutipan. Preview kini membuka halaman detail tanpa mengirim.
+- [x] Aturan bukti fleksibel: dua sinyal bukti berbeda dari deskripsi, judul, kategori, dan keterampilan profil (atau dua kata kunci peran di deskripsi) sudah cukup selama skor memenuhi `minScore`; frasa `backend developer` mengenali `backend engineer`; nama kabupaten/kota menerima label kota tanpa awalan; pencarian membaca hingga lima halaman per kata kunci.
 - [x] Laporan sesi lengkap: setiap sesi menulis `runs/<run_id>.json`; laporan harian Markdown, Excel, dan Word memuat jumlah kartu unik, halaman detail diperiksa, keputusan direkomendasikan/tinjau/ditolak, alasan beserta kutipan, kriteria yang dipakai, serta detail lengkap setiap lamaran terkirim. Laporan diperbarui juga setelah preview dan dry-run.
 - [x] Teks halaman, README, keamanan, arsitektur, dan changelog menjelaskan bahwa Bladebro dan DonSeTch adalah alat MCP opsional di luar mesin.
 - [x] Tes JavaScript mencakup status mandiri, pengaturan, validasi dan penyimpanan profil/surat, penolakan tinjauan basi, ketiadaan data pribadi dalam defaults, serta regresi tool, HTTP, dan mesin tiruan.
-- [x] Lima puluh satu tes Python mesin asli memakai browser tiruan: gate fail-safe, jeda saat berjalan, batas percobaan uji tanpa kirim, larangan menekan kirim, renderer surat, scoring, laporan Markdown/Excel/Word, catatan sesi, dan verifikasi situs tiruan.
+- [x] Lima puluh enam tes Python mesin asli memakai browser tiruan: gate fail-safe, jeda saat berjalan, batas percobaan uji tanpa kirim, larangan menekan tombol kirim, renderer surat, scoring, laporan Markdown/Excel/Word, catatan sesi, dan verifikasi situs tiruan.
 - [x] Diverifikasi langsung di profil desktop DSH: plugin dimuat ulang, `jagalamar_status` melaporkan `embedded: true`, folder data lokal hanya berisi default generik, tidak ada lamaran nyata atau proses browser.
 
 ## Pekerjaan berikutnya

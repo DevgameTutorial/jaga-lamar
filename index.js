@@ -75,20 +75,20 @@ export function createTools(options, logger) {
 
   const settingsTool = {
     name: 'jagalamar_settings',
-    description: 'Membaca, meninjau, atau menyimpan pengaturan JagaLamar yang didukung secara atomik. get mengembalikan pengaturan yang sudah dibersihkan dari data identitas dan kontak beserta revisi konfigurasi. plan memeriksa satu usulan perubahan, menampilkan nilai sebelum dan sesudah tanpa menulis, lalu mengembalikan revisi itu. apply menulis perubahan yang sama hanya dengan confirm:true, membuat cadangan, dan tidak pernah mengaktifkan pelamaran otomatis atau mengirim lamaran. Sertakan expectedRevision dari hasil tinjauan agar penyimpanan ditolak bila konfigurasi berubah setelah ditinjau. Isian yang didukung: keywords[] (kata kunci pekerjaan; dipakai mencari dan menjadi bukti peran di deskripsi), areas[] (lokasi yang diterima), areaSearchCenters[] (satu kota awal pencarian), expectedSalary (gaji bulanan yang diharapkan dalam rupiah), maxPerDay (batas maksimal 0 sampai batas yang diizinkan), minPerDay (target minimum 0 sampai maxPerDay, hanya untuk laporan), minScore (nilai kecocokan minimum 0 sampai 10 dari bukti di halaman detail), minListedSalary (gaji minimum yang tercantum di lowongan).',
+    description: 'Membaca, meninjau, atau menyimpan pengaturan JagaLamar yang didukung secara atomik. get mengembalikan pengaturan yang sudah dibersihkan dari data identitas dan kontak beserta revisi konfigurasi. plan memeriksa satu usulan perubahan, menampilkan nilai sebelum dan sesudah tanpa menulis, lalu mengembalikan revisi itu. apply menulis perubahan yang sama hanya dengan confirm:true, membuat cadangan, dan tidak pernah mengaktifkan pelamaran otomatis atau mengirim lamaran. Sertakan expectedRevision dari hasil tinjauan agar penyimpanan ditolak bila konfigurasi berubah setelah ditinjau. Isian yang didukung: keywords[] (kata kunci pekerjaan; dipakai mencari dan menjadi bukti peran), areas[] (lokasi yang diterima; nama kabupaten juga mengenali label kota), areaSearchCenters[] (satu kota awal pencarian), expectedSalary (gaji bulanan yang diharapkan dalam rupiah), maxPerDay (batas maksimal 0 sampai batas yang diizinkan), minPerDay (target minimum 0 sampai maxPerDay, hanya untuk laporan), minScore (nilai kecocokan minimum 0 sampai 10 dari bukti di halaman detail), minListedSalary (gaji minimum yang tercantum di lowongan).',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['get', 'plan', 'apply'], description: 'get = baca; plan = periksa draf; apply = simpan setelah konfirmasi eksplisit.' },
         confirm: { type: 'boolean', description: 'Wajib true hanya untuk action=apply.' },
         expectedRevision: { type: 'string', description: 'Revisi konfigurasi dari hasil tinjauan. Bila diisi, apply menolak penyimpanan saat konfigurasi sudah berubah.' },
-        keywords: { type: 'array', items: { type: 'string' }, description: 'Kata kunci atau nama posisi yang dicari. Sedikitnya satu kata kunci harus muncul di deskripsi lowongan agar kandidat direkomendasikan.' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Kata kunci atau nama posisi yang dicari. Frasa peran seperti backend developer mengenali backend engineer. Kandidat butuh sedikitnya dua sinyal bukti berbeda atau dua kata kunci peran di deskripsi.' },
         areas: { type: 'array', items: { type: 'string' }, description: 'Kota atau kecamatan yang diterima sebagai lokasi lowongan.' },
         areaSearchCenters: { type: 'array', items: { type: 'string' }, description: 'Satu kota awal pencarian yang didukung versi ini.' },
         expectedSalary: { type: 'integer', description: 'Gaji bulanan yang diharapkan dalam rupiah.' },
         maxPerDay: { type: 'integer', description: 'Batas maksimal lamaran per hari. Tidak boleh melebihi batas yang diizinkan plugin.' },
         minPerDay: { type: 'integer', description: 'Target minimum lamaran per hari untuk laporan. Tidak pernah menjadi alasan melonggarkan kriteria.' },
-        minScore: { type: 'integer', description: 'Nilai kecocokan lowongan minimum dari 0 sampai 10, dihitung setelah halaman detail dibuka dan deskripsi dinilai. Bukti utama dari deskripsi; judul, kategori, keterampilan profil, dan gaji menjadi penguat.' },
+        minScore: { type: 'integer', description: 'Nilai kecocokan lowongan minimum dari 0 sampai 10, dihitung setelah halaman detail dibuka. Nilai 0 mematikan ambang angka, tetapi syarat sedikitnya dua sinyal bukti berbeda atau dua kata kunci peran di deskripsi tetap berlaku.' },
         minListedSalary: { type: 'integer', description: 'Gaji bulanan terendah yang harus tercantum di lowongan. Di bawah angka ini lowongan dilewati.' },
       },
       required: ['action'],

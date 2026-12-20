@@ -36,7 +36,7 @@ npm run setup
 
 **3. Buka JagaLamar dan periksa keadaan**
 
-Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.2.0 dan status **Dijeda**.
+Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.1.0 dan status **Dijeda**.
 
 **4. Masuk ke JobStreet sekali**
 
@@ -92,10 +92,10 @@ Anda juga dapat mengabaikan AI dan mengisi profil surat sendiri. Satu surat utam
 
 ### Mengatur kriteria dan batas
 
-Mulai dari nilai kecocokan **5**. Sebelum memilih kandidat, JagaLamar membuka halaman detail dan membaca deskripsi lowongan. Sedikitnya satu kata kunci pekerjaan harus muncul di deskripsi; kecocokan di judul saja tidak cukup.
+Mulai dari nilai kecocokan **5**. Sebelum memilih kandidat, JagaLamar membuka halaman detail dan membaca deskripsi lowongan. Lowongan membutuhkan sedikitnya **dua sinyal bukti berbeda** dari deskripsi, judul, kategori, atau keterampilan profil; alternatifnya, dua kata kunci peran berbeda muncul di deskripsi. Judul saja tidak cukup. Frasa peran seperti `backend developer` juga mengenali `backend engineer`.
 
 - Skor bukti 0–10 memberi 5 poin untuk kata kunci peran di deskripsi (6 bila dua kata kunci berbeda), 2 untuk judul (3 bila dua), 1 untuk kategori, maksimal 2 untuk keterampilan profil yang disebut lowongan, dan 1 untuk gaji yang memenuhi harapan.
-- Nilai **0** mematikan ambang angka, tetapi lowongan tetap harus melewati syarat wajib dan menyebut kata kunci di deskripsi.
+- Nilai **0** mematikan ambang angka, tetapi lowongan tetap harus melewati syarat wajib dan syarat bukti di atas.
 - Nilai **10** paling ketat. Hanya lowongan dengan bukti kuat di beberapa tanda yang lolos. Banyak lowongan layak bisa tersaring.
 - Nilai kecocokan bukan peluang diterima kerja.
 
@@ -105,7 +105,7 @@ Mulai dari nilai kecocokan **5**. Sebelum memilih kandidat, JagaLamar membuka ha
 
 Pratinjau kini membuka halaman detail setiap kandidat dan menampilkan keputusan **Direkomendasikan**, **Perlu ditinjau**, atau **Tidak memenuhi syarat** beserta kutipan buktinya. Halaman yang gagal dibaca atau deskripsinya terlalu pendek masuk **Perlu ditinjau** dan tidak dikirim otomatis.
 
-JobStreet sering hanya menulis kota atau kabupaten induk, misalnya **Bogor, Jawa Barat**, padahal lokasi yang Anda terima berupa kecamatan. Lowongan seperti itu tetap diperiksa di halaman detail. Bila detailnya juga tidak menyebut kecamatan yang diterima, lowongan masuk **Perlu ditinjau**. Untuk menerima seluruh kota atau kabupaten, tambahkan nama kota itu ke **Lokasi yang diterima**.
+JobStreet sering hanya menulis kota atau kabupaten induk, misalnya **Bogor, Jawa Barat**, padahal lokasi yang Anda terima berupa kecamatan. Lowongan seperti itu tetap diperiksa di halaman detail. Bila detailnya juga tidak menyebut kecamatan yang diterima, lowongan masuk **Perlu ditinjau**. Untuk menerima seluruh kota atau kabupaten, tambahkan nama kota itu ke **Lokasi yang diterima**. Pilihan seperti **Kabupaten Bogor** atau **Depok** juga mengenali label kota tanpa awalan seperti **Bogor, Jawa Barat**.
 
 Pada batas harian, **batas maksimal** adalah batas keras. Bila diisi 0, tidak ada lamaran baru yang dikirim meskipun ada lowongan yang cocok. **Target minimum** hanya menjadi patokan laporan; nilai 0 berarti tanpa target. Sistem tetap dapat mengirim lowongan yang benar-benar cocok sampai batas maksimal, dan tidak akan mengirim lowongan yang tidak cocok untuk mengejar target.
 
@@ -118,7 +118,7 @@ Pada batas harian, **batas maksimal** adalah batas keras. Bila diisi 0, tidak ad
 Setiap sesi preview, dry-run, atau apply memperbarui laporan harian. Laporan tetap dibuat meskipun belum ada lamaran terkirim, sehingga hasil pratinjau bisa dipakai untuk menyesuaikan kriteria.
 
 - **Ringkasan** menampilkan jumlah kartu yang dibaca, lowongan unik yang dilihat, halaman detail yang diperiksa, kandidat yang direkomendasikan, perlu ditinjau, tidak memenuhi syarat, serta lamaran terkirim.
-- **Kriteria yang dipakai** dan **alasan lowongan dilewati sebelum detail** membantu melihat apakah masalahnya ada di kata kunci, lokasi, gaji, atau nilai kecocokan minimum.
+- **Kriteria yang dipakai**, **alasan lowongan dilewati sebelum detail**, dan **lokasi kartu di luar area** membantu melihat apakah masalahnya ada di kata kunci, lokasi, gaji, atau nilai kecocokan minimum.
 - **Hasil evaluasi kandidat** memuat setiap kandidat yang dibuka halaman detailnya, keputusan, skor, alasan, kutipan deskripsi, dan peringatan.
 - **Lowongan yang berhasil dilamar** memuat judul, perusahaan, lokasi, gaji, tipe pekerjaan, klasifikasi, pengaturan kerja, alasan seleksi, pertanyaan perusahaan, jawaban bot, profil perusahaan, tautan, dan deskripsi lengkap.
 

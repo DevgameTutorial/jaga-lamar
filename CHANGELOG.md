@@ -2,9 +2,9 @@
 
 Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapkan, penomoran mengikuti versi rilis.
 
-## 1.2.0 · 2026-12-20
+## Belum dirilis · paket tetap 1.1.0
 
-Laporan kini menjelaskan proses seleksi dan hasil akhir, bukan hanya daftar lamaran terkirim.
+Laporan kini menjelaskan proses seleksi dan hasil akhir. Aturan bukti juga dilonggarkan secara terukur agar lowongan yang relevan tidak habis karena satu frasa persis.
 
 ### Ditambahkan
 
@@ -14,12 +14,15 @@ Laporan kini menjelaskan proses seleksi dan hasil akhir, bukan hanya daftar lama
 - Bagian **Lowongan yang berhasil dilamar** di Markdown, Excel, dan Word memuat judul, perusahaan, lokasi, gaji, tipe pekerjaan, klasifikasi, pengaturan kerja, tanggal/varian lamaran, alasan seleksi, pertanyaan perusahaan, jawaban bot, profil perusahaan, tautan, dan deskripsi lengkap.
 - `jagalamar_reports` dan Ruang Kendali dapat membaca laporan Markdown lebih panjang (UI meminta 60.000 karakter; batas tool 250.000) sehingga detail tidak langsung terpotong.
 - Riwayat sesi diperluas: batch pencarian menghitung kartu unik, duplikat, kartu yang antre melewati batas, dan setiap kandidat yang dinilai.
+- Pencarian membaca hingga lima halaman per kata kunci selama antrean kandidat belum penuh. Laporan menampilkan sebaran lokasi kartu yang di luar area, bukan hanya delapan contoh.
 
 ### Diubah
 
 - `jagalamar_run` meneruskan ID sesi ke mesin melalui environment, sehingga `runs/<run_id>.json` berpasangan dengan log `runs/<run_id>.log`.
 - Pesan `preview` dan laporan menegaskan bahwa kandidat yang belum masuk antrean tidak diklaim telah diperiksa.
 - Deskripsi UI Laporan menjelaskan bahwa laporan memuat jumlah yang dilihat, alasan keputusan, dan detail lamaran terkirim.
+- Aturan bukti tidak lagi mewajibkan satu frasa kunci persis di deskripsi. Lowongan cukup memiliki sedikitnya dua sinyal bukti berbeda dari deskripsi, judul, kategori, dan keterampilan profil, atau dua kata kunci peran berbeda di deskripsi. Judul saja tetap tidak cukup.
+- Frasa peran seperti `backend developer` juga mengenali `backend engineer`. Pilihan lokasi seperti `Kabupaten Bogor` mengenali label `Bogor, Jawa Barat`, sehingga lowongan tidak lagi tertahan sebagai tinjauan hanya karena tingkat geografisnya berbeda.
 
 ## 1.1.0 · 2026-12-20
 
@@ -28,7 +31,7 @@ Seleksi lowongan kini memakai bukti dari halaman detail. Kartu hasil pencarian h
 ### Ditambahkan
 
 - Modul `job_detail.py` membaca halaman detail dengan kontrak yang sama untuk preview, dry-run, apply, dan cache laporan: deskripsi penuh, gaji, lokasi, tipe kerja, klasifikasi, pertanyaan, tanggal, dan penanda lowongan tidak tersedia.
-- Modul murni `job_eval.py` menilai lowongan setelah detail terbaca. Kata kunci peran harus muncul di deskripsi; judul saja tidak cukup. Keterampilan dari profil yang disetujui menjadi bukti pendukung, dan hasilnya membawa `recommended`, `review`, atau `rejected` beserta kutipan.
+- Modul murni `job_eval.py` menilai lowongan setelah detail terbaca. Bukti relevansi berasal dari deskripsi, judul, kategori, dan keterampilan profil yang disetujui; judul saja tidak cukup. Hasilnya membawa `recommended`, `review`, atau `rejected` beserta kutipan.
 - Lowongan dengan deskripsi kosong, terlalu pendek, atau halaman yang gagal dibaca ditandai **Perlu ditinjau** dan tidak dikirim otomatis.
 - Preview kini membuka halaman detail dan menampilkan keputusan, bukti, serta peringatan. Tidak ada lamaran yang dikirim pada mode ini.
 - Evaluasi per kandidat memakai saldo dan urutan bukti yang transparan; detail yang sudah dibaca disimpan di `details/<job_id>.json` untuk laporan.
@@ -38,7 +41,7 @@ Seleksi lowongan kini memakai bukti dari halaman detail. Kartu hasil pencarian h
 
 ### Diubah
 
-- Skor 0–10 sekarang dihitung dari bukti halaman detail: deskripsi lebih kuat daripada judul, ditambah kategori, keterampilan profil, dan gaji. `minScore` 0 mematikan ambang angka, tetapi kata kunci peran tetap wajib muncul di deskripsi.
+- Skor 0–10 sekarang dihitung dari bukti halaman detail: deskripsi lebih kuat daripada judul, ditambah kategori, keterampilan profil, dan gaji. `minScore` 0 mematikan ambang angka, tetapi syarat cukup bukti tetap berlaku.
 - Kandidat tidak lagi dibuang oleh `minScore` kartu sebelum halaman detail dibuka. Kartu hanya diurutkan dan dibatasi sebagai antrean pemeriksaan.
 - Pembaca gaji menangani rentang seperti `Rp 4-6 juta` dari batas bawah, desimal Indonesia dan Inggris, gaji tahunan, serta gaji kosong. Ejaan URL pencarian sekarang di-encode dengan benar.
 - Rentang dengan satuan campuran seperti `Rp 5.000.000 - Rp 7 juta` kini memakai batas bawah, bukan satuan dari angka kedua.

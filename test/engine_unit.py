@@ -837,6 +837,9 @@ class EngineRunTests(unittest.TestCase):
         self.assertEqual(record["counts"]["unique_cards"], 2)
         self.assertEqual(record["counts"]["detail_scanned"], 1)
         self.assertEqual(record["card_skips"], {"luar-area": 1})
+        self.assertEqual(record["outside_area_counts"], {"Jakarta Selatan": 1})
+        self.assertIn("## Lokasi kartu di luar area", summary)
+        self.assertIn("Jakarta Selatan | 1", summary)
 
     def test_preview_turns_detail_fetch_failure_into_review(self):
         page = FakePage(_fake_cards()[:1])
@@ -876,15 +879,15 @@ class EngineRunTests(unittest.TestCase):
         self.assertFalse(any("/apply" in url for url in page.visited))
         rows = bot.load_log()
         self.assertEqual([row["status"] for row in rows], ["skipped"])
-        self.assertIn("Deskripsi lowongan tidak menyebut", rows[0]["note"])
+        self.assertIn("Bukti lowongan belum cukup", rows[0]["note"])
         summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
         self.assertIn("Tidak memenuhi syarat (1)", summary)
-        self.assertIn("Deskripsi lowongan tidak menyebut kata kunci pekerjaan", summary)
+        self.assertIn("Bukti lowongan belum cukup", summary)
         self.assertIn("Tidak memenuhi syarat | 1", summary)
         record = json.loads(next((DATA_DIR / "runs").glob("*.json")).read_text(encoding="utf-8"))
         self.assertEqual(record["counts"]["rejected"], 1)
         self.assertEqual(record["evaluations"][0]["status"], "skipped")
-        self.assertIn("Deskripsi lowongan tidak menyebut", record["evaluations"][0]["reasons"][0])
+        self.assertIn("Bukti lowongan belum cukup", record["evaluations"][0]["reasons"][0])
 
     def test_manual_job_without_optional_fields_does_not_crash(self):
         page = FakePage([])
@@ -1262,8 +1265,8 @@ class JobDescriptionEvaluationTests(unittest.TestCase):
             {"keterampilan": "Windows"},
         )
         self.assertEqual(result["decision"], "rejected")
-        self.assertIn("deskripsi-tanpa-kata-kunci", result["why"])
-        self.assertIn("judul saja tidak cukup", result["reasons"][0])
+        self.assertIn("bukti-tidak-cukup", result["why"])
+        self.assertIn("Bukti lowongan belum cukup", result["reasons"][0])
 
     def test_heading_that_repeats_title_is_not_description_evidence(self):
         result = job_eval.evaluate_job(
@@ -1279,7 +1282,7 @@ class JobDescriptionEvaluationTests(unittest.TestCase):
             {"keterampilan": "IT support"},
         )
         self.assertEqual(result["decision"], "rejected")
-        self.assertIn("deskripsi-tanpa-kata-kunci", result["why"])
+        self.assertIn("bukti-tidak-cukup", result["why"])
         self.assertEqual(result["role_hits"]["description"], [])
         self.assertEqual(result["skill_hits"], [])
 
@@ -1337,7 +1340,7 @@ class JobDescriptionEvaluationTests(unittest.TestCase):
         self.assertTrue(any("Gaji tidak dicantumkan" in item for item in unknown["warnings"]))
         self.assertIn("gaji tercantum", unknown["missing"])
 
-    def test_single_description_keyword_below_threshold_is_rejected(self):
+    def test_single_description_keyword_alone_is_not_enough(self):
         result = job_eval.evaluate_job(
             self._observation(salary="", classification="Administrasi"),
             self._config(),
@@ -1346,7 +1349,81 @@ class JobDescriptionEvaluationTests(unittest.TestCase):
         self.assertEqual(result["role_hits"]["description"], ["IT Support"])
         self.assertEqual(result["score"], 5)
         self.assertEqual(result["decision"], "rejected")
-        self.assertIn("skor-kurang:5<6", result["why"])
+        self.assertIn("bukti-tidak-cukup", result["why"])
+
+    def test_score_threshold_still_applies_after_evidence_gate(self):
+        result = job_eval.evaluate_job(
+            self._observation(salary="", classification="Administrasi"),
+            self._config(selection={**self._config()["selection"], "min_score": 7}),
+            {"keterampilan": "Jaringan"},
+        )
+        self.assertEqual(result["role_hits"]["description"], ["IT Support"])
+        self.assertEqual(result["score"], 6)
+        self.assertEqual(result["decision"], "rejected")
+        self.assertIn("skor-kurang:6<7", result["why"])
+
+    def test_title_plus_profile_skill_can_recommend_without_literal_body_keyword(self):
+        config = self._config(selection={**self._config()["selection"], "min_score": 3})
+        result = job_eval.evaluate_job(
+            self._observation(
+                title="IT Support",
+                description=(
+                    "Kami mencari orang yang terbiasa menggunakan Windows untuk membantu "
+                    "operasional kantor, merapikan berkas, dan melayani kebutuhan staf setiap hari."
+                ),
+            ),
+            config,
+            {"keterampilan": "Windows"},
+        )
+        self.assertEqual(result["decision"], "recommended")
+        self.assertIn("judul:IT Support", result["why"])
+        self.assertIn("keterampilan:Windows", result["why"])
+        self.assertIn("bukan judul semata", result["reasons"][0])
+
+    def test_classification_plus_profile_skills_can_recommend_developer_role(self):
+        config = self._config(
+            keywords=["Programmer", "Backend Developer"],
+            selection={**self._config()["selection"], "min_score": 3},
+        )
+        result = job_eval.evaluate_job(
+            self._observation(
+                title="IT Software Developer (.NET & SQL Specialist)",
+                classification="Programmer",
+                salary="",
+                description=(
+                    "Kami mencari pengembang perangkat lunak yang terbiasa dengan JavaScript, "
+                    "SQL Server, dan Git untuk membangun aplikasi internal serta memperbaiki bug."
+                ),
+            ),
+            config,
+            {"keterampilan": "JavaScript, SQL Server, Git"},
+        )
+        self.assertEqual(result["decision"], "recommended")
+        self.assertIn("kategori:Programmer", result["why"])
+        self.assertEqual(result["role_hits"]["description"], [])
+        self.assertGreaterEqual(len(result["skill_hits"]), 2)
+
+    def test_role_phrase_matches_engineer_title_variant(self):
+        config = self._config(
+            keywords=["Backend Developer"],
+            selection={**self._config()["selection"], "min_score": 3},
+        )
+        result = job_eval.evaluate_job(
+            self._observation(
+                title="IT DOPT Backend Engineer",
+                classification="Teknologi",
+                salary="",
+                description=(
+                    "Kami membutuhkan insinyur perangkat lunak untuk mengelola layanan data "
+                    "MySQL internal, membuat API, dan menjaga keandalan sistem setiap hari."
+                ),
+            ),
+            config,
+            {"keterampilan": "MySQL"},
+        )
+        self.assertEqual(result["decision"], "recommended")
+        self.assertEqual(result["role_hits"]["title"], ["Backend Developer"])
+        self.assertIn("judul:Backend Developer", result["why"])
 
     def test_profile_skills_add_supporting_evidence_at_most_two_points(self):
         observation = self._observation(
@@ -1376,6 +1453,7 @@ class JobDescriptionEvaluationTests(unittest.TestCase):
         self.assertFalse(job_eval.in_area("Jakarta Selatan, Jakarta Raya", ["Cimanggis"]))
         self.assertFalse(job_eval.in_area("Bekasi, Jawa Barat", ["Cileungsi"]))
         self.assertEqual(job_eval.area_match_kind("Gunung Putri, Bogor", ["Gunung Putri"]), "direct")
+        self.assertEqual(job_eval.area_match_kind("Klapanunggal, Jawa Barat", ["Kelapa Nunggal"]), "direct")
         result = job_eval.evaluate_job(
             self._observation(location="Bogor, Jawa Barat"),
             self._config(areas=["Cileungsi"]),
@@ -1390,6 +1468,17 @@ class JobDescriptionEvaluationTests(unittest.TestCase):
             {"keterampilan": "Jaringan"},
         )
         self.assertEqual(direct["decision"], "recommended")
+
+    def test_explicit_kabupaten_accepts_city_level_detail_location(self):
+        self.assertEqual(job_eval.area_match_kind("Bogor, Jawa Barat", ["Kabupaten Bogor"]), "region")
+        self.assertTrue(job_eval.in_area("Bogor, Jawa Barat", ["Kabupaten Bogor"]))
+        result = job_eval.evaluate_job(
+            self._observation(location="Bogor, Jawa Barat"),
+            self._config(areas=["Kabupaten Bogor", "Cimanggis"]),
+            {"keterampilan": "Jaringan"},
+        )
+        self.assertEqual(result["decision"], "recommended")
+        self.assertNotIn("lokasi-kota-induk", result["why"])
 
 
 if __name__ == "__main__":
