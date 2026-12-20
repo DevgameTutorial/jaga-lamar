@@ -119,13 +119,13 @@ export function createTools(options, logger) {
 
   const runTool = {
     name: 'jagalamar_run',
-    description: 'Menjalankan mesin mandiri di dalam plugin JagaLamar. Memerlukan pelamaran otomatis aktif dan confirm:true karena semua mode membuka browser nyata dan menyentuh JobStreet. mode=preview membaca kandidat dan nilainya tanpa mengirim; mode=dry_run mencoba formulir nyata sampai halaman tinjauan tanpa menekan kirim dan wajib memiliki profil serta surat; mode=apply dapat mengirim lamaran nyata memakai profil dan templat surat tersimpan, dibatasi ketat oleh sisa batas harian. Hasil mencakup lokasi log proses serta jumlah terkirim sebelum dan sesudah.',
+    description: 'Menjalankan mesin mandiri di dalam plugin JagaLamar. Semua mode membuka browser nyata dan memerlukan confirm:true. mode=login membuka jendela Chrome yang terlihat dan menunggu Anda masuk ke JobStreet secara manual sampai sekitar 10 menit; mode ini boleh dipakai saat pelamaran dijeda, tidak memakai kuota, dan tidak mengirim lamaran. Mode preview, dry_run, dan apply memerlukan pelamaran otomatis aktif: preview membaca kandidat dan nilainya tanpa mengirim; dry_run mencoba formulir nyata sampai halaman tinjauan tanpa menekan kirim dan wajib memiliki profil serta surat; apply dapat mengirim lamaran nyata memakai profil dan templat surat tersimpan, dibatasi ketat oleh sisa batas harian. Hasil apply mencakup lokasi log proses serta jumlah terkirim sebelum dan sesudah. Bila apply gagal karena belum login, jalankan mode login lalu ulangi.',
     parameters: {
       type: 'object',
       properties: {
-        mode: { type: 'string', enum: ['preview', 'dry_run', 'apply'], description: 'preview = lihat kandidat; dry_run = coba formulir tanpa mengirim; apply = kirim lamaran nyata dalam batas harian.' },
+        mode: { type: 'string', enum: ['login', 'preview', 'dry_run', 'apply'], description: 'login = buka jendela Chrome dan tunggu login JobStreet manual tanpa mengirim; preview = lihat kandidat; dry_run = coba formulir tanpa mengirim; apply = kirim lamaran nyata dalam batas harian.' },
         confirm: { type: 'boolean', description: 'Wajib true setelah pemilik menyetujui mode dan batas ini secara eksplisit.' },
-        limit: { type: 'integer', description: 'Batas tambahan berupa bilangan bulat positif. Untuk apply, dibatasi sisa batas harian; dry_run maksimal 5; preview maksimal 30.' },
+        limit: { type: 'integer', description: 'Batas tambahan berupa bilangan bulat positif. Untuk apply, dibatasi sisa batas harian; dry_run maksimal 5; preview maksimal 30. Mode login tidak memakai limit.' },
       },
       required: ['mode'],
       additionalProperties: false,

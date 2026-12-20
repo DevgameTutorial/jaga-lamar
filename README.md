@@ -40,7 +40,7 @@ Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen:
 
 **4. Masuk ke JobStreet sekali**
 
-Saat pertama memakai fitur yang membuka browser, masuk secara manual di jendela Chrome yang dibuka JagaLamar. Sesi tersimpan di profil browser plugin, bukan di repositori. JagaLamar tidak meminta password atau OTP Anda.
+Buka **Ringkasan** di Ruang Kendali lalu klik **Masuk ke JobStreet**. JagaLamar membuka jendela Chrome dengan profil browser plugin dan menunggu sampai login terdeteksi, paling lama sekitar 10 menit. Masuk secara manual di jendela itu. Sesi tersimpan di profil browser plugin, bukan di repositori. JagaLamar tidak meminta password atau OTP Anda. Bila jendela tertutup sebelum selesai, ulangi dengan tombol yang sama. Dari percakapan, minta agen menjalankan `jagalamar_run` mode `login`.
 
 ### Mengapa perlu `git clone`?
 
@@ -130,7 +130,7 @@ Untuk berhenti, tekan **Jeda sekarang**. Proses yang sedang berjalan berhenti di
 - Profil, surat, pengaturan, riwayat, laporan, cadangan, dan sesi browser berada di `~\.jagalamar`.
 - Repositori hanya memuat kode dan contoh kosong. CV, identitas, surat pribadi, log nyata, dan cookie tidak ikut disimpan di GitHub.
 - Ketika Anda meminta agen membaca CV, isinya diproses penyedia model melalui koneksi DeepSeek Harness yang Anda pakai. Tidak ada server atau telemetri milik JagaLamar.
-- Semua mode browser, pengaktifan, dan penyimpanan pengaturan memerlukan persetujuan. Halaman Ruang Kendali tidak memiliki tombol menjalankan atau mengirim lamaran.
+- Semua mode browser, pengaktifan, dan penyimpanan pengaturan memerlukan persetujuan. Halaman Ruang Kendali tidak memiliki tombol untuk menjalankan pencarian atau mengirim lamaran; tombol **Masuk ke JobStreet** hanya membuka jendela login.
 - JagaLamar tidak menjamin wawancara atau tawaran kerja. Hasilnya tetap dibaca dari log dan situs.
 
 ## Alat tambahan opsional
@@ -146,7 +146,7 @@ JagaLamar khusus untuk JobStreet Indonesia dan saat ini hanya diuji di Windows. 
 - **Perintah tidak dikenali:** pasang Git atau Node.js 20+, lalu buka PowerShell baru. Untuk Python, pasang versi 3.11+.
 - **Setup terputus:** periksa koneksi internet, lalu jalankan ulang `npm run setup`.
 - **Plugin belum tampil:** periksa entri JagaLamar di halaman Plugins, lalu muat ulang atau aktifkan. Bila tetap tidak muncul, pasang kembali dari alamat GitHub dan baca pesan yang ditampilkan DeepSeek Harness.
-- **Belum dikenali JobStreet:** login manual di jendela Chrome yang dibuka JagaLamar, lalu jalankan kembali.
+- **Belum dikenali JobStreet:** buka Ringkasan lalu klik **Masuk ke JobStreet**, selesaikan login di jendela Chrome yang menunggu sampai selesai (paling lama sekitar 10 menit), lalu jalankan kembali. Dari percakapan, minta agen menjalankan `jagalamar_run` mode `login`.
 - **Masih berstatus Dijeda:** itu keadaan awal. Tinjau profil, surat, kriteria, dan batas, lalu aktifkan.
 
 Lisensi MIT.

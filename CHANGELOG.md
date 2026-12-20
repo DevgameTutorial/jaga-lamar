@@ -2,6 +2,13 @@
 
 Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapkan, penomoran mengikuti versi rilis.
 
+## Belum dirilis
+
+### Diperbaiki
+
+- **Login manual JobStreet punya waktu yang cukup.** `jagalamar_run` mode `login` dan tombol **Masuk ke JobStreet** di Ringkasan membuka jendela Chrome yang terlihat (tanpa `--start-minimized`) lalu menunggu sampai halaman profil terdeteksi, paling lama 10 menit. Mode ini boleh dijalankan saat pelamaran dijeda, tidak memakai kuota, tidak menulis lamaran, dan menutup jendela setelah berhasil atau waktu habis. Sebelumnya jendela hanya diperiksa sekali setelah 4 detik lalu ditutup sehingga pengguna tidak sempat masuk.
+- Kegagalan login pada mode `preview`, `dry_run`, dan `apply` kini memberi pesan singkat yang mengarah ke mode login, tanpa menulis alamat OAuth lengkap ke laporan.
+
 ## 1.0.0 · 2026-12-19
 
 Versi rilis lokal dengan antarmuka berbahasa Indonesia. Angka versi ditetapkan atas keputusan pemilik dan dibekukan sampai ada instruksi eksplisit untuk mengubahnya.

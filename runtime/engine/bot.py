@@ -9,6 +9,7 @@ Perintah:
     python bot.py --dry-run       # berhenti di halaman review, tidak kirim
     python bot.py --limit 1       # batasi jumlah lamaran
     python bot.py --job 96393260  # paksa satu lowongan tertentu
+    python bot.py --login         # buka jendela Chrome dan tunggu login manual
 """
 
 import argparse
@@ -74,6 +75,13 @@ ARGS = [
     "--start-minimized",
 ]
 
+# Mode login sengaja tidak memakai --start-minimized: pengguna harus melihat
+# jendela Chrome dan mendapat waktu untuk masuk manual.
+LOGIN_URL = f"{BASE}/id/profile/me"
+LOGIN_WAIT_SECONDS = 600
+LOGIN_POLL_MS = 1000
+LOGIN_ARGS = [arg for arg in ARGS if arg != "--start-minimized"]
+
 MONTHS = {"jan": 1, "feb": 2, "mar": 3, "apr": 4, "mei": 5, "jun": 6,
           "jul": 7, "agu": 8, "sep": 9, "okt": 10, "nov": 11, "des": 12}
 
@@ -102,8 +110,9 @@ def checkpoint():
 
 
 # ---------------------------------------------------------------- credential
-def launch(p):
-    options = dict(headless=False, args=ARGS, locale="id-ID", timezone_id="Asia/Jakarta",
+def launch(p, *, foreground=False):
+    options = dict(headless=False, args=LOGIN_ARGS if foreground else ARGS,
+                   locale="id-ID", timezone_id="Asia/Jakarta",
                    viewport={"width": 1366, "height": 900})
     if BROWSER_CHANNEL:
         try:
@@ -114,14 +123,87 @@ def launch(p):
     return p.chromium.launch_persistent_context(str(PROFILE), **options)
 
 
+def login_ready(page):
+    """True hanya jika halaman memang sudah berada di akun JobStreet."""
+    title = (page.title() or "").lower()
+    if "cloudflare" in title or "attention required" in title or "just a moment" in title:
+        return False
+    parsed = urlparse(page.url or "")
+    host = (parsed.hostname or "").lower()
+    path = parsed.path or ""
+    if host == "login.seek.com" or host.endswith(".login.seek.com") or "/login" in path or "/oauth" in path:
+        return False
+    if "/profile/me" in path:
+        return True
+    return page.locator("text=Profil Saya").count() > 0
+
+
 def ensure_login(page):
-    page.goto(f"{BASE}/id/profile/me", wait_until="domcontentloaded", timeout=60000)
+    page.goto(LOGIN_URL, wait_until="domcontentloaded", timeout=60000)
     page.wait_for_timeout(4000)
     if "cloudflare" in page.title().lower() or "Attention Required" in page.title():
         raise RuntimeError("Cloudflare memblokir. Buka Chrome manual sekali lalu jalankan ulang.")
-    if page.locator("text=Profil Saya").count() == 0 and "/profile/me" not in page.url:
-        raise RuntimeError(f"Tidak masuk akun (url={page.url}). Login JobStreet dulu di jendela Chrome yang dibuka JagaLamar.")
+    if not login_ready(page):
+        parsed = urlparse(page.url or "")
+        shown = f"{parsed.scheme}://{parsed.netloc}{parsed.path}" if parsed.scheme else "halaman login JobStreet"
+        raise RuntimeError(
+            f"Belum masuk akun JobStreet ({shown}). Jalankan mode login JagaLamar "
+            "(jagalamar_run mode=\"login\") untuk membuka jendela masuk yang menunggu sampai selesai."
+        )
     log("login OK")
+
+
+def login_session(wait_seconds=LOGIN_WAIT_SECONDS):
+    """Buka jendela Chrome terlihat dan tunggu pengguna masuk sendiri.
+
+    Mode ini tidak memeriksa status jeda, tidak mencari lowongan, tidak menulis
+    lamaran, dan tidak membuat laporan pengiriman. Sesi tersimpan di profil
+    browser plugin setelah login terdeteksi.
+    """
+    try:
+        wait = float(wait_seconds)
+    except (TypeError, ValueError):
+        wait = float(LOGIN_WAIT_SECONDS)
+    wait = max(0.0, wait)
+    print("LOGIN: Jendela Chrome JagaLamar dibuka. Masuk ke akun JobStreet di jendela itu.", flush=True)
+    print(f"LOGIN: Menunggu sampai login terdeteksi, paling lama {int(wait)} detik. Tidak ada lamaran yang dikirim.", flush=True)
+    with sync_playwright() as p:
+        ctx = launch(p, foreground=True)
+        try:
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            try:
+                page.bring_to_front()
+            except Exception:
+                pass
+            page.goto(LOGIN_URL, wait_until="domcontentloaded", timeout=60000)
+            page.wait_for_timeout(2500)
+            started = time.monotonic()
+            last_notice = started
+            while True:
+                for candidate in list(ctx.pages or []):
+                    try:
+                        if login_ready(candidate):
+                            print("LOGIN_OK: Login JobStreet terdeteksi. Sesi tersimpan di profil browser JagaLamar.", flush=True)
+                            return 0
+                    except Exception:
+                        continue
+                now = time.monotonic()
+                remaining = wait - (now - started)
+                if remaining <= 0:
+                    print("LOGIN_TIMEOUT: Login belum terdeteksi dan waktu tunggu habis. Jendela ditutup.", flush=True)
+                    return 1
+                if now - last_notice >= 60:
+                    print(f"LOGIN: Masih menunggu login... sisa {int(remaining)} detik.", flush=True)
+                    last_notice = now
+                page.wait_for_timeout(LOGIN_POLL_MS)
+        except Exception as exc:
+            print(f"LOGIN_GAGAL: Jendela login berhenti sebelum selesai ({type(exc).__name__}: {str(exc)[:300]}).", flush=True)
+            return 1
+        finally:
+            try:
+                ctx.close()
+            except Exception:
+                pass
 
 
 # ---------------------------------------------------------------- applied log
@@ -873,7 +955,14 @@ def main(argv=None):
     ap.add_argument("--job", default=None)
     ap.add_argument("--preview", type=int, nargs="?", const=15, default=0,
                     help="tampilkan kandidat terpilih beserta skornya, tanpa melamar")
+    ap.add_argument("--login", action="store_true",
+                    help="buka jendela Chrome dan tunggu login manual tanpa mengirim lamaran")
+    ap.add_argument("--login-wait", type=float, default=LOGIN_WAIT_SECONDS,
+                    help="batas menunggu login dalam detik (bawaan 600)")
     args = ap.parse_args(argv)
+
+    if args.login:
+        return login_session(args.login_wait)
 
     if engine_control.is_paused():
         log(f"DIJEDA: {engine_control.pause_reason()} - bot tidak dijalankan.")

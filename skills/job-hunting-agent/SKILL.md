@@ -17,7 +17,7 @@ Jangan menjalankan mesin Python langsung lewat shell untuk menggantikan tool ter
 
 ## Ruang Kendali
 
-Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halaman itu memakai operasi yang sama dengan tool: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, dan Laporan. Arahkan pemilik ke sidebar untuk menyunting profil atau surat. Jangan mengklaim telah mengeklik halaman atau menyimpan draf di sana; sebagai agen, gunakan tool untuk tindakan yang diminta dan laporkan hasil dari tool.
+Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halaman itu memakai operasi yang sama dengan tool: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, dan Laporan. Tombol **Masuk ke JobStreet** di Ringkasan membuka jendela login yang menunggu pemilik selesai masuk. Arahkan pemilik ke sidebar untuk menyunting profil atau surat. Jangan mengklaim telah mengeklik halaman atau menyimpan draf di sana; sebagai agen, gunakan tool untuk tindakan yang diminta dan laporkan hasil dari tool.
 
 ## Batas wewenang
 
@@ -26,7 +26,8 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
 - Jangan menyentuh berkas atau jadwal otomasi lain di komputer pemilik. Semua tindakan memakai tool JagaLamar dan status jeda plugin sendiri.
 - `jagalamar_control action=resume` hanya boleh dipanggil setelah pemilik memintanya secara eksplisit dan memahami bahwa proses terjadwal atau proses berizin berikutnya dapat mengirim lamaran. Wajib `confirm: true`. Saat menghentikan, `action=pause` bersifat melindungi dan boleh langsung dijalankan.
 - `pause` menjeda pelamaran otomatis dan meminta proses yang sedang berjalan berhenti di titik aman berikutnya. Bila belum berhenti dalam batas waktu, program beserta turunannya dihentikan paksa. Laporkan bila hasil `jagalamar_run` menyatakan `forcedStop: true`.
-- `jagalamar_run` membuka browser nyata. Semua mode memerlukan `confirm: true`.
+- `jagalamar_run` membuka browser nyata. Semua mode memerlukan `confirm: true`. Mode `preview`, `dry_run`, dan `apply` memerlukan pelamaran otomatis aktif; mode `login` boleh saat pelamaran dijeda.
+  - `login`: membuka jendela Chrome yang terlihat dengan profil browser JagaLamar lalu menunggu pemilik masuk ke JobStreet secara manual, paling lama sekitar 10 menit. Mode ini tidak mencari lowongan, tidak memakai kuota, tidak menulis lamaran, dan tidak membuat laporan pengiriman. Jendela harus tetap terbuka sampai login terdeteksi. Gunakan setelah mode lain melaporkan belum masuk akun, atau ketika pemilik ingin masuk ulang.
   - `preview`: membaca kandidat dan nilainya; tidak membuat lamaran.
   - `dry_run`: mencoba formulir sampai halaman tinjauan; tidak menekan kirim.
   - `apply`: dapat mengirim lamaran nyata. Hanya dengan perintah pemilik yang jelas dan batasnya, atau dari tugas terjadwal yang sudah diberi mandat oleh pemilik. Pelamaran otomatis harus aktif. Profil dan surat utama harus terisi.
@@ -49,17 +50,20 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
    - Lihat kandidat → `jagalamar_run` mode `preview`, `confirm: true`.
    - Coba formulir tanpa kirim → mode `dry_run`, `confirm: true`.
    - Kirim lamaran → mode `apply`, `confirm: true`, dengan batas yang disebutkan.
+   - Belum masuk akun JobStreet atau pemilik perlu masuk ulang → `jagalamar_run` mode `login`, `confirm: true`. Beri tahu pemilik bahwa jendela Chrome akan terbuka dan menunggu sekitar 10 menit; minta ia masuk di jendela itu. Bila hasilnya `loggedIn: true`, lanjutkan tindakan yang tadi diminta. Bila login belum terdeteksi, laporkan `exitCode` dan pesan akhirnya, lalu jangan mengklaim sesi tersimpan.
    - Ringkas laporan atau periksa berkas → `jagalamar_reports`; tidak perlu izin tambahan.
    - Cocokkan bukti pengiriman dengan situs → `jagalamar_verify`, `confirm: true`.
 4. Jangan memanggil `resume`, `apply`, atau tindakan berisiko lain tanpa permintaan atau izin yang jelas.
 
 ## Jawaban yang benar
 
-- **Dijeda:** katakan pelamaran otomatis sedang dijeda, sejak kapan, dan alasannya. Jangan menjalankan `jagalamar_run`. Jangan menyimpulkan “dijeda” dari jam atau obrolan sebelumnya.
+- **Dijeda:** katakan pelamaran otomatis sedang dijeda, sejak kapan, dan alasannya. Jangan menjalankan mode `preview`, `dry_run`, atau `apply`. Mode `login` boleh dijalankan untuk masuk akun karena tidak mengirim lamaran. Jangan menyimpulkan “dijeda” dari jam atau obrolan sebelumnya.
 - **Batas harian:** `effectiveQuota.maxPerDay` adalah batas maksimal yang berlaku menurut kebijakan plugin. `sentToday` adalah jumlah baris `sent` bertanggal hari ini di log lokal. `remaining` adalah sisa sampai batas maksimal. `minPerDay` atau target minimum hanya patokan yang dicatat dan dilaporkan; angka itu bukan jaminan dan bukan izin melonggarkan kriteria.
 - **Preview:** laporkan sebagai pengamatan kandidat. Tidak ada lamaran terkirim.
 - **Dry-run:** laporkan sebagai uji formulir yang berhenti di halaman tinjauan. Jumlah terkirim nol. Jangan menyebut `status dry-run` sebagai `sent`.
 - **Apply:** laporkan `sentTodayBefore`, `sentTodayAfter`, `newlySent`, `effectiveLimit`, `exitCode`, lokasi log, dan bila ada kekurangan target. Jangan mengklaim lebih banyak daripada bukti status dan log.
+- **Login:** mode `login` hanya membuka jendela masuk dan menunggu. Laporkan `loggedIn` dan `exitCode` apa adanya. Bila berhasil, sesi tersimpan di profil browser plugin dan belum ada lamaran yang dikirim oleh mode itu. Bila gagal, sebut apakah jendela ditutup atau waktu tunggu habis.
+- **Belum masuk akun saat menjalankan mode lain:** laporkan pesan yang menyebut mode login, lalu tawarkan menjalankan `jagalamar_run` mode `login` dengan `confirm: true`. Jangan mengulang `apply` berkali-kali tanpa login.
 - **Proses yang dijeda di tengah:** bila `stoppedByPause: true` dan `forcedStop: false`, laporkan bahwa program berhenti di titik aman. Bila `forcedStop: true`, nyatakan penghentian paksa, minta bukti diperiksa, dan jangan menyimpulkan tidak ada lamaran yang selesai.
 - **Laporan:** sebut tanggal, jenis berkas, ukuran, dan sumber lokalnya. Jangan menyebut nol laporan sebagai nol lamaran. `read_markdown` boleh terpotong; laporkan `truncated` bila benar.
 - **Pemeriksaan situs:** laporkan keluaran `jagalamar_verify` apa adanya, termasuk bila sebagian lamaran tidak cocok. Pemeriksaan ini tidak membuktikan wawancara atau tawaran.

@@ -879,27 +879,28 @@ export function buildRunArgs(mode, limit) {
   if (mode === 'preview') return ['--preview', String(limit)]
   if (mode === 'dry_run') return ['--dry-run', '--limit', String(limit)]
   if (mode === 'apply') return ['--limit', String(limit)]
+  if (mode === 'login') return ['--login']
   throw new JagaLamarError('INVALID_RUN_MODE', 'Mode run tidak dikenal.')
 }
 
 export async function runAutomation(options, args = {}, signal) {
+  const mode = args.mode
+  if (!['preview', 'dry_run', 'apply', 'login'].includes(mode)) {
+    throw new JagaLamarError('INVALID_RUN_MODE', 'Gunakan mode "preview", "dry_run", "apply", atau "login".')
+  }
   const plugin = readPluginState(options)
-  if (plugin.paused) {
+  if (plugin.paused && mode !== 'login') {
     throw new JagaLamarError('PLUGIN_PAUSED', 'Pelamaran otomatis sedang dijeda. Tidak ada browser atau aplikasi yang dijalankan.', { state: plugin })
   }
-  const mode = args.mode
-  if (!['preview', 'dry_run', 'apply'].includes(mode)) {
-    throw new JagaLamarError('INVALID_RUN_MODE', 'Gunakan mode "preview", "dry_run", atau "apply".')
-  }
   if (args.confirm !== true) {
-    throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Mode ini menyentuh JobStreet atau dapat mengirim lamaran. Diperlukan confirm: true setelah pemilik memahami akibatnya.')
+    throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Mode ini membuka browser atau menyentuh JobStreet. Diperlukan confirm: true setelah pemilik memahami akibatnya.')
   }
   if (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1)) {
     throw new JagaLamarError('INVALID_LIMIT', 'limit harus bilangan bulat positif.')
   }
   const engineDir = resolveEngineDir(options)
   const embedded = isBundledEngine(options)
-  if (embedded && mode !== 'preview') {
+  if (embedded && (mode === 'dry_run' || mode === 'apply')) {
     const readyData = readSetupData(options)
     if (!readyData.profile.nama.trim()) {
       throw new JagaLamarError('SETUP_REQUIRED', 'Profil surat belum lengkap. Isi profil dan surat terlebih dahulu sebelum mencoba atau mengirim lamaran.')
@@ -912,22 +913,24 @@ export async function runAutomation(options, args = {}, signal) {
       throw new JagaLamarError('LEGACY_AUTOMATION_ACTIVE', 'Otomasi lama belum dijeda sepenuhnya atau jadwal Windows lama masih aktif. Proses baru ditolak.', { legacy: before.legacy })
     }
     const sentBefore = before.quota.sentToday
-    const cap = Math.max(0, Math.min(before.config.maxPerDay ?? 0, options.policyMaxPerDay))
-    let limit
-    let effectiveLimit
-    if (mode === 'apply') {
-      const remaining = Math.max(0, cap - sentBefore)
-      if (remaining === 0) throw new JagaLamarError('QUOTA_FULL', 'Kuota hari ini sudah penuh. Tidak ada eksekusi yang dimulai.')
-      limit = args.limit ?? remaining
-      effectiveLimit = Math.max(1, Math.min(limit, remaining))
-    } else if (mode === 'dry_run') {
-      limit = args.limit ?? 1
-      if (limit > 5) throw new JagaLamarError('INVALID_LIMIT', 'dry_run dibatasi maksimal 5 kandidat per eksekusi.')
-      effectiveLimit = limit
-    } else {
-      limit = args.limit ?? 10
-      if (limit > 30) throw new JagaLamarError('INVALID_LIMIT', 'preview dibatasi maksimal 30 kandidat per eksekusi.')
-      effectiveLimit = limit
+    let limit = null
+    let effectiveLimit = null
+    if (mode !== 'login') {
+      const cap = Math.max(0, Math.min(before.config.maxPerDay ?? 0, options.policyMaxPerDay))
+      if (mode === 'apply') {
+        const remaining = Math.max(0, cap - sentBefore)
+        if (remaining === 0) throw new JagaLamarError('QUOTA_FULL', 'Kuota hari ini sudah penuh. Tidak ada eksekusi yang dimulai.')
+        limit = args.limit ?? remaining
+        effectiveLimit = Math.max(1, Math.min(limit, remaining))
+      } else if (mode === 'dry_run') {
+        limit = args.limit ?? 1
+        if (limit > 5) throw new JagaLamarError('INVALID_LIMIT', 'dry_run dibatasi maksimal 5 kandidat per eksekusi.')
+        effectiveLimit = limit
+      } else {
+        limit = args.limit ?? 10
+        if (limit > 30) throw new JagaLamarError('INVALID_LIMIT', 'preview dibatasi maksimal 30 kandidat per eksekusi.')
+        effectiveLimit = limit
+      }
     }
     const runId = `${new Date().toISOString().replace(/[:.]/g, '-')}-${mode}`
     const runsDir = path.join(options.stateDir, 'runs')
@@ -941,7 +944,7 @@ export async function runAutomation(options, args = {}, signal) {
     const command = embedded
       ? [path.join(engineDir, 'bot.py'), ...buildRunArgs(mode, effectiveLimit)]
       : [
-        BRIDGE, 'run', '--engine-dir', engineDir, '--mode', mode, '--limit', String(effectiveLimit),
+        BRIDGE, 'run', '--engine-dir', engineDir, '--mode', mode, '--limit', String(effectiveLimit ?? 0),
         '--state-file', statePath(options),
       ]
     try {
@@ -966,7 +969,7 @@ export async function runAutomation(options, args = {}, signal) {
       `JagaLamar ${PLUGIN_VERSION}`,
       `runId=${runId}`,
       `mode=${mode}`,
-      `effectiveLimit=${effectiveLimit}`,
+      `effectiveLimit=${effectiveLimit ?? '-'}`,
       `engineDir=${engineDir}`,
       `startedAt=${lock.startedAt}`,
       '',
@@ -980,11 +983,13 @@ export async function runAutomation(options, args = {}, signal) {
     const pluginAfter = readPluginState(options)
     const tail = `${stdoutText}${stderrText ? `\n[stderr]\n${stderrText}` : ''}`.trim().slice(-options.maxOutputChars)
     const exitCode = result.code
-    const ok = exitCode === 0 && !result.timedOut && Boolean(after) && !active.forceStopped
-    const stoppedByPause = pluginAfter.paused
+    const loginSucceeded = mode === 'login' ? /(^|\n)LOGIN_OK\b/.test(stdoutText) : true
+    const ok = exitCode === 0 && !result.timedOut && Boolean(after) && !active.forceStopped && loginSucceeded
+    const stoppedByPause = mode !== 'login' && pluginAfter.paused
     return {
       ok,
       mode,
+      ...(mode === 'login' ? { loggedIn: ok } : {}),
       requestedLimit: limit,
       effectiveLimit,
       exitCode,

@@ -11,6 +11,10 @@ import automation_control
 
 
 def main():
+    if "--login" in sys.argv[1:]:
+        print("FAKE_ENGINE_OK mode=login limit=0")
+        print("LOGIN_OK")
+        return 0
     if automation_control.is_paused():
         print("DIJEDA: plugin gate - fake bot tidak dijalankan.")
         return 0

@@ -11,7 +11,7 @@
  */
 
 import {
-  JagaLamarError, PLUGIN_VERSION, control, getStatus, reports, settings, setup,
+  JagaLamarError, PLUGIN_VERSION, control, getStatus, reports, runAutomation, settings, setup,
 } from './core.js'
 import { applySchedule, getSchedule, planSchedule } from './schedule.js'
 
@@ -215,6 +215,13 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
         confirm: body.confirm === true,
         reason: typeof body.reason === 'string' ? body.reason.slice(0, 240) : undefined,
       })
+    }),
+    route('/login', ['POST'], async ({ body }) => {
+      if (body.confirm !== true) {
+        throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Membuka jendela login JobStreet memerlukan konfirmasi eksplisit dari pemilik.')
+      }
+      const result = await runAutomation(options, { mode: 'login', confirm: true })
+      return { ok: true, login: result }
     }),
     route('/setup', ['GET'], async () => setup(options, { action: 'get' })),
     route('/setup/plan', ['POST'], async ({ body }) => setup(options, {

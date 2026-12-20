@@ -201,6 +201,14 @@
     modeDryRun: 'Uji formulir tanpa mengirim',
     modeApply: 'Pengiriman lamaran',
     modeVerify: 'Pemeriksaan bukti di situs',
+    modeLogin: 'Login JobStreet',
+    loginTitle: 'Sesi JobStreet',
+    loginDesc: 'JagaLamar membuka jendela Chrome dengan profil browser plugin. Masuk ke akun JobStreet di jendela itu. Jendela menunggu sampai login terdeteksi (paling lama 10 menit), lalu ditutup; tidak ada lamaran yang dikirim.',
+    loginButton: 'Masuk ke JobStreet',
+    loginWaiting: 'Menunggu login di jendela Chrome…',
+    loginSuccess: 'Login JobStreet terdeteksi. Sesi sudah tersimpan di profil browser JagaLamar.',
+    loginNotDetected: 'Login belum terdeteksi. Jendela mungkin ditutup atau waktu tunggu habis; coba lagi.',
+    loginBlocked: 'Selesaikan proses lain atau otomasi lama yang masih berjalan terlebih dahulu.',
     footer: '{plugin} {version} · Panduan {skill} · Aplikasi {state}',
     engineConnected: 'terhubung',
     engineUnknown: 'tidak tersedia',
@@ -458,6 +466,11 @@
     plus: [['path', { d: 'M12 5v14' }], ['path', { d: 'M5 12h14' }]],
     minus: [['path', { d: 'M5 12h14' }]],
     clock: [['circle', { cx: 12, cy: 12, r: 8 }], ['path', { d: 'M12 8v4l2.5 1.5' }]],
+    login: [
+      ['path', { d: 'M10 17l5-5-5-5' }],
+      ['path', { d: 'M15 12H3' }],
+      ['path', { d: 'M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4' }],
+    ],
   }
 
   function Glyph({ name, size = 16, strokeWidth = 1.8 }) {
@@ -525,6 +538,7 @@
     if (mode === 'dry_run') return t('modeDryRun')
     if (mode === 'apply') return t('modeApply')
     if (mode === 'verify') return t('modeVerify')
+    if (mode === 'login') return t('modeLogin')
     return String(mode || '')
   }
 
@@ -943,7 +957,7 @@
         dialog.installed ? React.createElement('p', { className: 'jlm-dialog-note' }, fill(t('scheduleConfirmUpdate'), { before: dialog.before?.time || '—', after: dialog.time })) : React.createElement('p', { className: 'jlm-dialog-note' }, `${t('scheduleTimeLabel')}: ${dialog.time} WIB`)) : null)
   }
 
-  function OverviewTab({ t, status, busy, onReviewActivation, onPause, onViewReports, onScheduleChanged }) {
+  function OverviewTab({ t, status, busy, onReviewActivation, onPause, onViewReports, onScheduleChanged, onLogin }) {
     const { plugin, engine, effectiveQuota, policy, ui } = status
     const paused = plugin.state.paused
     const active = plugin.activeRun
@@ -1011,6 +1025,15 @@
         React.createElement('dl', { className: 'jlm-kv' }, legacyRows.map(([label, value, icon]) => React.createElement('div', { key: label },
           React.createElement('dt', null, label), React.createElement('dd', null, React.createElement('span', { className: 'jlm-inline' }, React.createElement('span', { style: { display: 'inline-flex' } }, React.createElement(Glyph, { name: icon, size: 14 })), value))))),
         React.createElement('div', { style: { marginTop: '14px' } }, React.createElement(Alert, { kind: legacy.quiescent ? 'success' : 'error' }, legacy.quiescent ? t('legacyQuiet') : t('legacyBusy')))),
+
+      React.createElement('section', { className: 'jlm-card' },
+        React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('loginTitle')), React.createElement(Glyph, { name: 'login', size: 18 })),
+        React.createElement('p', { className: 'jlm-card-desc' }, t('loginDesc')),
+        React.createElement('div', { style: { marginTop: '14px' } }, React.createElement(Button, {
+          variant: 'secondary', icon: 'login', busy: busy === 'login',
+          disabled: Boolean(busy) || Boolean(active) || !legacy.quiescent, onClick: onLogin,
+          title: !legacy.quiescent ? t('loginBlocked') : undefined,
+        }, busy === 'login' ? t('loginWaiting') : t('loginButton')))),
 
       React.createElement(ScheduleCard, { t, schedule, onChanged: onScheduleChanged }),
 
@@ -1334,6 +1357,22 @@
       }
     }
 
+    async function performLogin() {
+      if (busy) return
+      setBusy('login'); setNotice(null); setActionError(null); setFormError(null)
+      try {
+        const response = await apiRequest('/login', { method: 'POST', body: { confirm: true } })
+        setNotice(response.login?.loggedIn === true
+          ? { kind: 'success', message: t('loginSuccess') }
+          : { kind: 'warn', message: t('loginNotDetected') })
+      } catch (error) {
+        setNotice({ kind: 'error', message: translateError(error, t, status?.policy?.maxPerDay ?? 5) })
+      } finally {
+        if (mounted.current) setBusy(null)
+        refreshStatus()
+      }
+    }
+
     async function performControl(action, confirm) {
       setBusy(action); setActionError(null); setNotice(null); setFormError(null)
       try {
@@ -1389,6 +1428,7 @@
         onPause: () => performControl('pause', false),
         onViewReports: () => switchTab('reports'),
         onScheduleChanged: refreshStatus,
+        onLogin: performLogin,
       })
       if (tab === 'setup') content = React.createElement(SetupTab, { t })
       if (tab === 'preferences' || tab === 'limits') {

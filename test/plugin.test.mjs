@@ -66,7 +66,7 @@ test('registers eight unique Host tools and the kebab-case runtime skill', async
     assert.match(skills[0].content, /jagalamar_run/)
     assert.match(skills[0].content, /jagalamar_reports/)
     assert.equal(skills[0].invocation.modelInvocable, true)
-    assert.equal(routes.length, 13)
+    assert.equal(routes.length, 14)
     assert.ok(routes.every(route => route.auth === 'required' && route.kind === 'exact'))
     assert.ok(routes.some(route => route.path === `${UI_API_PREFIX}/status`))
     const status = await tools.get('jagalamar_status').execute({}, {})
@@ -256,6 +256,33 @@ test('run requires active gate and confirmation; preview and dry-run never send'
   }
 })
 
+test('login mode works while paused, waits for manual sign-in, and never sends applications', async () => {
+  const env = workspace()
+  try {
+    assert.equal(readPluginState(env.options).paused, true)
+    await expectCode(runAutomation(env.options, { mode: 'login' }), 'CONFIRMATION_REQUIRED')
+
+    const login = await runAutomation(env.options, { mode: 'login', confirm: true })
+    assert.equal(login.ok, true)
+    assert.equal(login.mode, 'login')
+    assert.equal(login.loggedIn, true)
+    assert.equal(login.completed, true)
+    assert.equal(login.stoppedByPause, false)
+    assert.equal(login.sentTodayBefore, 0)
+    assert.equal(login.sentTodayAfter, 0)
+    assert.equal(login.newlySent, 0)
+    assert.equal(login.targetAfter.minPerDay, 0)
+    assert.match(login.outputTail, /FAKE_ENGINE_OK mode=login limit=0/)
+    assert.match(login.outputTail, /LOGIN_OK/)
+    assert.equal(existsSync(login.logFile), true)
+    assert.equal(readPluginState(env.options).paused, true)
+
+    await expectCode(runAutomation(env.options, { mode: 'apply', confirm: true }), 'PLUGIN_PAUSED')
+  } finally {
+    cleanup(env)
+  }
+})
+
 test('apply is hard-capped by remaining quota, reports target shortfall, and refuses over-quota', async () => {
   const env = workspace()
   try {
@@ -432,6 +459,15 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     assert.equal((await getJson('/status', { headers: { 'sec-fetch-site': 'cross-site' } })).data.error.code, 'ORIGIN_REJECTED')
     assert.equal((await getJson('/status', { headers: { origin, 'sec-fetch-site': 'same-origin' } })).status, 200)
     assert.equal((await getJson('/status', { headers: { 'x-test-peer': 'guest' } })).data.error.code, 'OWNER_REQUIRED')
+
+    const loginRefused = await postJson('/login', {})
+    assert.equal(loginRefused.status, 403)
+    assert.equal(loginRefused.data.error.code, 'CONFIRMATION_REQUIRED')
+    const login = await postJson('/login', { confirm: true })
+    assert.equal(login.status, 200)
+    assert.equal(login.data.login.loggedIn, true)
+    assert.equal(login.data.login.newlySent, 0)
+    assert.equal(readPluginState(env.options).paused, true)
 
     const settingsBefore = await getJson('/settings')
     assert.equal(settingsBefore.status, 200)

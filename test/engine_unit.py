@@ -314,7 +314,7 @@ class FakeLocator:
         if self.selector == "textarea":
             return 1
         if self.selector == "text=Profil Saya":
-            return 1
+            return 1 if getattr(self.page, "logged_in", True) else 0
         return 0
 
     def is_visible(self) -> bool:
@@ -353,6 +353,7 @@ class FakePage:
     def __init__(self, cards: list[dict] | None = None):
         self.cards = [dict(card) for card in (cards or [])]
         self.url = ""
+        self.logged_in = True
         self.buttons = ["Lanjut", "Kirim lamaran"]
         self.filled_letters: list[str] = []
         self.buttons_clicked: list[str] = []
@@ -469,6 +470,37 @@ class FakePage:
             self.url = f"{bot.BASE}/id/my-activity/applied-jobs?terkirim=1"
 
 
+class FakeLoginPage(FakePage):
+    """Halaman login palsu yang baru siap setelah beberapa kali polling."""
+
+    def __init__(self, ready_after: int = 3):
+        super().__init__()
+        self.logged_in = False
+        self.ready_after = ready_after
+        self.polls = 0
+        self.brought_to_front = False
+
+    def goto(self, url: str, wait_until: str | None = None, timeout: int | None = None) -> None:
+        del wait_until, timeout
+        self.visited.append(url)
+        if "/profile/me" in url and not self.logged_in:
+            self.url = "https://login.seek.com/login?state=rahasia-uji"
+        else:
+            self.url = url
+
+    def bring_to_front(self) -> None:
+        self.brought_to_front = True
+
+    def wait_for_timeout(self, ms: int) -> None:
+        del ms
+        if self.logged_in:
+            return
+        self.polls += 1
+        if self.polls >= self.ready_after:
+            self.logged_in = True
+            self.url = f"{bot.BASE}/id/profile/me"
+
+
 class FakeBrowserContext:
     def __init__(self, page: FakePage, profile: str, kwargs: dict):
         self.page = page
@@ -574,6 +606,60 @@ class EngineRunTests(unittest.TestCase):
         self.assertIn("Tidak jadi dilamar", summary)
         self.assertIn("dry-run", summary)
         self.assertFalse((DATA_DIR / "reports" / f"laporan-lamaran-{datetime.now():%Y-%m-%d}.xlsx").exists())
+
+    def test_login_mode_waits_for_manual_sign_in_while_paused(self):
+        _write_json(DATA_DIR / "state.json", {
+            "paused": True,
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "reason": "Dijeda untuk uji login",
+        })
+        page = FakeLoginPage(ready_after=3)
+        playwright = FakePlaywright(page)
+        output = io.StringIO()
+        with patch.object(bot, "sync_playwright", return_value=playwright):
+            with redirect_stdout(output):
+                rc = bot.main(["--login", "--login-wait", "5"])
+
+        self.assertEqual(rc, 0)
+        self.assertIn("LOGIN_OK", output.getvalue())
+        self.assertTrue(page.brought_to_front)
+        self.assertGreaterEqual(page.polls, 2)
+        context = playwright.chromium.context
+        self.assertIsNotNone(context)
+        self.assertTrue(context.closed)
+        args = context.kwargs.get("args") or []
+        self.assertIn("--disable-blink-features=AutomationControlled", args)
+        self.assertNotIn("--start-minimized", args)
+        self.assertFalse((DATA_DIR / "applied-log.csv").exists())
+        self.assertFalse((DATA_DIR / "reports").exists())
+        state = json.loads((DATA_DIR / "state.json").read_text(encoding="utf-8"))
+        self.assertTrue(state["paused"])
+
+    def test_login_mode_closes_and_fails_when_wait_times_out(self):
+        page = FakeLoginPage(ready_after=999999)
+        playwright = FakePlaywright(page)
+        output = io.StringIO()
+        with patch.object(bot, "sync_playwright", return_value=playwright):
+            with redirect_stdout(output):
+                rc = bot.main(["--login", "--login-wait", "0.2"])
+
+        self.assertEqual(rc, 1)
+        self.assertIn("LOGIN_TIMEOUT", output.getvalue())
+        self.assertTrue(playwright.chromium.context.closed)
+        self.assertFalse((DATA_DIR / "applied-log.csv").exists())
+        self.assertFalse((DATA_DIR / "reports").exists())
+
+    def test_missing_login_message_points_to_login_mode_without_exposing_oauth_url(self):
+        page = FakeLoginPage(ready_after=999999)
+        playwright = FakePlaywright(page)
+        with patch.object(bot, "sync_playwright", return_value=playwright):
+            with redirect_stdout(io.StringIO()):
+                rc = bot.main(["--limit", "1"])
+
+        self.assertEqual(rc, 1)
+        report = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("mode login", report)
+        self.assertNotIn("rahasia-uji", report)
 
     def test_paused_run_returns_zero_without_opening_browser(self):
         _write_json(DATA_DIR / "state.json", {

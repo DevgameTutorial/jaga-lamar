@@ -205,6 +205,7 @@ def run_payload(engine_dir: str, mode: str, limit: int, state_file: str) -> int:
         "preview": ["--preview", str(limit)],
         "dry_run": ["--dry-run", "--limit", str(limit)],
         "apply": ["--limit", str(limit)],
+        "login": ["--login"],
     }[mode]
     sys.argv = ["bot.py", *flags]
     print(f"JagaLamar: engine run mode={mode} limit={limit}", flush=True)
@@ -223,7 +224,7 @@ def main() -> int:
     status_parser.add_argument("--engine-dir", required=True)
     run_parser = sub.add_parser("run")
     run_parser.add_argument("--engine-dir", required=True)
-    run_parser.add_argument("--mode", required=True, choices=["preview", "dry_run", "apply"])
+    run_parser.add_argument("--mode", required=True, choices=["preview", "dry_run", "apply", "login"])
     run_parser.add_argument("--limit", required=True, type=int)
     run_parser.add_argument("--state-file", required=True)
     try:
