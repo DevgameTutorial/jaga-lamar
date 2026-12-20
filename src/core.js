@@ -18,7 +18,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const PLUGIN_NAME = 'JagaLamar'
-export const PLUGIN_VERSION = '1.0.0'
+export const PLUGIN_VERSION = '1.1.0'
 export const SKILL_ID = 'job-hunting-agent'
 export const SKILL_DISPLAY_NAME = 'Job-Hunting-Agent'
 
@@ -27,7 +27,7 @@ export const PLUGIN_ROOT = path.resolve(HERE, '..')
 const BRIDGE = path.join(PLUGIN_ROOT, 'runtime', 'jagamalar_bridge.py')
 export const BUNDLED_ENGINE = path.join(PLUGIN_ROOT, 'runtime', 'engine')
 const SKILL_FILE = path.join(PLUGIN_ROOT, 'skills', 'job-hunting-agent', 'SKILL.md')
-const REQUIRED_ENGINE_FILES = ['bot.py', 'engine_control.py', 'runtime_paths.py']
+const REQUIRED_ENGINE_FILES = ['bot.py', 'engine_control.py', 'job_detail.py', 'job_eval.py', 'runtime_paths.py']
 const MAX_CAPTURE_BYTES = 4 * 1024 * 1024
 
 export class JagaLamarError extends Error {
@@ -649,6 +649,7 @@ export async function settings(options, args = {}) {
       editableFields: EDITABLE_FIELDS,
       policy: { maxPerDay: options.policyMaxPerDay },
       limitations: [
+        'Nilai kecocokan kini dinilai setelah halaman detail lowongan dibuka: kata kunci peran di deskripsi menjadi bukti utama, judul hanya penguat, dan keterampilan profil dapat menambah bukti. Lowongan tanpa deskripsi yang terbaca perlu ditinjau dan tidak dikirim otomatis.',
         'Kota awal pencarian hanya menerima satu kota karena aplikasi masih memakai kota pertama.',
         'Target minimum disimpan untuk laporan kekurangan. Aplikasi tetap hanya mengirim lowongan yang memenuhi kriteria dan berhenti di batas maksimal.',
         'Bentuk pekerjaan, cara kerja, area larangan, dan keyword pencarian terstruktur belum diterapkan mesin; lihat docs/ROADMAP.md.',

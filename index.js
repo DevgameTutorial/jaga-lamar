@@ -75,20 +75,20 @@ export function createTools(options, logger) {
 
   const settingsTool = {
     name: 'jagalamar_settings',
-    description: 'Membaca, meninjau, atau menyimpan pengaturan JagaLamar yang didukung secara atomik. get mengembalikan pengaturan yang sudah dibersihkan dari data identitas dan kontak beserta revisi konfigurasi. plan memeriksa satu usulan perubahan, menampilkan nilai sebelum dan sesudah tanpa menulis, lalu mengembalikan revisi itu. apply menulis perubahan yang sama hanya dengan confirm:true, membuat cadangan, dan tidak pernah mengaktifkan pelamaran otomatis atau mengirim lamaran. Sertakan expectedRevision dari hasil tinjauan agar penyimpanan ditolak bila konfigurasi berubah setelah ditinjau. Isian yang didukung: keywords[] (kata kunci pekerjaan), areas[] (lokasi yang diterima), areaSearchCenters[] (satu kota awal pencarian), expectedSalary (gaji bulanan yang diharapkan dalam rupiah), maxPerDay (batas maksimal 0 sampai batas yang diizinkan), minPerDay (target minimum 0 sampai maxPerDay, hanya untuk laporan), minScore (nilai kecocokan minimum 0 sampai 10), minListedSalary (gaji minimum yang tercantum di lowongan).',
+    description: 'Membaca, meninjau, atau menyimpan pengaturan JagaLamar yang didukung secara atomik. get mengembalikan pengaturan yang sudah dibersihkan dari data identitas dan kontak beserta revisi konfigurasi. plan memeriksa satu usulan perubahan, menampilkan nilai sebelum dan sesudah tanpa menulis, lalu mengembalikan revisi itu. apply menulis perubahan yang sama hanya dengan confirm:true, membuat cadangan, dan tidak pernah mengaktifkan pelamaran otomatis atau mengirim lamaran. Sertakan expectedRevision dari hasil tinjauan agar penyimpanan ditolak bila konfigurasi berubah setelah ditinjau. Isian yang didukung: keywords[] (kata kunci pekerjaan; dipakai mencari dan menjadi bukti peran di deskripsi), areas[] (lokasi yang diterima), areaSearchCenters[] (satu kota awal pencarian), expectedSalary (gaji bulanan yang diharapkan dalam rupiah), maxPerDay (batas maksimal 0 sampai batas yang diizinkan), minPerDay (target minimum 0 sampai maxPerDay, hanya untuk laporan), minScore (nilai kecocokan minimum 0 sampai 10 dari bukti di halaman detail), minListedSalary (gaji minimum yang tercantum di lowongan).',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['get', 'plan', 'apply'], description: 'get = baca; plan = periksa draf; apply = simpan setelah konfirmasi eksplisit.' },
         confirm: { type: 'boolean', description: 'Wajib true hanya untuk action=apply.' },
         expectedRevision: { type: 'string', description: 'Revisi konfigurasi dari hasil tinjauan. Bila diisi, apply menolak penyimpanan saat konfigurasi sudah berubah.' },
-        keywords: { type: 'array', items: { type: 'string' }, description: 'Kata kunci atau nama posisi yang dicari.' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Kata kunci atau nama posisi yang dicari. Sedikitnya satu kata kunci harus muncul di deskripsi lowongan agar kandidat direkomendasikan.' },
         areas: { type: 'array', items: { type: 'string' }, description: 'Kota atau kecamatan yang diterima sebagai lokasi lowongan.' },
         areaSearchCenters: { type: 'array', items: { type: 'string' }, description: 'Satu kota awal pencarian yang didukung versi ini.' },
         expectedSalary: { type: 'integer', description: 'Gaji bulanan yang diharapkan dalam rupiah.' },
         maxPerDay: { type: 'integer', description: 'Batas maksimal lamaran per hari. Tidak boleh melebihi batas yang diizinkan plugin.' },
         minPerDay: { type: 'integer', description: 'Target minimum lamaran per hari untuk laporan. Tidak pernah menjadi alasan melonggarkan kriteria.' },
-        minScore: { type: 'integer', description: 'Nilai kecocokan lowongan minimum dari 0 sampai 10.' },
+        minScore: { type: 'integer', description: 'Nilai kecocokan lowongan minimum dari 0 sampai 10, dihitung setelah halaman detail dibuka dan deskripsi dinilai. Bukti utama dari deskripsi; judul, kategori, keterampilan profil, dan gaji menjadi penguat.' },
         minListedSalary: { type: 'integer', description: 'Gaji bulanan terendah yang harus tercantum di lowongan. Di bawah angka ini lowongan dilewati.' },
       },
       required: ['action'],
@@ -119,13 +119,13 @@ export function createTools(options, logger) {
 
   const runTool = {
     name: 'jagalamar_run',
-    description: 'Menjalankan mesin mandiri di dalam plugin JagaLamar. Semua mode membuka browser nyata dan memerlukan confirm:true. mode=login membuka jendela Chrome yang terlihat dan menunggu Anda masuk ke JobStreet secara manual sampai sekitar 10 menit; mode ini boleh dipakai saat pelamaran dijeda, tidak memakai kuota, dan tidak mengirim lamaran. Mode preview, dry_run, dan apply memerlukan pelamaran otomatis aktif: preview membaca kandidat dan nilainya tanpa mengirim; dry_run mencoba formulir nyata sampai halaman tinjauan tanpa menekan kirim dan wajib memiliki profil serta surat; apply dapat mengirim lamaran nyata memakai profil dan templat surat tersimpan, dibatasi ketat oleh sisa batas harian. Hasil apply mencakup lokasi log proses serta jumlah terkirim sebelum dan sesudah. Bila apply gagal karena belum login, jalankan mode login lalu ulangi.',
+    description: 'Menjalankan mesin mandiri di dalam plugin JagaLamar. Semua mode membuka browser nyata dan memerlukan confirm:true. mode=login membuka jendela Chrome yang terlihat dan menunggu Anda masuk ke JobStreet secara manual sampai sekitar 10 menit; mode ini boleh dipakai saat pelamaran dijeda, tidak memakai kuota, dan tidak mengirim lamaran. Mode preview, dry_run, dan apply memerlukan pelamaran otomatis aktif. Ketiganya membuka halaman detail lowongan dan menilai deskripsi, judul, kategori, keterampilan profil, dan gaji sebelum memilih kandidat; preview hanya menampilkan bukti tanpa mengirim, dry_run mencoba formulir nyata sampai halaman tinjauan tanpa menekan kirim dan wajib memiliki profil serta surat, apply hanya mengirim lowongan yang direkomendasikan memakai profil dan templat surat tersimpan, dibatasi ketat oleh sisa batas harian. Lowongan yang perlu ditinjau atau tidak memenuhi syarat tidak dikirim otomatis. Hasil apply mencakup lokasi log proses serta jumlah terkirim sebelum dan sesudah. Bila apply gagal karena belum login, jalankan mode login lalu ulangi.',
     parameters: {
       type: 'object',
       properties: {
         mode: { type: 'string', enum: ['login', 'preview', 'dry_run', 'apply'], description: 'login = buka jendela Chrome dan tunggu login JobStreet manual tanpa mengirim; preview = lihat kandidat; dry_run = coba formulir tanpa mengirim; apply = kirim lamaran nyata dalam batas harian.' },
         confirm: { type: 'boolean', description: 'Wajib true setelah pemilik menyetujui mode dan batas ini secara eksplisit.' },
-        limit: { type: 'integer', description: 'Batas tambahan berupa bilangan bulat positif. Untuk apply, dibatasi sisa batas harian; dry_run maksimal 5; preview maksimal 30. Mode login tidak memakai limit.' },
+        limit: { type: 'integer', description: 'Batas tambahan berupa bilangan bulat positif. Untuk apply, dibatasi sisa batas harian; dry_run maksimal 5; preview maksimal 30. Pada preview, limit adalah jumlah kandidat yang ditampilkan; mesin dapat membuka halaman detail kandidat lain dalam antrean hingga batas internal untuk menilai kecocokan. Mode login tidak memakai limit.' },
       },
       required: ['mode'],
       additionalProperties: false,

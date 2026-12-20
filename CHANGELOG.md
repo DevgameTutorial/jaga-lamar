@@ -2,7 +2,28 @@
 
 Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapkan, penomoran mengikuti versi rilis.
 
-## Belum dirilis
+## 1.1.0 · 2026-12-20
+
+Seleksi lowongan kini memakai bukti dari halaman detail. Kartu hasil pencarian hanya menentukan urutan yang dibuka; keputusan akhir diambil setelah deskripsi lowongan dibaca.
+
+### Ditambahkan
+
+- Modul `job_detail.py` membaca halaman detail dengan kontrak yang sama untuk preview, dry-run, apply, dan cache laporan: deskripsi penuh, gaji, lokasi, tipe kerja, klasifikasi, pertanyaan, tanggal, dan penanda lowongan tidak tersedia.
+- Modul murni `job_eval.py` menilai lowongan setelah detail terbaca. Kata kunci peran harus muncul di deskripsi; judul saja tidak cukup. Keterampilan dari profil yang disetujui menjadi bukti pendukung, dan hasilnya membawa `recommended`, `review`, atau `rejected` beserta kutipan.
+- Lowongan dengan deskripsi kosong, terlalu pendek, atau halaman yang gagal dibaca ditandai **Perlu ditinjau** dan tidak dikirim otomatis.
+- Preview kini membuka halaman detail dan menampilkan keputusan, bukti, serta peringatan. Tidak ada lamaran yang dikirim pada mode ini.
+- Evaluasi per kandidat memakai saldo dan urutan bukti yang transparan; detail yang sudah dibaca disimpan di `details/<job_id>.json` untuk laporan.
+- Baris pembuka deskripsi yang hanya mengulang judul tidak dihitung sebagai bukti peran atau keterampilan. Bukti harus datang dari isi lowongan.
+- Lokasi kartu tingkat kota dapat membuka pemeriksaan detail melalui peta wilayah induk. Bila detail tetap tidak menyebut kecamatan yang diterima, lowongan masuk **Perlu ditinjau** alih-alih lolos otomatis.
+- Judul dan perusahaan dari halaman detail diperiksa ulang terhadap riwayat lamaran. Setelah pengiriman berhasil, perusahaan itu diblokir untuk sisa proses yang sama.
+
+### Diubah
+
+- Skor 0–10 sekarang dihitung dari bukti halaman detail: deskripsi lebih kuat daripada judul, ditambah kategori, keterampilan profil, dan gaji. `minScore` 0 mematikan ambang angka, tetapi kata kunci peran tetap wajib muncul di deskripsi.
+- Kandidat tidak lagi dibuang oleh `minScore` kartu sebelum halaman detail dibuka. Kartu hanya diurutkan dan dibatasi sebagai antrean pemeriksaan.
+- Pembaca gaji menangani rentang seperti `Rp 4-6 juta` dari batas bawah, desimal Indonesia dan Inggris, gaji tahunan, serta gaji kosong. Ejaan URL pencarian sekarang di-encode dengan benar.
+- Rentang dengan satuan campuran seperti `Rp 5.000.000 - Rp 7 juta` kini memakai batas bawah, bukan satuan dari angka kedua.
+- Teks Ruang Kendali, tool `jagalamar_settings`/`jagalamar_run`, panduan Job-Hunting-Agent, dan README menjelaskan penilaian berbasis deskripsi.
 
 ### Diperbaiki
 

@@ -128,6 +128,8 @@ _write_fixtures()
 
 import bot  # noqa: E402
 import engine_control  # noqa: E402
+import job_detail  # noqa: E402
+import job_eval  # noqa: E402
 import letters  # noqa: E402
 import report  # noqa: E402
 import runtime_paths  # noqa: E402
@@ -250,6 +252,13 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(bot.salary_value("Rp 5.500.000"), 5_500_000)
         self.assertEqual(bot.salary_value("Rp 5,5 juta"), 5_500_000)
         self.assertEqual(bot.salary_value("6 million"), 6_000_000)
+        self.assertEqual(bot.salary_value("Rp 3.5 juta"), 3_500_000)
+        self.assertEqual(bot.salary_value("Rp 4-6 juta"), 4_000_000)
+        self.assertEqual(bot.salary_value("Rp 4.500.000 - Rp 6.000.000"), 4_500_000)
+        self.assertEqual(bot.salary_value("Rp 5.000.000 - Rp 7 juta"), 5_000_000)
+        self.assertEqual(bot.salary_value("Rp 6.000.000 - 8 juta"), 6_000_000)
+        self.assertEqual(bot.salary_value("Rp 6.000.000,00"), 6_000_000)
+        self.assertEqual(bot.salary_value("Rp 72.000.000 per tahun"), 6_000_000)
         self.assertEqual(bot.salary_value(""), 0)
         self.assertEqual(bot.salary_value("tidak disebutkan"), 0)
 
@@ -374,6 +383,10 @@ class FakePage:
                 "salary": card["salary"],
                 "classification": card.get("classification", ""),
                 "work_type": "Penuh waktu",
+                "description": (
+                    f"Kami mencari {card['title']} untuk mengembangkan aplikasi internal. "
+                    "Kandidat diharapkan memahami Python dan SQL serta siap bekerja di kantor."
+                ),
             }
             for card in self.cards
         }
@@ -432,9 +445,7 @@ class FakePage:
         del arg
         if script == bot.CARD_JS:
             return [dict(card) for card in self.cards]
-        if script == bot.JOB_META_JS:
-            return dict(self.job_meta.get(self.current_jid, {}))
-        if script == bot.PRECHECK_JS:
+        if script == job_detail.DETAIL_JS:
             meta = self.job_meta.get(self.current_jid, {})
             return {
                 "title": meta.get("title", ""),
@@ -443,7 +454,11 @@ class FakePage:
                 "salary": meta.get("salary", ""),
                 "work_type": meta.get("work_type", ""),
                 "classification": meta.get("classification", ""),
-                "description": "Deskripsi lowongan uji.",
+                "description": meta.get("description", ""),
+                "questions": [],
+                "company_profile": "",
+                "posted": "Diposting hari ini",
+                "unavailable": False,
             }
         if script == bot.QUESTIONS_JS:
             return {"selects": [], "radios": [], "texts": []}
@@ -721,6 +736,139 @@ class EngineRunTests(unittest.TestCase):
         self.assertGreater(xlsx.stat().st_size, 1000)
         self.assertGreater(docx.stat().st_size, 1000)
 
+    def test_preview_opens_detail_pages_without_clicking_apply(self):
+        page = FakePage(_fake_cards())
+        playwright = FakePlaywright(page)
+        output = io.StringIO()
+        with patch.object(bot, "sync_playwright", return_value=playwright), \
+                patch.object(bot, "nap", lambda *_: None), redirect_stdout(output):
+            rc = bot.main(["--preview", "5"])
+        self.assertEqual(rc, 0)
+        detail_visits = [url for url in page.visited if re.search(r"/id/job/J\d+$", url)]
+        self.assertEqual(len(detail_visits), 3)
+        self.assertEqual(page.filled_letters, [])
+        self.assertFalse(page.submitted)
+        self.assertEqual(page.buttons_clicked, [])
+        self.assertFalse((DATA_DIR / "applied-log.csv").exists())
+        self.assertIn("Direkomendasikan", output.getvalue())
+        self.assertIn("Deskripsi menyebut", output.getvalue())
+        self.assertIn("mode preview: tidak ada lamaran dikirim", output.getvalue())
+        for jid in ("J101", "J102", "J103"):
+            self.assertTrue((DATA_DIR / "details" / f"{jid}.json").exists())
+
+    def test_preview_reports_review_for_short_description(self):
+        page = FakePage(_fake_cards()[:1])
+        page.job_meta["J101"]["description"] = "Developer singkat."
+        playwright = FakePlaywright(page)
+        output = io.StringIO()
+        with patch.object(bot, "sync_playwright", return_value=playwright), \
+                patch.object(bot, "nap", lambda *_: None), redirect_stdout(output):
+            rc = bot.main(["--preview", "3"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Perlu ditinjau", output.getvalue())
+        self.assertNotIn("Direkomendasikan |", output.getvalue())
+        self.assertFalse(page.submitted)
+
+    def test_preview_turns_detail_fetch_failure_into_review(self):
+        page = FakePage(_fake_cards()[:1])
+        playwright = FakePlaywright(page)
+        output = io.StringIO()
+        with patch.object(bot, "sync_playwright", return_value=playwright), \
+                patch.object(bot, "nap", lambda *_: None), \
+                patch.object(job_detail, "fetch_detail", side_effect=RuntimeError("jaringan putus")), \
+                redirect_stdout(output):
+            rc = bot.main(["--preview", "3"])
+        self.assertEqual(rc, 0)
+        self.assertIn("Perlu ditinjau", output.getvalue())
+        self.assertNotIn("Direkomendasikan |", output.getvalue())
+        self.assertFalse(page.submitted)
+        self.assertEqual(page.filled_letters, [])
+
+    def test_preview_search_encodes_special_character_keywords(self):
+        page = FakePage([])
+        with patch.object(bot, "nap", lambda *_: None):
+            bot.search(page, "C++", "Kota Uji")
+        self.assertIn("keywords=C%2B%2B", page.url)
+        self.assertIn("where=Kota+Uji", page.url)
+
+    def test_apply_skips_title_bait_before_opening_application_form(self):
+        page = FakePage(_fake_cards()[:1])
+        page.job_meta["J101"]["description"] = (
+            "Kami mencari staf administrasi untuk mengelola dokumen dan data keuangan "
+            "perusahaan setiap hari dengan teliti serta rapi."
+        )
+        playwright = FakePlaywright(page)
+        with patch.object(bot, "sync_playwright", return_value=playwright), \
+                patch.object(bot, "nap", lambda *_: None), redirect_stdout(io.StringIO()):
+            rc = bot.main(["--limit", "1"])
+        self.assertEqual(rc, 0)
+        self.assertFalse(page.submitted)
+        self.assertEqual(page.filled_letters, [])
+        self.assertFalse(any("/apply" in url for url in page.visited))
+        rows = bot.load_log()
+        self.assertEqual([row["status"] for row in rows], ["skipped"])
+        self.assertIn("Deskripsi lowongan tidak menyebut", rows[0]["note"])
+
+    def test_manual_job_without_optional_fields_does_not_crash(self):
+        page = FakePage([])
+        page.job_meta["J999"] = {
+            "title": "Developer Mini",
+            "company": "PT Mini",
+            "location": "Kota Uji",
+            "classification": "Teknologi",
+            "work_type": "",
+            "salary": "",
+            "description": (
+                "Kami mencari Developer untuk mengembangkan aplikasi internal. "
+                "Kandidat diharapkan memahami Python dan SQL serta siap bekerja di kantor."
+            ),
+        }
+        playwright = FakePlaywright(page)
+        with patch.object(bot, "sync_playwright", return_value=playwright), \
+                patch.object(bot, "nap", lambda *_: None), redirect_stdout(io.StringIO()):
+            rc = bot.main(["--job", "J999", "--dry-run", "--limit", "1"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(page.filled_letters), 1)
+        rows = bot.load_log()
+        self.assertEqual([row["status"] for row in rows], ["dry-run"])
+        self.assertIn("skor", rows[0]["why"])
+
+    def test_detail_company_mismatch_is_blocked_after_detail(self):
+        cards = _fake_cards()[:1]
+        cards[0]["company"] = "PT Kartu"
+        page = FakePage(cards)
+        page.job_meta["J101"]["company"] = "PT Riwayat"
+        page.applied_items = [
+            "Posisi Pekerjaan\nDeveloper Lama\nPerusahaan\nPT Riwayat\nKota Uji"
+        ]
+        playwright = FakePlaywright(page)
+        output = io.StringIO()
+        with patch.object(bot, "sync_playwright", return_value=playwright), \
+                patch.object(bot, "nap", lambda *_: None), redirect_stdout(output):
+            rc = bot.main(["--preview", "2"])
+        self.assertEqual(rc, 0)
+        self.assertIn("pernah dilamar", output.getvalue())
+        self.assertNotIn("Direkomendasikan |", output.getvalue())
+        self.assertFalse(page.submitted)
+
+    def test_second_job_at_same_company_is_skipped_after_first_send(self):
+        cards = _fake_cards()[:2]
+        for card in cards:
+            card["company"] = "PT Sama"
+        page = FakePage(cards)
+        for meta in page.job_meta.values():
+            meta["company"] = "PT Sama"
+        playwright = FakePlaywright(page)
+        with patch.object(bot, "sync_playwright", return_value=playwright), \
+                patch.object(bot, "nap", lambda *_: None), redirect_stdout(io.StringIO()):
+            rc = bot.main(["--limit", "2"])
+        self.assertEqual(rc, 0)
+        rows = bot.load_log()
+        self.assertEqual([row["status"] for row in rows], ["sent", "skipped"])
+        self.assertIn("pernah dilamar", rows[1]["note"])
+        self.assertIn("tolak:riwayat", rows[1]["why"])
+        self.assertEqual(len(page.filled_letters), 1)
+
 
 class ReportAndVerifyTests(unittest.TestCase):
     def setUp(self):
@@ -921,6 +1069,185 @@ class GenericMatchScoreTests(unittest.TestCase):
         anon, why = self._score(config, {"title": "Perawat Klinik", "company": "Pengiklan Anonim", "salary": "", "classification": "", "text": ""})
         self.assertEqual(anon, 5)
         self.assertIn("anonim", why)
+
+
+class JobDescriptionEvaluationTests(unittest.TestCase):
+    """Keputusan akhir harus lahir dari halaman detail, bukan hanya kartu."""
+
+    def _config(self, **overrides):
+        config = {
+            "keywords": ["IT Support", "Helpdesk"],
+            "expected_salary": 6_000_000,
+            "areas": ["Gunung Putri"],
+            "skip_title_keywords": ["sales", "magang"],
+            "selection": {
+                "min_score": 6,
+                "min_listed_salary": 4_500_000,
+                "description_block": ["bahasa asing"],
+                "hard_exclude": [],
+                "stack_block": [],
+                "skip_anonymous": False,
+            },
+        }
+        config.update(overrides)
+        return config
+
+    def _observation(self, **overrides):
+        observation = {
+            "title": "Staf Teknis",
+            "company": "PT Contoh Uji",
+            "location": "Gunung Putri, Bogor",
+            "salary": "Rp 6.000.000",
+            "classification": "Teknologi",
+            "description": (
+                "Kami membutuhkan IT Support untuk memberikan dukungan teknis harian, "
+                "menangani jaringan kantor, dan membantu pengguna komputer di lokasi."
+            ),
+        }
+        observation.update(overrides)
+        return observation
+
+    def test_title_keyword_alone_is_rejected_when_description_does_not_support_it(self):
+        result = job_eval.evaluate_job(
+            self._observation(
+                title="IT Support",
+                description=(
+                    "Kami mencari staf administrasi untuk mengelola dokumen dan data "
+                    "keuangan perusahaan setiap hari dengan teliti serta rapi."
+                ),
+            ),
+            self._config(),
+            {"keterampilan": "Windows"},
+        )
+        self.assertEqual(result["decision"], "rejected")
+        self.assertIn("deskripsi-tanpa-kata-kunci", result["why"])
+        self.assertIn("judul saja tidak cukup", result["reasons"][0])
+
+    def test_heading_that_repeats_title_is_not_description_evidence(self):
+        result = job_eval.evaluate_job(
+            self._observation(
+                title="STAFF PURCHASING & IT SUPPORT",
+                description=(
+                    "STAFF PURCHASING DAN IT SUPPORT\n\n"
+                    "Mencari supplier, membuat purchase order, dan mengelola pembelian "
+                    "barang untuk kebutuhan proyek setiap minggu dengan teliti."
+                ),
+            ),
+            self._config(keywords=["IT Support", "Helpdesk"]),
+            {"keterampilan": "IT support"},
+        )
+        self.assertEqual(result["decision"], "rejected")
+        self.assertIn("deskripsi-tanpa-kata-kunci", result["why"])
+        self.assertEqual(result["role_hits"]["description"], [])
+        self.assertEqual(result["skill_hits"], [])
+
+    def test_description_can_carry_candidate_even_without_title_keyword(self):
+        result = job_eval.evaluate_job(
+            self._observation(title="Staf Teknis"),
+            self._config(),
+            {"keterampilan": "Windows, Jaringan"},
+        )
+        self.assertEqual(result["decision"], "recommended")
+        self.assertIn("deskripsi:IT Support", result["why"])
+        self.assertEqual(result["role_hits"]["title"], [])
+        self.assertEqual(result["role_hits"]["description"], ["IT Support"])
+        self.assertGreaterEqual(result["score"], 6)
+        self.assertTrue(any(item["source"] == "description" for item in result["evidence"]))
+
+    def test_empty_or_short_description_is_review_not_recommended(self):
+        for description in ("", "IT Support singkat."):
+            result = job_eval.evaluate_job(
+                self._observation(description=description),
+                self._config(),
+                {"keterampilan": "Windows"},
+            )
+            self.assertEqual(result["decision"], "review")
+            self.assertIn("terlalu pendek", result["note"])
+
+    def test_hard_blocks_salary_and_unknown_salary_are_clear(self):
+        blocked = job_eval.evaluate_job(
+            self._observation(
+                description=(
+                    "Kami membutuhkan IT Support yang bersedia menggunakan bahasa asing "
+                    "untuk mendukung pengguna dan jaringan kantor setiap hari."
+                )
+            ),
+            self._config(),
+            {"keterampilan": "Windows"},
+        )
+        self.assertEqual(blocked["decision"], "rejected")
+        self.assertIn("deskripsi-buang:bahasa asing", blocked["why"])
+
+        underpaid = job_eval.evaluate_job(
+            self._observation(salary="Rp 4.000.000"),
+            self._config(),
+            {"keterampilan": "Windows"},
+        )
+        self.assertEqual(underpaid["decision"], "rejected")
+        self.assertIn("gaji-terlalu-kecil", underpaid["why"])
+
+        unknown = job_eval.evaluate_job(
+            self._observation(salary=""),
+            self._config(selection={**self._config()["selection"], "min_listed_salary": 4_500_000}),
+            {"keterampilan": "Jaringan"},
+        )
+        self.assertEqual(unknown["decision"], "recommended")
+        self.assertTrue(any("Gaji tidak dicantumkan" in item for item in unknown["warnings"]))
+        self.assertIn("gaji tercantum", unknown["missing"])
+
+    def test_single_description_keyword_below_threshold_is_rejected(self):
+        result = job_eval.evaluate_job(
+            self._observation(salary="", classification="Administrasi"),
+            self._config(),
+            {"keterampilan": ""},
+        )
+        self.assertEqual(result["role_hits"]["description"], ["IT Support"])
+        self.assertEqual(result["score"], 5)
+        self.assertEqual(result["decision"], "rejected")
+        self.assertIn("skor-kurang:5<6", result["why"])
+
+    def test_profile_skills_add_supporting_evidence_at_most_two_points(self):
+        observation = self._observation(
+            title="Staf Teknis",
+            salary="",
+            description=(
+                "Kami membutuhkan IT Support yang terbiasa memakai Windows, jaringan, "
+                "dan aplikasi perkantoran untuk membantu pengguna setiap hari."
+            ),
+        )
+        bare = job_eval.evaluate_job(observation, self._config(), {"keterampilan": ""})
+        one = job_eval.evaluate_job(observation, self._config(), {"keterampilan": "Windows"})
+        two = job_eval.evaluate_job(observation, self._config(), {"keterampilan": "Windows, Jaringan"})
+        self.assertEqual(one["score"] - bare["score"], 1)
+        self.assertEqual(two["score"] - bare["score"], 2)
+        self.assertEqual(two["skill_hits"], ["Windows", "Jaringan"])
+
+    def test_review_result_cannot_be_recommended(self):
+        result = job_eval.review_result("Halaman detail gagal dibaca.")
+        self.assertEqual(result["decision"], "review")
+        self.assertNotEqual(result["label"], "Direkomendasikan")
+
+    def test_city_level_locations_match_known_parent_with_warning(self):
+        self.assertTrue(job_eval.in_area("Bogor, Jawa Barat", ["Cileungsi"], allow_parent=True))
+        self.assertTrue(job_eval.in_area("Depok, Jawa Barat", ["Cimanggis"], allow_parent=True))
+        self.assertFalse(job_eval.in_area("Bogor, Jawa Barat", ["Cileungsi"]))
+        self.assertFalse(job_eval.in_area("Jakarta Selatan, Jakarta Raya", ["Cimanggis"]))
+        self.assertFalse(job_eval.in_area("Bekasi, Jawa Barat", ["Cileungsi"]))
+        self.assertEqual(job_eval.area_match_kind("Gunung Putri, Bogor", ["Gunung Putri"]), "direct")
+        result = job_eval.evaluate_job(
+            self._observation(location="Bogor, Jawa Barat"),
+            self._config(areas=["Cileungsi"]),
+            {"keterampilan": "Jaringan"},
+        )
+        self.assertEqual(result["decision"], "review")
+        self.assertIn("lokasi-kota-induk", result["why"])
+        self.assertIn("wilayah induk", result["reasons"][0])
+        direct = job_eval.evaluate_job(
+            self._observation(location="Cileungsi, Jawa Barat"),
+            self._config(areas=["Cileungsi"]),
+            {"keterampilan": "Jaringan"},
+        )
+        self.assertEqual(direct["decision"], "recommended")
 
 
 if __name__ == "__main__":

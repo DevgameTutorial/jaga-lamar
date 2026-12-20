@@ -447,9 +447,9 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     const status = await getJson('/status')
     assert.equal(status.status, 200)
     assert.equal(status.headers.get('cache-control'), 'no-store')
-    assert.equal(status.data.plugin.version, '1.0.0')
+    assert.equal(status.data.plugin.version, '1.1.0')
     assert.equal(status.data.plugin.state.paused, true)
-    assert.equal(status.data.ui.version, '1.0.0')
+    assert.equal(status.data.ui.version, '1.1.0')
     assert.match(status.data.ui.schedule.title, /test schedule/)
     assert.equal(status.data.effectiveQuota.maxPerDay, 5)
 
@@ -560,7 +560,7 @@ test('mode mandiri memakai mesin di dalam plugin dan data pengguna di stateDir, 
     const options = normalizeConfig({ stateDir, pythonExecutable: 'python', statusTimeoutMs: 15000 })
     const status = await getStatus(options)
     assert.equal(status.ok, true)
-    assert.equal(status.plugin.version, '1.0.0')
+    assert.equal(status.plugin.version, '1.1.0')
     assert.equal(status.plugin.state.paused, true)
     assert.equal(status.engine.engine.embedded, true)
     assert.equal(status.engine.engine.directory, path.join(HERE, '..', 'runtime', 'engine'))
@@ -634,7 +634,7 @@ test('profil dan surat buatan AI tervalidasi, dapat disunting, disimpan atomik, 
 
 test('mesin yang dipaketkan tidak memakai jalur atau kendali jobstreet-auto dan tidak memuat identitas pribadi pemilik', () => {
   const engineDir = path.join(HERE, '..', 'runtime', 'engine')
-  for (const name of ['bot.py', 'report.py', 'verify.py', 'letters.py', 'engine_control.py', 'runtime_paths.py']) {
+  for (const name of ['bot.py', 'job_detail.py', 'job_eval.py', 'report.py', 'verify.py', 'letters.py', 'engine_control.py', 'runtime_paths.py']) {
     const source = readFileSync(path.join(engineDir, name), 'utf8')
     assert.doesNotMatch(source, /from\s+automation_control|import\s+automation_control|\.blade|jobstreet-auto/i, `${name} masih mengikat mesin lama`)
   }

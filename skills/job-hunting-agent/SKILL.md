@@ -28,9 +28,9 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
 - `pause` menjeda pelamaran otomatis dan meminta proses yang sedang berjalan berhenti di titik aman berikutnya. Bila belum berhenti dalam batas waktu, program beserta turunannya dihentikan paksa. Laporkan bila hasil `jagalamar_run` menyatakan `forcedStop: true`.
 - `jagalamar_run` membuka browser nyata. Semua mode memerlukan `confirm: true`. Mode `preview`, `dry_run`, dan `apply` memerlukan pelamaran otomatis aktif; mode `login` boleh saat pelamaran dijeda.
   - `login`: membuka jendela Chrome yang terlihat dengan profil browser JagaLamar lalu menunggu pemilik masuk ke JobStreet secara manual, paling lama sekitar 10 menit. Mode ini tidak mencari lowongan, tidak memakai kuota, tidak menulis lamaran, dan tidak membuat laporan pengiriman. Jendela harus tetap terbuka sampai login terdeteksi. Gunakan setelah mode lain melaporkan belum masuk akun, atau ketika pemilik ingin masuk ulang.
-  - `preview`: membaca kandidat dan nilainya; tidak membuat lamaran.
-  - `dry_run`: mencoba formulir sampai halaman tinjauan; tidak menekan kirim.
-  - `apply`: dapat mengirim lamaran nyata. Hanya dengan perintah pemilik yang jelas dan batasnya, atau dari tugas terjadwal yang sudah diberi mandat oleh pemilik. Pelamaran otomatis harus aktif. Profil dan surat utama harus terisi.
+  - `preview`: membuka halaman detail lowongan, membaca deskripsi, lalu menampilkan keputusan beserta buktinya; tidak membuat lamaran.
+  - `dry_run`: mencoba formulir hanya untuk lowongan yang direkomendasikan sampai halaman tinjauan; tidak menekan kirim.
+  - `apply`: dapat mengirim lamaran nyata hanya untuk lowongan yang direkomendasikan setelah deskripsi di halaman detail dinilai. Hanya dengan perintah pemilik yang jelas dan batasnya, atau dari tugas terjadwal yang sudah diberi mandat oleh pemilik. Pelamaran otomatis harus aktif. Profil dan surat utama harus terisi.
 - Menyimpan pengaturan tidak mengaktifkan pelamaran otomatis maupun jadwal. `jagalamar_settings action=apply` memerlukan `confirm: true`. Perubahan sebaiknya diperiksa sebagai draf `plan` lebih dulu.
 - `jagalamar_reports` hanya membaca berkas lokal. `action=list` menampilkan daftar laporan; `action=read_markdown` membaca ringkasan teks. Berkas Excel dan Word ditampilkan dengan tool present, bukan diurai di sini.
 - `jagalamar_verify` menjalankan pemeriksaan situs hanya-baca, membuka browser nyata tanpa mengirim, dan memerlukan `confirm: true` serta pelamaran otomatis aktif.
@@ -59,7 +59,7 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
 
 - **Dijeda:** katakan pelamaran otomatis sedang dijeda, sejak kapan, dan alasannya. Jangan menjalankan mode `preview`, `dry_run`, atau `apply`. Mode `login` boleh dijalankan untuk masuk akun karena tidak mengirim lamaran. Jangan menyimpulkan “dijeda” dari jam atau obrolan sebelumnya.
 - **Batas harian:** `effectiveQuota.maxPerDay` adalah batas maksimal yang berlaku menurut kebijakan plugin. `sentToday` adalah jumlah baris `sent` bertanggal hari ini di log lokal. `remaining` adalah sisa sampai batas maksimal. `minPerDay` atau target minimum hanya patokan yang dicatat dan dilaporkan; angka itu bukan jaminan dan bukan izin melonggarkan kriteria.
-- **Preview:** laporkan sebagai pengamatan kandidat. Tidak ada lamaran terkirim.
+- **Preview:** laporkan sebagai pengamatan kandidat setelah halaman detail dinilai. Sebutkan berapa yang direkomendasikan, perlu ditinjau, dan tidak memenuhi syarat, lalu kutip alasan utama. Lowongan yang perlu ditinjau tidak dikirim otomatis. Tidak ada lamaran terkirim.
 - **Dry-run:** laporkan sebagai uji formulir yang berhenti di halaman tinjauan. Jumlah terkirim nol. Jangan menyebut `status dry-run` sebagai `sent`.
 - **Apply:** laporkan `sentTodayBefore`, `sentTodayAfter`, `newlySent`, `effectiveLimit`, `exitCode`, lokasi log, dan bila ada kekurangan target. Jangan mengklaim lebih banyak daripada bukti status dan log.
 - **Login:** mode `login` hanya membuka jendela masuk dan menunggu. Laporkan `loggedIn` dan `exitCode` apa adanya. Bila berhasil, sesi tersimpan di profil browser plugin dan belum ada lamaran yang dikirim oleh mode itu. Bila gagal, sebut apakah jendela ditutup atau waktu tunggu habis.
@@ -89,14 +89,14 @@ Jangan meminta konfirmasi ulang untuk hal yang sudah secara eksplisit dan spesif
 
 Isian yang didukung versi ini:
 
-- `keywords[]`: kata kunci atau nama posisi yang dicari; sedikitnya satu.
-- `areas[]`: kota atau kecamatan yang diterima; sedikitnya satu.
+- `keywords[]`: kata kunci atau nama posisi yang dicari; sedikitnya satu. Kata kunci dipakai untuk mencari dan menjadi bukti peran. Lowongan yang direkomendasikan harus menyebut sedikitnya satu kata kunci di deskripsi; kecocokan di judul saja tidak cukup.
+- `areas[]`: kota atau kecamatan yang diterima; sedikitnya satu. Jika kartu atau detail hanya menyebut kota induk sementara daftar hanya berisi kecamatan, lowongan masuk `review`; sarankan pemilik menambahkan nama kota hanya bila seluruh kota itu memang boleh.
 - `areaSearchCenters[]`: satu kota awal pencarian.
 - `expectedSalary`: gaji bulanan yang diharapkan dalam rupiah.
 - `maxPerDay`: batas maksimal lamaran per hari, dari 0 sampai batas yang diizinkan plugin, bawaan 5. Ini batas yang tidak boleh dilewati.
 - `minPerDay`: target minimum lamaran per hari, dari 0 sampai `maxPerDay`; dicatat dan dilaporkan, tidak pernah menjadi alasan mengirim di luar kriteria atau melebihi batas maksimal.
-- `minScore`: saringan kecocokan dari 0 sampai 10. 0 berarti tanpa saringan skor setelah syarat wajib. 5 adalah keseimbangan yang disarankan. 10 paling ketat dan hanya dicapai bukti kecocokan kuat di beberapa sinyal; banyak lowongan layak dapat tersaring. Skor dihitung dari kata kunci pengguna dan gaji yang diharapkan, dengan judul yang memuat kata kunci sebagai bukti terbesar. Jangan menyebut nilai kecocokan sebagai peluang diterima kerja.
-- `minListedSalary`: gaji terendah yang harus tercantum di lowongan.
+- `minScore`: saringan kecocokan 0 sampai 10 yang dihitung setelah halaman detail dibuka. Bukti utama dari deskripsi lowongan: kata kunci peran 5 poin (6 bila dua kata kunci berbeda). Judul 2 poin (3 bila dua), kategori 1, keterampilan profil yang disebut lowongan maksimal 2, dan gaji sesuai harapan 1. Nilai 0 mematikan ambang angka, tetapi kata kunci tetap harus muncul di deskripsi. 5 disarankan; 10 paling ketat. Jangan menyebut nilai kecocokan sebagai peluang diterima kerja.
+- `minListedSalary`: gaji terendah yang boleh tercantum di lowongan. Rentang dinilai dari batas bawahnya; gaji yang tidak dicantumkan tidak dianggap lebih kecil.
 
 Pilihan bentuk pekerjaan, cara kerja, wilayah yang dikecualikan, beberapa kota pencarian sekaligus, dan halaman pengaturan lanjutan belum tersedia di versi ini. Jangan menjanjikan kontrol yang tidak ada.
 

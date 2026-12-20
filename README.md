@@ -36,7 +36,7 @@ npm run setup
 
 **3. Buka JagaLamar dan periksa keadaan**
 
-Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.0.0 dan status **Dijeda**.
+Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.1.0 dan status **Dijeda**.
 
 **4. Masuk ke JobStreet sekali**
 
@@ -92,15 +92,20 @@ Anda juga dapat mengabaikan AI dan mengisi profil surat sendiri. Satu surat utam
 
 ### Mengatur kriteria dan batas
 
-Mulai dari nilai kecocokan **5**. Nilai ini cukup seimbang: lowongan dengan kata kunci di judul dapat lolos, lalu kecocokan bidang, isi lowongan, atau gaji menambah nilai.
+Mulai dari nilai kecocokan **5**. Sebelum memilih kandidat, JagaLamar membuka halaman detail dan membaca deskripsi lowongan. Sedikitnya satu kata kunci pekerjaan harus muncul di deskripsi; kecocokan di judul saja tidak cukup.
 
-- Nilai **0** mematikan saringan skor, sehingga lowongan yang lolos syarat wajib tetap diproses walaupun nilainya rendah.
-- Nilai **10** paling ketat. Hanya lowongan dengan kecocokan kuat di beberapa tanda yang lolos. Banyak lowongan layak bisa tersaring.
+- Skor bukti 0–10 memberi 5 poin untuk kata kunci peran di deskripsi (6 bila dua kata kunci berbeda), 2 untuk judul (3 bila dua), 1 untuk kategori, maksimal 2 untuk keterampilan profil yang disebut lowongan, dan 1 untuk gaji yang memenuhi harapan.
+- Nilai **0** mematikan ambang angka, tetapi lowongan tetap harus melewati syarat wajib dan menyebut kata kunci di deskripsi.
+- Nilai **10** paling ketat. Hanya lowongan dengan bukti kuat di beberapa tanda yang lolos. Banyak lowongan layak bisa tersaring.
 - Nilai kecocokan bukan peluang diterima kerja.
 
 ![Tab Kriteria Lowongan berisi pilihan kata kunci pekerjaan, kota awal Bogor, dan lokasi yang diterima](docs/images/kriteria-lowongan.png)
 
 *Tab **Kriteria Lowongan** memakai bahasa sehari-hari dan menjelaskan setiap isian. Contoh di atas memakai pengaturan milik pengembang.*
+
+Pratinjau kini membuka halaman detail setiap kandidat dan menampilkan keputusan **Direkomendasikan**, **Perlu ditinjau**, atau **Tidak memenuhi syarat** beserta kutipan buktinya. Halaman yang gagal dibaca atau deskripsinya terlalu pendek masuk **Perlu ditinjau** dan tidak dikirim otomatis.
+
+JobStreet sering hanya menulis kota atau kabupaten induk, misalnya **Bogor, Jawa Barat**, padahal lokasi yang Anda terima berupa kecamatan. Lowongan seperti itu tetap diperiksa di halaman detail. Bila detailnya juga tidak menyebut kecamatan yang diterima, lowongan masuk **Perlu ditinjau**. Untuk menerima seluruh kota atau kabupaten, tambahkan nama kota itu ke **Lokasi yang diterima**.
 
 Pada batas harian, **batas maksimal** adalah batas keras. Bila diisi 0, tidak ada lamaran baru yang dikirim meskipun ada lowongan yang cocok. **Target minimum** hanya menjadi patokan laporan; nilai 0 berarti tanpa target. Sistem tetap dapat mengirim lowongan yang benar-benar cocok sampai batas maksimal, dan tidak akan mengirim lowongan yang tidak cocok untuk mengejar target.
 
@@ -122,7 +127,7 @@ Untuk berhenti, tekan **Jeda sekarang**. Proses yang sedang berjalan berhenti di
 
 - **Profil dari CV.** Nama, ringkasan, pendidikan, pengalaman, keterampilan, sertifikasi, portofolio, ketersediaan, kota, email, dan telepon masuk sebagai draf yang dapat disunting.
 - **Surat sesuai pengalaman Anda.** Isi surat disusun dari profil milik Anda dan dapat disunting kapan pun. Saat melamar, nama posisi dan perusahaan diisi otomatis. AI tidak dipanggil lagi per lamaran.
-- **Pencarian dan penyaringan.** Lowongan dinilai dari kata kunci, lokasi, gaji yang tercantum, dan kecocokan. Lowongan atau perusahaan yang sudah pernah dilamar dilewati.
+- **Pencarian dan penyaringan berbasis deskripsi.** Mesin membuka halaman detail sebelum memilih kandidat. Kata kunci peran di deskripsi, judul, kategori, keterampilan profil, dan gaji menjadi bukti. Keterampilan berasal dari profil yang disetujui. Lowongan tanpa deskripsi terbaca masuk **Perlu ditinjau**. Lowongan atau perusahaan yang sudah pernah dilamar dilewati.
 - **Kendali dan bukti.** Setiap pengiriman mencatat ringkasan Markdown, laporan Excel, laporan Word, dan log lokal. Pemeriksaan bukti mencocokkan lamaran terkirim hari ini dengan riwayat JobStreet tanpa mengirim lagi.
 
 ## Keamanan data
@@ -139,7 +144,7 @@ Bladebro dan DonSeTch dapat dipasang terpisah di DeepSeek Harness bila Anda memb
 
 ## Catatan
 
-JagaLamar khusus untuk JobStreet Indonesia dan saat ini hanya diuji di Windows. Login, OTP, dan verifikasi keamanan tetap Anda lakukan sendiri di browser. Pencarian memakai satu kota awal dan kriteria yang tersedia di halaman. Bila tampilan JobStreet berubah, sebagian lowongan dapat dilewati atau gagal; pertanyaan formulir yang tidak dikenali tidak dijawab dengan tebakan.
+JagaLamar khusus untuk JobStreet Indonesia dan saat ini hanya diuji di Windows. Login, OTP, dan verifikasi keamanan tetap Anda lakukan sendiri di browser. Pencarian memakai satu kota awal dan kriteria yang tersedia di halaman. Bila tampilan JobStreet berubah, sebagian lowongan dapat dilewati atau gagal; halaman detail yang gagal dibaca ditandai perlu ditinjau dan tidak dikirim otomatis. Pertanyaan formulir yang tidak dikenali tidak dijawab dengan tebakan.
 
 ## Bantuan singkat
 

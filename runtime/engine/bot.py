@@ -21,17 +21,19 @@ import sys
 import time
 import traceback
 from datetime import datetime
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urlparse
 
 from playwright.sync_api import sync_playwright
 
 if __package__:
-    from . import engine_control, runtime_paths
-    from .letters import build_letter, pick_variant as pick_letter_variant
+    from . import engine_control, job_detail, job_eval, runtime_paths
+    from .letters import build_letter, load_profile, pick_variant as pick_letter_variant
 else:
     import engine_control
+    import job_detail
+    import job_eval
     import runtime_paths
-    from letters import build_letter, pick_variant as pick_letter_variant
+    from letters import build_letter, load_profile, pick_variant as pick_letter_variant
 
 BASE = "https://id.jobstreet.com"
 try:
@@ -322,90 +324,9 @@ CARD_JS = r"""
 """
 
 
-JOB_META_JS = r"""
-() => {
-  const norm = s => (s || '').replace(/\s+/g, ' ').trim();
-  const t = sel => { const e = document.querySelector(sel); return e ? norm(e.innerText) : ''; };
-  return {
-    title: t('[data-automation="job-detail-title"]') || t('h1'),
-    company: t('[data-automation="advertiser-name"]'),
-    location: t('[data-automation="job-detail-location"]'),
-    salary: t('[data-automation="job-detail-salary"]'),
-    classification: t('[data-automation="job-detail-classifications"]'),
-    work_type: t('[data-automation="job-detail-work-type"]'),
-  };
-}
-"""
-
-
-def fetch_job_meta(page, jid):
-    """Ambil judul, perusahaan, lokasi, gaji langsung dari halaman lowongan."""
-    page.goto(f"{BASE}/id/job/{jid}", wait_until="domcontentloaded", timeout=60000)
-    page.wait_for_timeout(3500)
-    try:
-        page.wait_for_selector('[data-automation="job-detail-title"]', timeout=15000)
-    except Exception:
-        pass
-    meta = page.evaluate(JOB_META_JS)
-    meta["job_id"] = str(jid)
-    return meta
-
-
-PRECHECK_JS = r"""
-() => {
-  const clean = s => (s || '').replace(/\u00a0/g, ' ').replace(/[ \t]+/g, ' ').trim();
-  const t = sel => { const e = document.querySelector(sel); return e ? clean(e.innerText) : ''; };
-  return {
-    title: t('[data-automation="job-detail-title"]'),
-    company: t('[data-automation="advertiser-name"]'),
-    location: t('[data-automation="job-detail-location"]'),
-    salary: t('[data-automation="job-detail-salary"]'),
-    work_type: t('[data-automation="job-detail-work-type"]'),
-    classification: t('[data-automation="job-detail-classifications"]'),
-    description: t('[data-automation="jobAdDetails"]')
-  };
-}
-"""
-
-
-def precheck_job(page, cand):
-    """Baca halaman lowongan sebelum melamar. Tidak pernah submit.
-
-    Menolak lowongan yang gajinya di bawah batas, kategori pendidikan/pengajaran,
-    atau deskripsinya menyebut bahasa asing yang tidak dikuasai.
-    """
-    sel = CONFIG["selection"]
-    try:
-        page.goto(f"{BASE}/id/job/{cand['job_id']}", wait_until="domcontentloaded", timeout=60000)
-        page.wait_for_timeout(3000)
-        d = page.evaluate(PRECHECK_JS)
-    except Exception as exc:
-        log(f"  precheck gagal {cand['job_id']}: {exc}")
-        return True, ""
-
-    salary = d.get("salary") or cand.get("salary") or ""
-    sal = salary_value(salary)
-    if sal and sal < sel.get("min_listed_salary", 0):
-        return False, f"gaji di bawah batas: {salary}"
-
-    classification = norm(d.get("classification") or "")
-    description = norm(d.get("description") or "")
-    title = norm(d.get("title") or cand.get("title") or "")
-
-    for kw in sel.get("description_block", []):
-        if _hit_any(f"{title} {classification} {description}", kw):
-            return False, f"menyebut keahlian bahasa asing: {kw}"
-
-    for kw in ("pengajaran", "pendidikan", "pelatihan", "education", "teaching"):
-        if _hit_any(classification, kw):
-            return False, f"kategori pendidikan/pengajaran: {classification[:80]}"
-
-    return True, ""
-
-
 def search(page, keyword, where, page_no=1):
-    url = (f"{BASE}/id/jobs?keywords={keyword.replace(' ', '+')}"
-           f"&where={where.replace(' ', '+')}&sort=date")
+    url = (f"{BASE}/id/jobs?keywords={quote_plus(str(keyword))}"
+           f"&where={quote_plus(str(where))}&sort=date")
     if page_no > 1:
         url += f"&page={page_no}"
     page.goto(url, wait_until="domcontentloaded", timeout=60000)
@@ -418,13 +339,13 @@ def search(page, keyword, where, page_no=1):
 
 
 def in_area(location):
-    loc = (location or "").lower()
-    return any(str(a).lower() in loc for a in (CONFIG.get("areas") or []))
+    # Kartu sering hanya menyebut kota induk. Longgarkan di tahap ini; halaman
+    # detail yang memutuskan apakah kecamatannya benar-benar cocok.
+    return job_eval.in_area(location, CONFIG.get("areas") or [], allow_parent=True)
 
 
 def title_blocked(title):
-    t = re.sub(r"\s+", " ", re.sub(r"[()\[\]/,\-]", " ", (title or "").lower()))
-    return any(k in t for k in CONFIG["skip_title_keywords"])
+    return job_eval.title_blocked(title, CONFIG.get("skip_title_keywords") or [])
 
 
 def listing_stale(c):
@@ -434,32 +355,16 @@ def listing_stale(c):
 
 
 def _hit(text, kw):
-    return re.search(r"\b" + re.escape(kw) + r"\b", text) is not None
+    return job_eval.hit(text, kw)
 
 
 def _hit_any(text, kw):
     """Kata biasa dicocokkan per kata utuh; 'c#', 'c++', '.net' apa adanya."""
-    if re.search(r"[^a-z0-9 ]", kw):
-        return kw in text
-    return _hit(text, kw)
+    return job_eval.hit(text, kw)
 
 
 def salary_value(salary):
-    s = (salary or "").lower()
-    m = re.search(r"([\d.,]+)\s*(?:juta|million)", s)
-    if m:
-        try:
-            raw = m.group(1).replace(".", "").replace(",", ".")
-            return int(float(raw) * 1_000_000)
-        except ValueError:
-            return 0
-    m = re.search(r"rp\s*([\d.]{4,})", s)
-    if m:
-        try:
-            return int(m.group(1).rstrip(".").replace(".", ""))
-        except ValueError:
-            return 0
-    return 0
+    return job_eval.salary_value(salary)
 
 
 def _score_legacy(c):
@@ -947,6 +852,47 @@ def write_report(sent_rows, skipped_rows, started, fatal="", paused_note=""):
     return path
 
 
+def _apply_detail_to_candidate(cand, detail, profile):
+    """Nilai satu kandidat dengan deskripsi halaman detail yang sudah dibaca."""
+    observation = job_eval.merge_observation(cand, detail or {})
+    for field in ("title", "company", "location", "salary", "work_type", "classification"):
+        if observation.get(field):
+            cand[field] = observation[field]
+    result = job_eval.evaluate_job(observation, CONFIG, profile)
+    cand["score"] = result["score"]
+    cand["why"] = result["why"]
+    cand["fit"] = result
+    return result
+
+
+def _skip_row_for_evaluation(cand):
+    fit = cand.get("fit") or {}
+    return {
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "job_id": cand.get("job_id", ""), "title": cand.get("title", ""), "company": cand.get("company", ""),
+        "location": cand.get("location", ""), "salary": cand.get("salary", ""),
+        "variant": "-", "status": "skipped",
+        "note": fit.get("note") or fit.get("why") or "tidak direkomendasikan",
+        "score": cand.get("score", ""), "why": cand.get("why", ""),
+        "source": cand.get("source", ""), "answers": "",
+    }
+
+
+def _preview_lines(cand):
+    fit = cand.get("fit") or {}
+    label = fit.get("label") or "Belum dinilai"
+    lines = [
+        f"[{label} | skor {cand.get('score', 0)}/10] {cand.get('title', '')} | "
+        f"{cand.get('company', '')} | {cand.get('location', '')} | "
+        f"{cand.get('salary') or 'Gaji tidak dicantumkan'}"
+    ]
+    for reason in (fit.get("reasons") or [])[:4]:
+        lines.append(f"    + {reason}")
+    for warning in (fit.get("warnings") or [])[:2]:
+        lines.append(f"    ! {warning}")
+    return lines
+
+
 # ---------------------------------------------------------------- main
 def main(argv=None):
     ap = argparse.ArgumentParser()
@@ -1002,21 +948,39 @@ def main(argv=None):
                 blocked.discard("")
                 log(f"{len(history)} lamaran lama di situs, {len(blocked)} perusahaan ditandai sudah pernah dilamar")
                 skipped_company = 0
+                candidate_cap = max(1, int(CONFIG["selection"].get("max_candidates", 20) or 20))
+                card_skips = {
+                    "sudah-dilihat": 0, "sudah-dilamar": 0, "perusahaan": 0,
+                    "luar-area": 0, "judul-diblokir": 0, "kedaluwarsa": 0,
+                    "kartu-ditolak": 0, "anonim": 0,
+                }
+                outside_area_samples = []
+
+                profile = {}
+                try:
+                    profile = load_profile()
+                except Exception as exc:
+                    log(f"profil keterampilan tidak dapat dibaca; evaluasi memakai kata kunci saja: {exc}")
 
                 if args.job:
-                    meta = fetch_job_meta(page, args.job)
-                    if not meta.get("title"):
-                        log(f"lowongan {args.job} tidak ditemukan")
+                    detail = {}
+                    try:
+                        detail = job_detail.fetch_detail(page, args.job)
+                    except Exception as exc:
+                        log(f"halaman detail lowongan {args.job} gagal dibaca: {exc}")
+                    meta = job_eval.merge_observation({}, detail)
+                    if not meta.get("title") and not meta.get("description"):
+                        log(f"lowongan {args.job} tidak ditemukan atau halamannya tidak terbaca")
                         cands = []
-                    elif (key_of(meta["title"], meta.get("company", "")) in done
+                    elif (key_of(meta.get("title", ""), meta.get("company", "")) in done
                           or is_blocked_company(company_key(meta.get("company", "")), blocked)):
-                        log(f"lewati {meta['title']} | {meta.get('company')}: perusahaan sudah pernah dilamar")
+                        log(f"lewati {meta.get('title', '')} | {meta.get('company')}: perusahaan sudah pernah dilamar")
                         cands = []
                     else:
-                        score, why = score_job(meta)
-                        meta["score"] = score
-                        meta["why"] = why or "job pilihan"
+                        meta["job_id"] = str(args.job)
                         meta["source"] = "job pilihan manual"
+                        meta["discovery_score"] = 0
+                        meta["_detail"] = detail
                         cands = [meta]
                 else:
                     cands = []
@@ -1027,26 +991,38 @@ def main(argv=None):
                         fresh = 0
                         for c in cards:
                             if c["job_id"] in seen:
+                                card_skips["sudah-dilihat"] += 1
                                 continue
                             if key_of(c["title"], c["company"]) in done:
+                                card_skips["sudah-dilamar"] += 1
                                 continue
                             ck = company_key(c["company"])
                             if is_blocked_company(ck, blocked):
                                 skipped_company += 1
+                                card_skips["perusahaan"] += 1
                                 continue
                             if not in_area(c["location"]):
+                                card_skips["luar-area"] += 1
+                                if len(outside_area_samples) < 8 and c["location"] not in outside_area_samples:
+                                    outside_area_samples.append(c["location"])
                                 continue
                             if title_blocked(c["title"]):
+                                card_skips["judul-diblokir"] += 1
                                 continue
                             if listing_stale(c):
+                                card_skips["kedaluwarsa"] += 1
                                 continue
                             score, why = score_job(c)
-                            if score < CONFIG["selection"]["min_score"]:
+                            if score < 0:
+                                card_skips["kartu-ditolak"] += 1
                                 continue
-                            if CONFIG["selection"].get("skip_anonymous") and ck == ANON:
+                            if CONFIG["selection"].get("skip_anonymous") and (
+                                ck == ANON or job_eval.ANON_COMPANY in norm(c["company"])
+                            ):
+                                card_skips["anonim"] += 1
                                 continue
-                            c["score"] = score
-                            c["why"] = why
+                            c["discovery_score"] = score
+                            c["discovery_why"] = why
                             c["source"] = source
                             seen.add(c["job_id"])
                             cands.append(c)
@@ -1068,10 +1044,10 @@ def main(argv=None):
                         nap(1.5, 3.0)
 
                     for next_page in (2, 3):
-                        if len(cands) >= 10:
+                        if len(cands) >= candidate_cap:
                             break
                         for kw in keywords:
-                            if len(cands) >= 10:
+                            if len(cands) >= candidate_cap:
                                 break
                             checkpoint()
                             try:
@@ -1082,48 +1058,119 @@ def main(argv=None):
                             log(f"  '{kw}' @ {where} hal.{next_page}: {len(cards)} kartu, {fresh} kandidat baru")
                             nap(1.5, 3.0)
 
-                cands.sort(key=lambda c: (-c.get("score", 0), -salary_value(c.get("salary"))))
-                cap = CONFIG["selection"]["max_candidates"]
-                if len(cands) > cap:
-                    cands = cands[:cap]
+                # Skor kartu hanya menjadi urutan buka halaman detail. Keputusan
+                # akhir dibuat setelah deskripsi lowongan dibaca.
+                card_summary = ", ".join(f"{key}={value}" for key, value in card_skips.items() if value)
+                if card_summary:
+                    log(f"ringkasan saringan kartu: {card_summary}")
+                if outside_area_samples:
+                    log(f"contoh lokasi kartu di luar area: {' | '.join(outside_area_samples)}")
+                cands.sort(key=lambda c: (-int(c.get("discovery_score", 0) or 0), -salary_value(c.get("salary"))))
+                if len(cands) > candidate_cap:
+                    cands = cands[:candidate_cap]
 
                 log(f"lowongan dilewati karena perusahaannya sudah pernah dilamar: {skipped_company}")
-                log(f"kandidat lolos seleksi: {len(cands)}")
+                log(f"halaman detail yang diperiksa: {len(cands)}")
+                recommended = []
+                review = []
+                rejected_count = 0
+                for c in cands:
+                    checkpoint()
+                    detail = c.pop("_detail", None)
+                    if detail is None:
+                        try:
+                            detail = job_detail.fetch_detail(page, c["job_id"])
+                        except Exception as exc:
+                            c["score"] = 0
+                            c["fit"] = job_eval.review_result(f"Halaman detail gagal dibaca: {str(exc)[:160]}")
+                            c["why"] = c["fit"]["why"]
+                            log(f"  tinjau: {c.get('title', '')[:45]} | {c.get('company', '')[:30]} | {c['fit']['note']}")
+                            review.append(c)
+                            if not args.preview:
+                                row = _skip_row_for_evaluation(c)
+                                append_log(row)
+                                results_today.append(row)
+                            continue
+                    try:
+                        job_detail.save_detail(detail)
+                    except Exception as exc:
+                        log(f"  gagal menyimpan detail {c['job_id']}: {exc}")
+                    fit = _apply_detail_to_candidate(c, detail, profile)
+                    if (key_of(c.get("title", ""), c.get("company", "")) in done
+                            or is_blocked_company(company_key(c.get("company", "")), blocked)):
+                        fit = job_eval.rejected_result(
+                            "Judul dan perusahaan ini sudah tercatat pernah dilamar; lewati agar tidak dobel.",
+                            tag="riwayat",
+                        )
+                        c["fit"] = fit
+                        c["score"] = 0
+                        c["why"] = fit["why"]
+                    if fit["decision"] == job_eval.DECISION_RECOMMENDED:
+                        recommended.append(c)
+                    elif fit["decision"] == job_eval.DECISION_REVIEW:
+                        review.append(c)
+                        log(f"  tinjau: {c.get('title', '')[:45]} | {c.get('company', '')[:30]} | {fit['note']}")
+                        if not args.preview:
+                            row = _skip_row_for_evaluation(c)
+                            append_log(row)
+                            results_today.append(row)
+                    else:
+                        rejected_count += 1
+                        log(f"  lewati: {c.get('title', '')[:45]} | {c.get('company', '')[:30]} | {fit['note']}")
+                        if not args.preview:
+                            row = _skip_row_for_evaluation(c)
+                            append_log(row)
+                            results_today.append(row)
+
+                recommended.sort(key=lambda c: (
+                    -int(c.get("score", 0) or 0),
+                    -salary_value(c.get("salary")),
+                    -int(c.get("discovery_score", 0) or 0),
+                ))
+                review.sort(key=lambda c: (-int(c.get("score", 0) or 0), -salary_value(c.get("salary"))))
+                log(
+                    f"keputusan seleksi: {len(recommended)} direkomendasikan, "
+                    f"{len(review)} perlu ditinjau, {rejected_count} tidak memenuhi syarat"
+                )
                 if args.preview:
-                    print("skor | alasan                     | posisi                                     | perusahaan                 | lokasi               | gaji")
-                    for c in cands[:args.preview]:
-                        print(f"{c['score']:>4} | {c['why'][:26]:<26} | {c['title'][:42]:<42} | "
-                              f"{c['company'][:26]:<26} | {c['location'][:20]:<20} | {c['salary'][:26]}")
+                    shown = recommended[:args.preview]
+                    remaining = args.preview - len(shown)
+                    if remaining > 0:
+                        shown = shown + review[:remaining]
+                    if not shown:
+                        print("Tidak ada kandidat yang direkomendasikan atau perlu ditinjau.")
+                    for c in shown:
+                        print("\n".join(_preview_lines(c)))
+                        print()
                     log("mode preview: tidak ada lamaran dikirim")
                     return 0
 
                 sent = 0
                 attempts = 0
-                for c in cands:
+                for c in recommended:
                     if args.dry_run:
                         if attempts >= budget:
                             break
                     elif sent >= budget:
                         break
                     checkpoint()
-                    if not args.job:
-                        ok, reason = precheck_job(page, c)
-                        if not ok:
-                            log(f"  lewati precheck: {c['title'][:45]} | {c['company'][:30]} | {reason}")
-                            row = {
-                                "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                                "job_id": c["job_id"], "title": c["title"], "company": c["company"],
-                                "location": c["location"], "salary": c["salary"],
-                                "variant": "-", "status": "skipped", "note": reason,
-                                "score": c.get("score", ""), "why": c.get("why", ""),
-                                "source": c.get("source", ""), "answers": "",
-                            }
-                            append_log(row)
-                            results_today.append(row)
-                            nap(1.0, 2.0)
-                            continue
-                    head = (f"[skor {c.get('score', '-')}] {c['title'][:45]} | {c['company'][:30]} | "
-                            f"{c['location'][:28]}")
+                    if (key_of(c.get("title", ""), c.get("company", "")) in done
+                            or is_blocked_company(company_key(c.get("company", "")), blocked)):
+                        fit = job_eval.rejected_result(
+                            "Judul dan perusahaan ini sudah tercatat pernah dilamar; lewati agar tidak dobel.",
+                            tag="riwayat",
+                        )
+                        c["fit"] = fit
+                        c["score"] = 0
+                        c["why"] = fit["why"]
+                        row = _skip_row_for_evaluation(c)
+                        append_log(row)
+                        results_today.append(row)
+                        log(f"  lewati riwayat: {c.get('title', '')[:45]} | {c.get('company', '')[:30]}")
+                        nap(1.0, 2.0)
+                        continue
+                    head = (f"[skor {c.get('score', '-')}/10] {c.get('title', '')[:45]} | "
+                            f"{c.get('company', '')[:30]} | {c.get('location', '')[:28]}")
                     log(f"lamar: {head}")
                     trace = {}
                     attempts += 1
@@ -1136,8 +1183,8 @@ def main(argv=None):
                         log(f"  error: {exc}")
                     row = {
                         "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                        "job_id": c["job_id"], "title": c["title"], "company": c["company"],
-                        "location": c["location"], "salary": c["salary"],
+                        "job_id": c.get("job_id", ""), "title": c.get("title", ""), "company": c.get("company", ""),
+                        "location": c.get("location", ""), "salary": c.get("salary", ""),
                         "variant": variant, "status": status, "note": note,
                         "score": c.get("score", ""), "why": c.get("why", ""),
                         "source": c.get("source", ""), "answers": trace.get("answers", ""),
@@ -1147,6 +1194,10 @@ def main(argv=None):
                     log(f"  -> {status} {note}")
                     if status == "sent":
                         sent += 1
+                        done.add(key_of(c.get("title", ""), c.get("company", "")))
+                        sent_company = company_key(c.get("company", ""))
+                        if sent_company:
+                            blocked.add(sent_company)
                     nap(3.0, 6.0)
             finally:
                 try:

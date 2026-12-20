@@ -10,7 +10,9 @@ JagaLamar adalah satu paket plugin DeepSeek Harness dengan mesin pelaksana sendi
 | Route halaman | `src/ui-api.js` | GET/POST terbatas untuk Ruang Kendali; memanggil fungsi yang sama dengan tool. |
 | Halaman | `client.js` | Lima tab: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, Laporan. |
 | Panduan | `skills/job-hunting-agent/SKILL.md` | Mengatur alur agen, termasuk membaca CV menjadi draf terverifikasi. |
-| Mesin Python | `runtime/engine/bot.py` | Mencari lowongan, menilai, mengisi formulir, mengirim sesuai batas, mencatat log dan ringkasan; mode `--login` membuka jendela Chrome terlihat dan menunggu pengguna masuk sendiri tanpa mengirim. |
+| Mesin Python | `runtime/engine/bot.py` | Mencari lowongan, mengurutkan antrean kartu, memanggil pembacaan halaman detail, memakai keputusan penilai, mengisi formulir, mengirim sesuai batas, mencatat log dan ringkasan; mode `--login` membuka jendela Chrome terlihat dan menunggu pengguna masuk sendiri tanpa mengirim. |
+| Halaman detail | `runtime/engine/job_detail.py` | Membaca satu halaman lowongan dengan kontrak yang sama untuk preview, dry-run, apply, dan laporan. Menyimpan observasi ke `details/<job_id>.json` beserta waktu ambil dan hash isi. |
+| Penilai lowongan | `runtime/engine/job_eval.py` | Modul murni tanpa browser atau model. Menilai deskripsi lowongan, kata kunci peran, judul, kategori, keterampilan profil yang disetujui, dan gaji menjadi keputusan `recommended`, `review`, atau `rejected` beserta kutipan bukti. |
 | Surat | `runtime/engine/letters.py` | Merender `letters.json` dengan nilai `profile.json` dan nama posisi/perusahaan. Tidak memuat identitas pribadi. |
 | Laporan | `runtime/engine/report.py` | Membuat Excel dan Word dari log terkirim dan cache detail. |
 | Pemeriksaan | `runtime/engine/verify.py` | Membaca riwayat situs untuk membandingkan judul terkirim hari ini tanpa mengirim. |
@@ -22,7 +24,18 @@ Di `stateDir` (bawaan `~/.jagalamar`): `config.json` kriteria nonidentitas, `pro
 
 ## Pemisahan AI dan mesin
 
-Agen dengan koneksi model DSH membaca CV dan membuat usulan teks melalui `jagalamar_setup plan`. Belum ada berkas yang ditulis. Setelah pemilik meninjau atau menyunting di UI, `apply` dengan `confirm: true` dan `expectedRevision` menyalin cadangan lalu menulis secara atomik. Kriteria memakai jalur serupa dengan `jagalamar_settings`. Saat mengirim, tidak ada panggilan model: mesin merender templat tersimpan dan memilih varian dengan aturan judul yang dikonfirmasi.
+Agen dengan koneksi model DSH membaca CV dan membuat usulan teks melalui `jagalamar_setup plan`. Belum ada berkas yang ditulis. Setelah pemilik meninjau atau menyunting di UI, `apply` dengan `confirm: true` dan `expectedRevision` menyalin cadangan lalu menulis secara atomik. Kriteria memakai jalur serupa dengan `jagalamar_settings`. Saat mencari dan mengirim, tidak ada panggilan model: mesin menilai bukti teks secara deterministik, merender templat tersimpan, dan memilih varian dengan aturan judul yang dikonfirmasi.
+
+## Penilaian berbasis deskripsi
+
+Kartu pencarian hanya dipakai untuk menentukan urutan halaman yang dibuka dan menyaring syarat kasar. Semua kandidat yang akan diproses dibuka halaman detailnya. `job_eval.evaluate_job` lalu memeriksa:
+
+1. Syarat objektif: lokasi, gaji tercantum minimum, daftar blokir, dan pengiklan anonim bila dikecualikan. Kartu boleh cocok ke wilayah induk agar halaman detail dibuka; kecamatan harus cocok langsung di detail. Bila detail hanya menyebut kota induk sementara daftar hanya berisi kecamatan, hasilnya `review`.
+2. Keterbacaan deskripsi: deskripsi kosong, terlalu pendek, atau halaman gagal dibaca menghasilkan `review`, bukan lolos.
+3. Bukti peran: sedikitnya satu kata kunci pekerjaan harus muncul di deskripsi. Judul saja tidak cukup.
+4. Skor bukti 0–10: kata kunci di deskripsi, judul, kategori, keterampilan di profil yang disetujui, dan gaji yang memenuhi harapan. Ambangnya `selection.min_score`.
+
+Hanya keputusan `recommended` yang masuk antrean `dry_run` atau `apply`. `review` dan `rejected` dicatat sebagai lewatan; `review` juga ditampilkan di preview. Tidak ada skor yang ditafsirkan sebagai peluang diterima kerja.
 
 ## Keselamatan
 
