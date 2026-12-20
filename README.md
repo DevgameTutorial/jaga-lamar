@@ -60,21 +60,33 @@ Tidak perlu memasang `jobstreet-auto`, database, atau server. Bladebro dan DonSe
 
 ## Setelah terpasang
 
-Buka **JagaLamar** di sidebar. Halaman ini tampil sebagai panel gelap atau terang mengikuti tema DeepSeek Harness. Di bagian atas terlihat status pelamaran, jumlah lamaran hari ini, kartu jadwal otomatis, dan laporan terbaru.
+Buka **JagaLamar** di sidebar. Panel mengikuti tema terang atau gelap DeepSeek Harness. Di **Ringkasan** Anda bisa melihat status, memilih jenis penjalanan, mengatur jadwal, dan membuka laporan terbaru.
 
-![Tab Ringkasan JagaLamar menunjukkan pelamaran dijeda, 0 dari batas maksimal 3 lamaran terkirim, serta jadwal otomatis pukul 05.00 WIB](docs/images/ringkasan.png)
+![Tab Ringkasan JagaLamar menampilkan status aktif, tiga pilihan jenis penjalanan, dan pengiriman hari ini](docs/images/ringkasan.png)
 
-*Contoh tab **Ringkasan** saat pelamaran dijeda. Angka pengiriman mengikuti batas maksimal yang Anda simpan, bukan angka bawaan yang tetap.*
+*Contoh tab **Ringkasan** dengan kartu **Jalankan pencarian**: Hanya mencari, Minta tinjauan, dan Langsung apply.*
 
 Ruang Kendali memiliki lima tab:
 
 | Tab | Gunanya |
 |---|---|
-| **Ringkasan** | Melihat status, jumlah terkirim hari ini, sisa batas, target, laporan terbaru, serta mengatur jam jalan otomatis. |
+| **Ringkasan** | Melihat status dan jumlah terkirim hari ini, memilih jenis penjalanan, mengatur jam otomatis, serta membuka laporan terbaru. |
 | **Profil & Surat** | Mengisi profil dan surat lamaran. Anda dapat mengetik sendiri atau meminta agen membaca CV lalu mengisi drafnya. |
 | **Kriteria Lowongan** | Mengatur jenis pekerjaan, lokasi, gaji, dan nilai kecocokan. |
 | **Batas Harian** | Mengatur batas maksimal dan target minimum lamaran. |
 | **Laporan** | Melihat jumlah lowongan yang diperiksa, alasan seleksi, dan detail lengkap lamaran yang terkirim. |
+
+### Memilih jenis penjalanan
+
+Kartu **Jalankan pencarian** di tab Ringkasan meminta Anda memilih satu dari tiga mode sebelum program mulai:
+
+| Mode | Yang dilakukan |
+|---|---|
+| **Hanya mencari** | Mencari lowongan, membuka halaman detail, dan menilai kecocokan. Tidak mengisi formulir dan tidak mengirim lamaran. |
+| **Minta tinjauan** | Mencari dan menilai, lalu mencoba mengisi formulir untuk hingga 3 kandidat yang direkomendasikan sampai halaman tinjauan. Program tidak menekan tombol kirim. |
+| **Langsung apply** | Mencari, menilai, lalu mengirim lamaran hanya untuk kandidat yang direkomendasikan, maksimal sisa batas harian. Mode ini mengirim lamaran nyata. |
+
+Setiap mode membuka Chrome dan meminta konfirmasi setelah tombol ditekan. Tombol nonaktif saat pelamaran dijeda atau masih ada proses berjalan. Anda dapat menekan **Jeda sekarang** selama proses berlangsung; program berhenti di titik aman berikutnya.
 
 ### Mengisi profil dan surat dengan AI
 
@@ -101,7 +113,7 @@ Mulai dari nilai kecocokan **5**. Sebelum memilih kandidat, JagaLamar membuka ha
 
 ![Tab Kriteria Lowongan berisi pilihan kata kunci pekerjaan, kota awal Bogor, dan lokasi yang diterima](docs/images/kriteria-lowongan.png)
 
-*Tab **Kriteria Lowongan** memakai bahasa sehari-hari dan menjelaskan setiap isian. Contoh di atas memakai pengaturan milik pengembang.*
+*Tab **Kriteria Lowongan** memakai bahasa sehari-hari. Panduan rinci dilipat agar formulir tetap lapang; klik barisnya untuk membuka. Contoh di atas memakai pengaturan milik pengembang.*
 
 Pratinjau kini membuka halaman detail setiap kandidat dan menampilkan keputusan **Direkomendasikan**, **Perlu ditinjau**, atau **Tidak memenuhi syarat** beserta kutipan buktinya. Halaman yang gagal dibaca atau deskripsinya terlalu pendek masuk **Perlu ditinjau** dan tidak dikirim otomatis.
 
@@ -111,7 +123,7 @@ Pada batas harian, **batas maksimal** adalah batas keras. Bila diisi 0, tidak ad
 
 ![Tab Batas Harian menjelaskan perbedaan batas maksimal dan target minimum sebelum dua isian angka](docs/images/batas-harian.png)
 
-*Tab **Batas Harian** menjelaskan kedua angka lebih dulu, lalu menampilkan contoh perhitungannya. Pada contoh ini batas maksimal 3 dan target minimum 0.*
+*Tab **Batas Harian** menjelaskan kedua angka lewat panduan yang bisa dibuka. Pada contoh ini batas maksimal 3 dan target minimum 0.*
 
 ### Membaca laporan
 
@@ -130,7 +142,7 @@ Pada kartu jadwal di **Ringkasan**, pilih jam berjalan dalam WIB, tekan **Tinjau
 
 ### Mengaktifkan dan menghentikan
 
-Setelah profil, surat, kriteria, dan batas Anda periksa, aktifkan pelamaran lewat **Aktifkan kembali…** atau minta agen. Sebelum mengirim, coba dulu pratinjau kandidat dan uji formulir tanpa mengirim.
+Setelah profil, surat, kriteria, dan batas Anda periksa, aktifkan pelamaran lewat **Aktifkan kembali…** atau minta agen. Di kartu **Jalankan pencarian**, coba **Hanya mencari** atau **Minta tinjauan** sebelum memilih **Langsung apply**.
 
 Untuk berhenti, tekan **Jeda sekarang**. Proses yang sedang berjalan berhenti di titik aman berikutnya. Bila belum berhenti dalam 45 detik, proses dihentikan paksa dan hasilnya dilaporkan apa adanya.
 
@@ -146,7 +158,7 @@ Untuk berhenti, tekan **Jeda sekarang**. Proses yang sedang berjalan berhenti di
 - Profil, surat, pengaturan, riwayat, laporan, cadangan, dan sesi browser berada di `~\.jagalamar`.
 - Repositori hanya memuat kode dan contoh kosong. CV, identitas, surat pribadi, log nyata, dan cookie tidak ikut disimpan di GitHub.
 - Ketika Anda meminta agen membaca CV, isinya diproses penyedia model melalui koneksi DeepSeek Harness yang Anda pakai. Tidak ada server atau telemetri milik JagaLamar.
-- Semua mode browser, pengaktifan, dan penyimpanan pengaturan memerlukan persetujuan. Halaman Ruang Kendali tidak memiliki tombol untuk menjalankan pencarian atau mengirim lamaran; tombol **Masuk ke JobStreet** hanya membuka jendela login.
+- Semua mode browser, pengaktifan, dan penyimpanan pengaturan memerlukan persetujuan. Pemilih jenis penjalanan di Ruang Kendali meminta konfirmasi sebelum membuka Chrome. Hanya **Langsung apply** yang mengirim lamaran, dibatasi sisa kuota harian. Tombol **Masuk ke JobStreet** hanya membuka jendela login.
 - JagaLamar tidak menjamin wawancara atau tawaran kerja. Hasilnya tetap dibaca dari log dan situs.
 
 ## Alat tambahan opsional

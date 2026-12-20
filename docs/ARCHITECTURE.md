@@ -47,6 +47,8 @@ Status yang hilang atau rusak selalu dijeda. Tool berisiko mewajibkan konfirmasi
 
 Mode `login` pada `jagalamar_run` (dan tombol **Masuk ke JobStreet** di Ringkasan) adalah satu-satunya mode yang boleh berjalan saat pelamaran dijeda. Jendela Chrome dibuka tanpa `--start-minimized`, lalu ditunggu sampai halaman profil JobStreet terdeteksi atau batas 600 detik habis. Mode ini tidak memakai kuota, tidak menulis log lamaran, dan tidak membuat laporan pengiriman. Sesi tersimpan di `browser-profile` milik plugin.
 
+Ruang Kendali juga mengekspos `POST /jagalamar/api/run` untuk tiga pilihan di kartu **Jalankan pencarian**: `preview` untuk **Hanya mencari**, `dry_run` untuk **Minta tinjauan** (maksimal 3 kandidat), dan `apply` untuk **Langsung apply** (memakai sisa kuota). Route memakai pemeriksaan owner, header klien, Origin, dan `confirm: true` yang sama dengan route lain, lalu memanggil `runAutomation` yang sama dengan tool. Halaman meminta konfirmasi sebelum memanggil route, mengunci tombol selama proses, dan tetap menyediakan **Jeda sekarang**.
+
 ## Kompatibilitas
 
 DSH `^0.3.0-rc.4`; sasaran mesin saat ini Windows dengan Python 3.11+. Browser memakai Chrome sistem atau Chromium yang disiapkan pemasang. Bladebro dan DonSeTch adalah alat MCP opsional di luar mesin; tidak ada ketergantungan kode padanya. Selector JobStreet berasal dari mesin yang sudah berjalan dan tetap dapat berubah bila situs memperbarui tampilannya.

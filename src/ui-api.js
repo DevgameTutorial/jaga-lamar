@@ -46,6 +46,7 @@ const STATUS_BY_CODE = {
   EMPTY_PATCH: 400,
   INVALID_SETTINGS_ACTION: 400,
   INVALID_CONTROL_ACTION: 400,
+  INVALID_RUN_MODE: 400,
   INVALID_REPORTS_ACTION: 400,
   REPORT_NOT_FOUND: 404,
   ENGINE_NOT_FOUND: 503,
@@ -222,6 +223,20 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
       }
       const result = await runAutomation(options, { mode: 'login', confirm: true })
       return { ok: true, login: result }
+    }),
+    route('/run', ['POST'], async ({ body }) => {
+      const mode = body.mode
+      if (!['preview', 'dry_run', 'apply'].includes(mode)) {
+        throw new JagaLamarError('INVALID_RUN_MODE', 'Gunakan mode "preview", "dry_run", atau "apply" untuk menjalankan program.')
+      }
+      if (body.confirm !== true) {
+        throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Menjalankan pencarian atau pengiriman memerlukan konfirmasi eksplisit dari pemilik.')
+      }
+      const args = { mode, confirm: true }
+      if (mode === 'preview') args.limit = 10
+      if (mode === 'dry_run') args.limit = 3
+      const run = await runAutomation(options, args)
+      return { ok: true, run }
     }),
     route('/setup', ['GET'], async () => setup(options, { action: 'get' })),
     route('/setup/plan', ['POST'], async ({ body }) => setup(options, {

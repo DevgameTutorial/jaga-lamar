@@ -18,7 +18,7 @@
   // menyediakan bahasa Indonesia dan plugin belum merancang dukungan global.
   const ID = {
     panel: 'JagaLamar',
-    tagline: 'Otomasi yang meminta izin sebelum melangkah.',
+    tagline: 'Pencarian kerja yang terkendali.',
     refresh: 'Muat ulang status',
     refreshing: 'Memuat ulang…',
     overview: 'Ringkasan',
@@ -29,10 +29,11 @@
     sections: 'Bagian halaman JagaLamar',
     statusPaused: 'Dijeda',
     statusActive: 'Aktif',
-    gatePausedTitle: 'Pelamaran otomatis sedang dijeda',
-    gateActiveTitle: 'Pelamaran otomatis sedang aktif',
-    gatePausedDesc: 'Sistem tidak akan mencari lowongan atau mengirim lamaran sampai Anda mengaktifkannya kembali.',
-    gateActiveDesc: 'Sistem dapat mencari lowongan dan mengirim lamaran sesuai kriteria dan batas harian yang Anda tetapkan.',
+    statusRunning: 'Berjalan',
+    gatePausedTitle: 'Pelamaran dijeda',
+    gateActiveTitle: 'Pelamaran aktif',
+    gatePausedDesc: 'Aktifkan dulu untuk menjalankan pencarian atau pengiriman. Mengaktifkan tidak langsung mengirim lamaran.',
+    gateActiveDesc: 'Anda dapat memilih langkah di bawah: mencari, meninjau, atau mengirim. Batas harian tetap berlaku.',
     reviewActivation: 'Aktifkan kembali…',
     pauseNow: 'Jeda sekarang',
     activating: 'Mengaktifkan…',
@@ -74,8 +75,50 @@
     reportsDate: '{count} berkas untuk {date}',
     reportsNone: 'Belum ada berkas laporan.',
     viewReports: 'Lihat laporan',
+    runTitle: 'Jalankan pencarian',
+    runDesc: 'Pilih apa yang boleh dilakukan pada sesi ini. Tidak ada lamaran yang dikirim kecuali Anda memilih Langsung apply.',
+    runModeLegend: 'Jenis penjalanan program',
+    runOnlySearchTitle: 'Hanya mencari',
+    runOnlySearchDesc: 'Temukan lowongan, buka detailnya, dan nilai kecocokan. Tidak mengisi formulir, tidak mengirim.',
+    runReviewTitle: 'Minta tinjauan',
+    runReviewDesc: 'Isi formulir untuk maksimal 3 kandidat unggulan sampai halaman tinjauan. Tidak menekan kirim.',
+    runApplyTitle: 'Langsung apply',
+    runApplyDesc: 'Kirim lamaran untuk kandidat yang direkomendasikan, maksimal {remaining} hari ini.',
+    runStartSearch: 'Mulai mencari',
+    runStartReview: 'Siapkan tinjauan',
+    runStartApply: 'Kirim lamaran',
+    runPausedNote: 'Aktifkan pelamaran dulu untuk menjalankan program.',
+    runActiveNote: 'Masih ada proses berjalan. Tunggu selesai atau tekan Jeda sekarang.',
+    runReadyHint: 'Mode ini membuka Chrome dan meminta konfirmasi sebelum mulai.',
+    runProgressSearch: 'Sedang mencari dan menilai lowongan…',
+    runProgressReview: 'Sedang menyiapkan halaman tinjauan…',
+    runProgressApply: 'Sedang mengirim lamaran…',
+    runProgressHint: 'Biarkan jendela ini terbuka. Proses dapat memakan beberapa menit.',
+    runDialogSearchTitle: 'Mulai pencarian saja?',
+    runDialogSearchDesc: 'JagaLamar akan membuka Chrome, mencari lowongan, lalu menilai halaman detailnya. Tidak ada formulir yang diisi dan tidak ada lamaran yang dikirim.',
+    runDialogReviewTitle: 'Siapkan tinjauan lamaran?',
+    runDialogReviewDesc: 'JagaLamar akan mencari, menilai, lalu mencoba formulir untuk hingga 3 kandidat yang direkomendasikan sampai halaman tinjauan. Program tidak menekan tombol kirim.',
+    runDialogApplyTitle: 'Kirim lamaran sekarang?',
+    runDialogApplyDesc: 'JagaLamar akan mengirim lamaran nyata hanya untuk kandidat yang direkomendasikan, maksimal {remaining} lamaran tersisa hari ini.',
+    runDialogHint: 'Proses membuka Chrome dan dapat memakan beberapa menit.',
+    runConfirmSearch: 'Mulai mencari',
+    runConfirmReview: 'Siapkan tinjauan',
+    runConfirmApply: 'Kirim lamaran',
+    runBusySearch: 'Mencari…',
+    runBusyReview: 'Menyiapkan…',
+    runBusyApply: 'Mengirim…',
+    runDoneSearch: 'Pencarian selesai. Laporan sudah diperbarui.',
+    runDoneReview: 'Tinjauan formulir selesai. Tidak ada lamaran yang dikirim.',
+    runDoneApply: 'Pengiriman selesai. Lamaran baru terkirim: {count}.',
+    runDoneWithIssue: 'Proses selesai dengan catatan. Periksa laporan untuk detailnya.',
+    runStopped: 'Proses dihentikan. Periksa laporan untuk melihat hasilnya.',
+    runFailed: 'Proses tidak dapat dijalankan.',
+    guideScoreSummary: 'Pelajari cara nilai kecocokan dihitung',
+    guideLimitsSummary: 'Pelajari beda batas maksimal dan target minimum',
+    guideSetupSummary: 'Dibantu AI: caranya dan batas privasi',
+    guideExampleLabel: 'Contoh',
     activeRun: 'Proses sedang berjalan: {mode}',
-    activeRunDesc: 'Program masih berjalan. Jika Anda menekan Jeda sekarang, program diminta berhenti di titik aman berikutnya. Bila tidak berhenti dalam batas waktu yang ditentukan, plugin menghentikannya paksa.',
+    activeRunDesc: 'Tekan Jeda sekarang untuk meminta program berhenti di titik aman berikutnya. Bila tidak berhenti tepat waktu, plugin menghentikannya.',
     stopping: 'Permintaan jeda sedang diproses. Menunggu program berhenti di titik aman…',
     loading: 'Memuat keadaan JagaLamar…',
     loadFailed: 'Keadaan JagaLamar tidak dapat dimuat.',
@@ -90,25 +133,25 @@
     cancel: 'Batal',
     activate: 'Aktifkan',
     preferencesTitle: 'Atur lowongan yang dicari',
-    preferencesDesc: 'Tentukan lowongan seperti apa yang ingin Anda cari dan lamaran seperti apa yang dianggap layak. Perubahan belum berlaku sampai Anda meninjau lalu menyimpannya.',
+    preferencesDesc: 'Tentukan lowongan yang dicari dan batas kelayakannya. Perubahan berlaku setelah Anda tinjau dan simpan.',
     limitsTitle: 'Atur batas lamaran harian',
-    limitsDesc: 'Tentukan berapa banyak lamaran yang boleh dikirim per hari dan berapa jumlah yang ingin Anda capai. Batas maksimal tidak boleh terlampaui. Target minimum hanya menjadi patokan laporan dan tidak pernah menjadi alasan untuk melamar lowongan yang tidak layak.',
+    limitsDesc: 'Atur batas keras pengiriman dan target laporan. Target tidak pernah memaksa sistem mengirim lowongan di luar kriteria.',
     groupSearchTitle: 'Lowongan yang dicari',
-    groupSearchDesc: 'Tentukan posisi dan lokasi yang ingin dicari. Isian ini dipakai untuk mencari dan menyaring lowongan.',
+    groupSearchDesc: 'Posisi dan wilayah yang ingin Anda cari.',
     groupSalaryTitle: 'Gaji',
-    groupSalaryDesc: 'Tentukan gaji yang Anda harapkan dan gaji terendah yang mau diterima dari lowongan.',
-    groupScoreTitle: 'Penilaian kecocokan',
-    groupScoreDesc: 'Atur seberapa banyak bukti kecocokan yang diminta setelah halaman lowongan dibaca. 5 seimbang; 0 tanpa ambang skor; 10 paling ketat.',
+    groupSalaryDesc: 'Harapan gaji dan batas bawah gaji yang tercantum.',
+    groupScoreTitle: 'Nilai kecocokan',
+    groupScoreDesc: 'Makin tinggi nilainya, makin banyak bukti yang diminta setelah lowongan dinilai.',
     fieldKeywords: 'Kata kunci pekerjaan',
-    hintKeywords: 'Nama posisi, keahlian, atau jenis pekerjaan yang ingin dicari. Contoh: IT Support, admin, Laravel. Frasa peran seperti “backend developer” juga mengenali “backend engineer”. Lowongan butuh sedikitnya dua sinyal bukti berbeda atau dua kata kunci peran di deskripsi; judul saja tidak cukup.',
+    hintKeywords: 'Nama posisi atau keahlian yang dicari. Frasa seperti “backend developer” juga mengenali “backend engineer”.',
     fieldAreas: 'Lokasi yang diterima',
-    hintAreas: 'Kota atau kecamatan tempat lowongan boleh berada. Contoh: Gunung Putri, Depok, Jakarta Selatan. “Kabupaten Bogor” juga mengenali label “Bogor, Jawa Barat”. Bila kartu hanya menyebut wilayah induk dan Anda hanya memilih kecamatan, lowongan masuk perlu ditinjau. Tambahkan satu per satu.',
+    hintAreas: 'Kota atau kecamatan yang boleh. Nama seperti “Kabupaten Bogor” juga mengenali label “Bogor, Jawa Barat”.',
     fieldCenter: 'Kota awal pencarian',
-    hintCenter: 'Satu kota yang dipakai sebagai titik awal saat mencari lowongan. Versi ini baru mendukung satu kota.',
+    hintCenter: 'Satu kota awal untuk pencarian.',
     fieldExpected: 'Gaji bulanan yang diharapkan (Rp)',
-    hintExpected: 'Gaji yang Anda harapkan per bulan dalam rupiah. Tulis angkanya saja tanpa titik atau tulisan “Rp”. Contoh: 6000000 untuk Rp6.000.000. Gaji yang tercantum di lowongan juga menjadi bukti pendukung.',
+    hintExpected: 'Angka rupiah per bulan, contoh 6000000. Gaji yang tercantum menjadi bukti pendukung.',
     fieldMinScore: 'Nilai kecocokan minimum',
-    hintMinScore: 'Dihitung setelah halaman detail dibuka. Bukti dari deskripsi, judul, kategori, keterampilan profil, dan gaji. Isi 0 untuk mematikan ambang angka; syarat sedikitnya dua sinyal bukti tetap berlaku. Nilai ini bukan peluang diterima kerja.',
+    hintMinScore: 'Ambang 0–10; 5 seimbang. Isi 0 untuk mematikan ambang angka. Syarat sedikitnya dua sinyal bukti tetap berlaku.',
     scoreGuideTitle: 'Memilih nilai kecocokan: makin tinggi, makin ketat',
     scoreGuideZeroTitle: '0 · Tanpa ambang angka',
     scoreGuideZeroBody: 'Semua lowongan yang lolos syarat wajib dan syarat bukti (dua sinyal berbeda atau dua kata kunci peran di deskripsi) boleh diproses.',
@@ -118,11 +161,11 @@
     scoreGuideTenBody: 'Butuh bukti kuat di beberapa tanda: dua kata kunci di deskripsi, dukungan judul, dan bukti tambahan dari kategori, profil, atau gaji. Banyak lowongan layak tetap tersaring; nilai 10 bukan jaminan diterima.',
     scoreGuideNote: 'Skor 0–10 memakai bukti halaman detail. Deskripsi menyebut kata kunci peran: 5 poin, menjadi 6 bila dua kata kunci berbeda. Judul: 2, menjadi 3 bila dua. Kategori: 1. Keterampilan profil yang disebut lowongan: maksimal 2. Gaji sesuai harapan: 1. Lowongan juga wajib punya sedikitnya dua sinyal bukti berbeda (deskripsi, judul, kategori, keterampilan profil) atau dua kata kunci peran di deskripsi. Lowongan tanpa deskripsi yang terbaca ditandai perlu ditinjau.',
     fieldMinListed: 'Gaji minimum yang tercantum di lowongan (Rp)',
-    hintMinListed: 'Lowongan dilewati jika gaji yang dicantumkan di iklan lebih kecil dari angka ini. Rentang gaji dinilai dari batas bawahnya; gaji kosong tidak dianggap lebih kecil. Isi 0 bila tidak ingin membatasi gaji yang tercantum. Tulis angkanya saja, contoh 4500000.',
+    hintMinListed: 'Gaji di bawah angka ini dilewati. Rentang dinilai dari batas bawah. Isi 0 tanpa batas.',
     fieldMax: 'Batas maksimal lamaran per hari',
-    hintMax: 'Batas keras jumlah lamaran terkirim per hari, dari 0 sampai {policy}. Angka {policy} adalah batas tertinggi yang diizinkan plugin. Nilai 0 menghentikan seluruh pengiriman baru meskipun ada lowongan yang cocok.',
+    hintMax: 'Batas keras 0–{policy} lamaran per hari. {policy} adalah batas tertinggi; 0 menghentikan pengiriman.',
     fieldMin: 'Target minimum lamaran per hari',
-    hintMin: 'Patokan laporan dari 0 sampai {max}, tidak boleh melebihi batas maksimal. Angka ini hanya patokan laporan. Nilai 0 berarti tanpa target minimum; sistem tetap mengirim lowongan yang benar-benar cocok sampai batas maksimal. Target berapa pun tidak memaksa pengiriman lowongan yang tidak cocok. Bila lowongan layak tidak ada atau kurang, laporan menunjukkan nol atau kekurangannya.',
+    hintMin: 'Patokan laporan 0–{max}; hanya patokan laporan, bukan perintah mengirim. Nilai 0 berarti tanpa target.',
     limitsGuideTitle: 'Beda antara batas maksimal dan target minimum',
     limitsGuideMaxTitle: 'Batas maksimal: tidak boleh dilewati',
     limitsGuideMaxBody: 'Batas paling banyak lamaran yang dikirim dalam sehari. Setelah jumlah lamaran terkirim mencapai angka ini, sistem berhenti mengirim sampai hari berikutnya.',
@@ -183,7 +226,7 @@
     emptyList: 'Tidak ada',
     applyLimitations: 'Belum tersedia pada versi ini: pilihan bentuk pekerjaan (penuh waktu, kontrak, magang), cara kerja (di kantor, campuran, atau dari rumah), wilayah yang dikecualikan, beberapa kota pencarian sekaligus, dan halaman pengaturan lanjutan.',
     backupNote: 'Salinan pengaturan lama dan riwayat perubahan disimpan di folder data plugin, bukan di dalam kode program.',
-    reportsDesc: 'Laporan memuat jumlah lowongan yang dilihat, hasil seleksi, alasan diterima atau ditolak, serta detail lengkap lamaran yang terkirim. Berkas Excel dan Word dapat dibuka melalui agen sebagai kartu berkas.',
+    reportsDesc: 'Jumlah lowongan yang dilihat, alasan seleksi, dan detail lamaran terkirim. Berkas Excel dan Word dibuka melalui agen.',
     loadingReports: 'Memuat laporan…',
     reportsFailed: 'Laporan tidak dapat dimuat.',
     readSummary: 'Baca ringkasan',
@@ -197,13 +240,13 @@
     reportTypeWord: 'Dokumen Word',
     reportNoPreview: 'Buka melalui agen sebagai berkas.',
     previewTitle: 'Pratinjau laporan',
-    modePreview: 'Pratinjau kandidat lowongan',
-    modeDryRun: 'Uji formulir tanpa mengirim',
+    modePreview: 'Hanya mencari',
+    modeDryRun: 'Minta tinjauan',
     modeApply: 'Pengiriman lamaran',
     modeVerify: 'Pemeriksaan bukti di situs',
     modeLogin: 'Login JobStreet',
     loginTitle: 'Sesi JobStreet',
-    loginDesc: 'JagaLamar membuka jendela Chrome dengan profil browser plugin. Masuk ke akun JobStreet di jendela itu. Jendela menunggu sampai login terdeteksi (paling lama 10 menit), lalu ditutup; tidak ada lamaran yang dikirim.',
+    loginDesc: 'Masuk sekali di jendela Chrome yang dibuka plugin. Sesi tersimpan; tidak ada lamaran yang dikirim.',
     loginButton: 'Masuk ke JobStreet',
     loginWaiting: 'Menunggu login di jendela Chrome…',
     loginSuccess: 'Login JobStreet terdeteksi. Sesi sudah tersimpan di profil browser JagaLamar.',
@@ -213,10 +256,10 @@
     engineConnected: 'terhubung',
     engineUnknown: 'tidak tersedia',
     setupTitle: 'Profil dan surat lamaran Anda',
-    setupDesc: 'Isi fakta yang benar tentang diri Anda dan atur surat yang dipakai saat melamar. Agen Job-Hunting-Agent dapat membaca CV melalui percakapan DeepSeek Harness lalu mengisi draf profil, kriteria, dan beberapa surat untuk Anda. Periksa dan sunting hasilnya di sini sebelum disimpan.',
+    setupDesc: 'Isi fakta yang benar dan surat yang dipakai saat melamar. Anda dapat meminta agen membaca CV untuk mengisi draf.',
     setupAiTitle: 'Dibantu AI, tetap Anda yang memutuskan',
-    setupAiBody: 'Di percakapan, minta agen membaca CV Anda lalu membuatkan profil dan surat. Sebutkan bidang atau varian yang diinginkan. Agen memakai koneksi API DeepSeek Harness yang sudah aktif dan menyimpan hasil sebagai draf melalui tool jagalamar_setup. AI hanya menyusun teks dari fakta yang Anda berikan; periksa kembali sebelum menyimpan. Setelah templat tersimpan, pengiriman memakai teks itu secara tetap tanpa memanggil AI per lowongan.',
-    setupPrivacy: 'CV dan profil adalah data pribadi. Isinya hanya disimpan di folder data lokal JagaLamar dan dikirim ke penyedia model melalui koneksi DeepSeek Harness ketika Anda meminta agen membacanya. Jangan memasukkan password, OTP, cookie, atau data orang lain.',
+    setupAiBody: 'Minta agen membaca CV Anda di percakapan untuk membuat draf profil dan surat. Periksa dan sunting hasilnya di sini sebelum menyimpan. Saat melamar, plugin memakai teks tersimpan tanpa memanggil AI lagi.',
+    setupPrivacy: 'CV dan profil hanya disimpan di folder data lokal plugin, lalu diproses model saat Anda meminta agen membacanya. Jangan masukkan password, OTP, cookie, atau data orang lain.',
     profileSection: 'Profil untuk surat',
     profileSectionDesc: 'Teks di bawah mengisi tempat isian pada surat. Kosongkan bagian yang tidak Anda miliki; jangan menambah pengalaman atau sertifikat yang tidak benar.',
     profileFieldName: 'Nama lengkap',
@@ -429,8 +472,77 @@
 .jlm-dialog-note { margin-top:16px !important; font-size:12px !important; color:var(--dsw-alias-label-tertiary) !important; }
 .jlm-dialog-actions { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:20px; }
 .jlm-link { color:var(--dsw-alias-link); text-decoration:underline; text-underline-offset:2px; }
+/* Antarmuka ringkas: satu jalur baca, panduan rinci dilipat, aksi utama di atas. */
+.jlm-page { background:radial-gradient(1000px 420px at 50% -180px, color-mix(in srgb,var(--dsw-alias-state-business-primary) 13%, transparent), transparent 72%), var(--dsw-alias-bg-base); }
+.jlm-shell { max-width:1040px; padding:24px clamp(16px,3vw,36px) 64px; }
+.jlm-header { align-items:center; margin-bottom:20px; }
+.jlm-brand { gap:12px; }
+.jlm-brandmark { width:40px; height:40px; border-radius:12px; }
+.jlm-brand h1 { font-size:22px; line-height:28px; }
+.jlm-tagline { margin-top:1px; font-size:12px; line-height:18px; }
+.jlm-tabs { display:flex; width:max-content; max-width:100%; gap:2px; padding:4px; margin-bottom:22px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-bg-layer-2); }
+.jlm-tab { min-height:34px; margin:0; padding:6px 14px; border:1px solid transparent; border-radius:999px; font-size:13px; font-weight:500; }
+.jlm-tab[aria-selected='true'] { background:var(--dsw-alias-card-fill); border-color:var(--dsw-alias-border-l2); color:var(--dsw-alias-label-primary); box-shadow:0 1px 3px color-mix(in srgb,var(--dsw-alias-label-primary) 10%, transparent); }
+.jlm-grid { gap:14px; }
+.jlm-card { padding:20px; border-radius:16px; box-shadow:0 1px 2px color-mix(in srgb,var(--dsw-alias-label-primary) 4%, transparent); }
+.jlm-card-head { margin-bottom:14px; }
+.jlm-card-title { font-size:14px; letter-spacing:-0.01em; }
+.jlm-card-desc { margin-top:3px; font-size:12px; line-height:18px; }
+.jlm-btn { min-height:36px; border-radius:10px; font-weight:600; }
+.jlm-btn--small { min-height:30px; padding:0 10px; font-size:12px; }
+.jlm-btn--run { min-height:42px; padding:0 18px; font-size:13px; }
+.jlm-form { padding:22px; }
+.jlm-form .jlm-card-head { margin-bottom:16px; }
+.jlm-field { margin-bottom:18px; }
+.jlm-field .jlm-hint { line-height:18px; }
+.jlm-footer { margin-top:28px; }
+.jlm-dialog { box-shadow:0 24px 64px color-mix(in srgb,var(--dsw-alias-bg-base) 70%, transparent); }
+.jlm-preview pre { max-height:560px; font-size:12.5px; line-height:1.65; }
+.jlm-sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+/* Pemilih jenis penjalanan */
+.jlm-run-card { overflow:hidden; border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 32%,var(--dsw-alias-border-l2)); background:linear-gradient(140deg, color-mix(in srgb,var(--dsw-alias-state-business-primary) 9%, var(--dsw-alias-card-fill)) 0%, var(--dsw-alias-card-fill) 62%); }
+.jlm-run-card .jlm-card-head { margin-bottom:0; }
+.jlm-run-copy { max-width:68ch; }
+.jlm-mode-set { min-width:0; margin:16px 0 0; padding:0; border:0; }
+.jlm-mode-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.jlm-mode-option { position:relative; display:flex; align-items:flex-start; gap:11px; min-width:0; min-height:112px; padding:14px; border:1px solid var(--dsw-alias-border-l2); border-radius:13px; background:var(--dsw-alias-bg-layer-1); cursor:pointer; transition:border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
+.jlm-mode-option:hover { border-color:var(--dsw-alias-border-l3); background:var(--dsw-alias-interactive-bg-hover); }
+.jlm-mode-option[data-checked='true'] { border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 78%, var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 10%, var(--dsw-alias-card-fill)); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-state-business-primary) 45%, transparent); }
+.jlm-mode-option[data-checked='true']:hover { border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 78%, var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 13%, var(--dsw-alias-card-fill)); }
+.jlm-mode-option:focus-within { outline:2px solid var(--dsw-alias-link); outline-offset:2px; }
+.jlm-mode-radio { position:absolute; width:1px; height:1px; margin:0; opacity:0; pointer-events:none; }
+.jlm-mode-mark { display:grid; place-items:center; flex:none; width:34px; height:34px; border-radius:10px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); }
+.jlm-mode-option[data-checked='true'] .jlm-mode-mark { background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 18%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-state-business-primary); }
+.jlm-mode-copy { display:flex; flex-direction:column; gap:3px; min-width:0; padding-right:16px; }
+.jlm-mode-name { color:var(--dsw-alias-label-primary); font-size:13px; line-height:18px; font-weight:600; }
+.jlm-mode-desc { color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.jlm-mode-check { position:absolute; top:12px; right:12px; display:grid; place-items:center; width:18px; height:18px; border:1px solid var(--dsw-alias-border-l3); border-radius:50%; color:transparent; background:var(--dsw-alias-bg-layer-1); }
+.jlm-mode-option[data-checked='true'] .jlm-mode-check { border-color:var(--dsw-alias-state-business-primary); background:var(--dsw-alias-state-business-primary); color:var(--dsw-alias-label-primary-foreground); }
+.jlm-run-actions { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:16px; }
+.jlm-run-hint { margin:0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.jlm-run-progress { display:flex; align-items:flex-start; gap:10px; margin-top:14px; padding:12px 14px; border:1px solid color-mix(in srgb,var(--dsw-alias-state-business-primary) 30%,var(--dsw-alias-border-l2)); border-radius:12px; background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 7%,var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.jlm-run-progress strong { display:block; margin-bottom:1px; color:var(--dsw-alias-label-primary); font-weight:600; }
+.jlm-run-progress .jlm-spinner { margin-top:2px; }
+
+/* Panduan rinci dilipat agar formulir tetap lapang. */
+.jlm-guide { grid-column:1/-1; margin:0 0 4px; padding:0; overflow:hidden; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background:var(--dsw-alias-bg-layer-2); }
+.jlm-guide > summary { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 13px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; font-weight:600; list-style:none; cursor:pointer; }
+.jlm-guide > summary::-webkit-details-marker { display:none; }
+.jlm-guide > summary:hover { color:var(--dsw-alias-label-primary); }
+.jlm-guide > summary:focus-visible { outline:2px solid var(--dsw-alias-link); outline-offset:-2px; border-radius:10px; }
+.jlm-guide > summary::after { content:'+'; flex:none; color:var(--dsw-alias-label-tertiary); font-size:17px; line-height:16px; font-weight:400; }
+.jlm-guide[open] > summary::after { content:'−'; }
+.jlm-guide-body { padding:0 13px 13px; border-top:1px solid var(--dsw-alias-border-l1); }
+.jlm-guide-body > h3 { margin:12px 0 10px; }
+.jlm-guide-intro { margin:12px 0 10px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.jlm-guide[open] > summary { color:var(--dsw-alias-label-primary); }
+.jlm-setup-guide { margin-bottom:14px; }
+.jlm-setup-guide .jlm-guide-body > p { margin:12px 0 0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.jlm-setup-guide .jlm-alert { margin:12px 0 0; }
+
 @keyframes jlm-spin { to { transform:rotate(360deg); } }
-@media (max-width:760px) { .jlm-grid { grid-template-columns:minmax(0,1fr); } .jlm-card--wide { grid-column:auto; } .jlm-fields { grid-template-columns:minmax(0,1fr); } .jlm-guide-grid { grid-template-columns:minmax(0,1fr); } .jlm-report-row { grid-template-columns:minmax(0,1fr); gap:4px; } .jlm-report-action { text-align:left; } .jlm-header { flex-wrap:wrap; } .jlm-hero { flex-direction:column; } .jlm-state-actions { width:100%; } }
+@media (max-width:760px) { .jlm-grid { grid-template-columns:minmax(0,1fr); } .jlm-card--wide { grid-column:auto; } .jlm-fields { grid-template-columns:minmax(0,1fr); } .jlm-guide-grid { grid-template-columns:minmax(0,1fr); } .jlm-report-row { grid-template-columns:minmax(0,1fr); gap:4px; } .jlm-report-action { text-align:left; } .jlm-header { flex-wrap:wrap; } .jlm-hero { flex-direction:column; } .jlm-state-actions { width:100%; } .jlm-tabs { width:100%; } .jlm-mode-grid { grid-template-columns:minmax(0,1fr); } .jlm-mode-option { min-height:0; } .jlm-run-actions { align-items:stretch; flex-direction:column; } .jlm-run-actions .jlm-btn { width:100%; } }
 @media (prefers-reduced-motion:reduce) { .jlm-page *, .jlm-page *::before, .jlm-page *::after { animation:none !important; transition:none !important; } }
 `
 
@@ -470,6 +582,18 @@
       ['path', { d: 'M10 17l5-5-5-5' }],
       ['path', { d: 'M15 12H3' }],
       ['path', { d: 'M15 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4' }],
+    ],
+    search: [
+      ['circle', { cx: 11, cy: 11, r: 7 }],
+      ['path', { d: 'm20 20-4-4' }],
+    ],
+    eye: [
+      ['path', { d: 'M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z' }],
+      ['circle', { cx: 12, cy: 12, r: 2.5 }],
+    ],
+    send: [
+      ['path', { d: 'm21 3-7.5 18-3.8-7.7L2 9.5 21 3Z' }],
+      ['path', { d: 'M10 13.5 21 3' }],
     ],
   }
 
@@ -743,42 +867,45 @@
   }
 
   function LimitsGuide({ t }) {
-    return React.createElement('div', { className: 'jlm-guide' },
-      React.createElement('h3', null, t('limitsGuideTitle')),
-      React.createElement('div', { className: 'jlm-guide-grid' },
-        React.createElement('div', { className: 'jlm-guide-item' },
-          React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'shield', size: 16 })),
-          React.createElement('div', null,
-            React.createElement('h4', null, t('limitsGuideMaxTitle')),
-            React.createElement('p', null, t('limitsGuideMaxBody')))),
-        React.createElement('div', { className: 'jlm-guide-item' },
-          React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'clock', size: 16 })),
-          React.createElement('div', null,
-            React.createElement('h4', null, t('limitsGuideMinTitle')),
-            React.createElement('p', null, t('limitsGuideMinBody'))))),
-      React.createElement('p', { className: 'jlm-guide-example' }, t('limitsGuideExample')))
+    return React.createElement('details', { className: 'jlm-guide' },
+      React.createElement('summary', null, t('guideLimitsSummary')),
+      React.createElement('div', { className: 'jlm-guide-body' },
+        React.createElement('div', { className: 'jlm-guide-grid' },
+          React.createElement('div', { className: 'jlm-guide-item' },
+            React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'shield', size: 16 })),
+            React.createElement('div', null,
+              React.createElement('h4', null, t('limitsGuideMaxTitle')),
+              React.createElement('p', null, t('limitsGuideMaxBody')))),
+          React.createElement('div', { className: 'jlm-guide-item' },
+            React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'clock', size: 16 })),
+            React.createElement('div', null,
+              React.createElement('h4', null, t('limitsGuideMinTitle')),
+              React.createElement('p', null, t('limitsGuideMinBody'))))),
+        React.createElement('p', { className: 'jlm-guide-example' }, t('limitsGuideExample'))))
   }
 
   function MatchScoreGuide({ t }) {
-    return React.createElement('div', { className: 'jlm-guide' },
-      React.createElement('h3', null, t('scoreGuideTitle')),
-      React.createElement('div', { className: 'jlm-guide-grid' },
-        React.createElement('div', { className: 'jlm-guide-item' },
-          React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'shield', size: 16 })),
-          React.createElement('div', null,
-            React.createElement('h4', null, t('scoreGuideZeroTitle')),
-            React.createElement('p', null, t('scoreGuideZeroBody')))),
-        React.createElement('div', { className: 'jlm-guide-item' },
-          React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'check', size: 16 })),
-          React.createElement('div', null,
-            React.createElement('h4', null, t('scoreGuideFiveTitle')),
-            React.createElement('p', null, t('scoreGuideFiveBody')))),
-        React.createElement('div', { className: 'jlm-guide-item' },
-          React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'alert', size: 16 })),
-          React.createElement('div', null,
-            React.createElement('h4', null, t('scoreGuideTenTitle')),
-            React.createElement('p', null, t('scoreGuideTenBody'))))),
-      React.createElement('p', { className: 'jlm-guide-example' }, t('scoreGuideNote')))
+    return React.createElement('details', { className: 'jlm-guide' },
+      React.createElement('summary', null, t('guideScoreSummary')),
+      React.createElement('div', { className: 'jlm-guide-body' },
+        React.createElement('p', { className: 'jlm-guide-intro' }, t('scoreGuideTitle')),
+        React.createElement('div', { className: 'jlm-guide-grid' },
+          React.createElement('div', { className: 'jlm-guide-item' },
+            React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'shield', size: 16 })),
+            React.createElement('div', null,
+              React.createElement('h4', null, t('scoreGuideZeroTitle')),
+              React.createElement('p', null, t('scoreGuideZeroBody')))),
+          React.createElement('div', { className: 'jlm-guide-item' },
+            React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'check', size: 16 })),
+            React.createElement('div', null,
+              React.createElement('h4', null, t('scoreGuideFiveTitle')),
+              React.createElement('p', null, t('scoreGuideFiveBody')))),
+          React.createElement('div', { className: 'jlm-guide-item' },
+            React.createElement('span', { className: 'jlm-guide-icon' }, React.createElement(Glyph, { name: 'alert', size: 16 })),
+            React.createElement('div', null,
+              React.createElement('h4', null, t('scoreGuideTenTitle')),
+              React.createElement('p', null, t('scoreGuideTenBody'))))),
+        React.createElement('p', { className: 'jlm-guide-example' }, t('scoreGuideNote'))))
   }
 
   function StepperField({ t, id, label, hint, value, onChange, min, max, error, disabled }) {
@@ -957,7 +1084,52 @@
         dialog.installed ? React.createElement('p', { className: 'jlm-dialog-note' }, fill(t('scheduleConfirmUpdate'), { before: dialog.before?.time || '—', after: dialog.time })) : React.createElement('p', { className: 'jlm-dialog-note' }, `${t('scheduleTimeLabel')}: ${dialog.time} WIB`)) : null)
   }
 
-  function OverviewTab({ t, status, busy, onReviewActivation, onPause, onViewReports, onScheduleChanged, onLogin }) {
+  function RunChooser({ t, status, runBusy, onRun }) {
+    const h = React.createElement
+    const [choice, setChoice] = React.useState('search')
+    const paused = Boolean(status?.plugin?.state?.paused)
+    const active = status?.plugin?.activeRun
+    const remaining = Math.max(0, status?.effectiveQuota?.remaining ?? 0)
+    const modes = [
+      { key: 'search', title: t('runOnlySearchTitle'), desc: t('runOnlySearchDesc'), icon: 'search' },
+      { key: 'review', title: t('runReviewTitle'), desc: t('runReviewDesc'), icon: 'eye' },
+      { key: 'apply', title: t('runApplyTitle'), desc: fill(t('runApplyDesc'), { remaining: formatNumber(remaining) }), icon: 'send' },
+    ]
+    const startLabel = choice === 'search' ? t('runStartSearch') : choice === 'review' ? t('runStartReview') : t('runStartApply')
+    const progress = runBusy === 'search' ? t('runProgressSearch') : runBusy === 'review' ? t('runProgressReview') : runBusy === 'apply' ? t('runProgressApply') : ''
+    const applyBlocked = choice === 'apply' && remaining <= 0
+    const disabled = paused || Boolean(active) || Boolean(runBusy) || applyBlocked
+    const hint = paused ? t('runPausedNote') : active || runBusy ? t('runActiveNote') : applyBlocked ? t('quotaRemainingZero') : t('runReadyHint')
+    return h('section', { className: 'jlm-card jlm-card--wide jlm-run-card', 'aria-labelledby': 'jlm-run-title' },
+      h('div', { className: 'jlm-card-head' },
+        h('div', { className: 'jlm-run-copy' },
+          h('h2', { id: 'jlm-run-title', className: 'jlm-card-title' }, t('runTitle')),
+          h('p', { className: 'jlm-card-desc' }, t('runDesc')))),
+      h('fieldset', { className: 'jlm-mode-set' },
+        h('legend', { className: 'jlm-sr-only' }, t('runModeLegend')),
+        h('div', { className: 'jlm-mode-grid' }, modes.map(item => h('label', {
+          key: item.key, className: 'jlm-mode-option', 'data-checked': choice === item.key ? 'true' : 'false',
+        },
+          h('input', {
+            type: 'radio', className: 'jlm-mode-radio', name: 'jlm-run-mode', value: item.key,
+            checked: choice === item.key, disabled: Boolean(runBusy), onChange: () => setChoice(item.key),
+          }),
+          h('span', { className: 'jlm-mode-mark', 'aria-hidden': 'true' }, h(Glyph, { name: item.icon, size: 18 })),
+          h('span', { className: 'jlm-mode-copy' },
+            h('span', { className: 'jlm-mode-name' }, item.title),
+            h('span', { className: 'jlm-mode-desc' }, item.desc)),
+          h('span', { className: 'jlm-mode-check', 'aria-hidden': 'true' }, h(Glyph, { name: 'check', size: 12 })))))),
+      runBusy
+        ? h('div', { className: 'jlm-run-progress', role: 'status' }, h(Spinner), h('div', null, h('strong', null, progress), t('runProgressHint')))
+        : h('div', { className: 'jlm-run-actions' },
+          h(Button, {
+            variant: 'primary', icon: choice === 'search' ? 'search' : choice === 'review' ? 'eye' : 'send',
+            className: 'jlm-btn--run', disabled, onClick: () => onRun(choice),
+          }, startLabel),
+          h('p', { className: 'jlm-run-hint' }, hint)))
+  }
+
+  function OverviewTab({ t, status, busy, runBusy, onReviewActivation, onPause, onRun, onViewReports, onScheduleChanged, onLogin }) {
     const { plugin, engine, effectiveQuota, policy, ui } = status
     const paused = plugin.state.paused
     const active = plugin.activeRun
@@ -1004,6 +1176,8 @@
         active ? React.createElement('div', { style: { marginTop: '16px', marginBottom: '0' } },
           React.createElement(Alert, { kind: 'warn', title: fill(t('activeRun'), { mode: modeLabel(active.mode, t) }) },
             React.createElement('span', null, paused ? t('stopping') : t('activeRunDesc')))) : null),
+
+      React.createElement(RunChooser, { t, status, runBusy, onRun }),
 
       React.createElement('section', { className: 'jlm-card' },
         React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('todayQuota')), React.createElement('span', { className: 'jlm-report-date' }, engine.quota.date)),
@@ -1182,10 +1356,11 @@
     return h('div', { role: 'tabpanel', id: 'jlm-panel-setup', 'aria-labelledby': 'jlm-tab-setup' },
       error ? h(Alert, { kind: 'error' }, error) : null,
       notice ? h(Alert, { kind: notice.kind }, notice.message) : null,
-      h('section', { className: 'jlm-card', style: { marginBottom: '16px' } },
-        h('h2', { className: 'jlm-card-title' }, t('setupAiTitle')),
-        h('p', { className: 'jlm-card-desc' }, t('setupAiBody')),
-        h('div', { style: { marginTop: '14px' } }, h(Alert, { kind: 'info' }, t('setupPrivacy')))),
+      h('details', { className: 'jlm-guide jlm-setup-guide' },
+        h('summary', null, t('guideSetupSummary')),
+        h('div', { className: 'jlm-guide-body' },
+          h('p', null, h('strong', null, t('setupAiTitle') + ' '), t('setupAiBody')),
+          h(Alert, { kind: 'info' }, t('setupPrivacy')))),
       h('form', { className: 'jlm-card jlm-form', noValidate: true, onSubmit: event => { event.preventDefault(); review() } },
         h('div', { className: 'jlm-card-head' }, h('div', null, h('h2', { className: 'jlm-form-title' }, t('setupTitle')), h('p', { className: 'jlm-card-desc' }, t('setupDesc'))), h(Button, { variant: 'secondary', className: 'jlm-btn--icon', icon: 'refresh', 'aria-label': t('refresh'), busy: loading, disabled, onClick: load })),
         h('fieldset', { className: 'jlm-fieldset', disabled, style: { border: 0, padding: 0, margin: 0 } },
@@ -1231,6 +1406,7 @@
     const [actionError, setActionError] = React.useState(null)
     const [formError, setFormError] = React.useState(null)
     const [busy, setBusy] = React.useState(null)
+    const [runBusy, setRunBusy] = React.useState(null)
     const [dialog, setDialog] = React.useState(null)
     const [tab, setTab] = React.useState('overview')
     const mounted = React.useRef(true)
@@ -1288,6 +1464,12 @@
       const timer = setInterval(() => { refreshStatus() }, 2000)
       return () => clearInterval(timer)
     }, [runSignature, refreshStatus])
+
+    React.useEffect(() => {
+      if (!runBusy) return undefined
+      const timer = setInterval(() => { refreshStatus() }, 2000)
+      return () => clearInterval(timer)
+    }, [runBusy, refreshStatus])
 
     const normalized = draft ? normalizedDraft(draft) : null
     const baselineNormalized = baseline ? normalizedDraft(baseline) : null
@@ -1373,6 +1555,35 @@
       }
     }
 
+    function requestRun(choice) {
+      if (busy || runBusy || status?.plugin?.activeRun) return
+      const mode = choice === 'search' ? 'preview' : choice === 'review' ? 'dry_run' : 'apply'
+      setActionError(null); setNotice(null); setFormError(null)
+      setDialog({ kind: 'run', choice, mode })
+    }
+
+    async function performRun(choice, mode) {
+      if (runBusy) return
+      setDialog(null)
+      setActionError(null); setNotice(null); setFormError(null)
+      setRunBusy(choice)
+      try {
+        const response = await apiRequest('/run', { method: 'POST', body: { mode, confirm: true } })
+        const run = response?.run
+        if (run?.stoppedByPause) setNotice({ kind: 'warn', message: t('runStopped') })
+        else if (!run?.ok) setNotice({ kind: 'warn', message: t('runDoneWithIssue') })
+        else if (choice === 'apply') setNotice({ kind: 'success', message: fill(t('runDoneApply'), { count: formatNumber(run.newlySent ?? 0) }) })
+        else if (choice === 'review') setNotice({ kind: 'success', message: t('runDoneReview') })
+        else setNotice({ kind: 'success', message: t('runDoneSearch') })
+        refreshStatus()
+      } catch (error) {
+        setActionError({ context: 'run', message: translateError(error, t, status?.policy?.maxPerDay ?? 5) })
+      } finally {
+        if (mounted.current) setRunBusy(null)
+        refreshStatus()
+      }
+    }
+
     async function performControl(action, confirm) {
       setBusy(action); setActionError(null); setNotice(null); setFormError(null)
       try {
@@ -1392,6 +1603,7 @@
     function confirmDialog() {
       if (!dialog || busy) return
       if (dialog.kind === 'resume') performControl('resume', true)
+      else if (dialog.kind === 'run') performRun(dialog.choice, dialog.mode)
       else if (dialog.kind === 'settings') saveSettings(dialog.patch, dialog.revision)
     }
 
@@ -1416,6 +1628,14 @@
     const policy = status?.policy?.maxPerDay ?? 5
     const maxDraft = numeric(draft?.maxPerDay)
     const maxForTarget = Number.isInteger(maxDraft) && maxDraft >= 0 ? maxDraft : policy
+    const runRemaining = Math.max(0, status?.effectiveQuota?.remaining ?? 0)
+    const runDialogCopy = dialog?.kind === 'run'
+      ? dialog.choice === 'search'
+        ? { title: t('runDialogSearchTitle'), description: t('runDialogSearchDesc'), confirm: t('runConfirmSearch'), busy: t('runBusySearch') }
+        : dialog.choice === 'review'
+          ? { title: t('runDialogReviewTitle'), description: t('runDialogReviewDesc'), confirm: t('runConfirmReview'), busy: t('runBusyReview') }
+          : { title: t('runDialogApplyTitle'), description: fill(t('runDialogApplyDesc'), { remaining: formatNumber(runRemaining) }), confirm: t('runConfirmApply'), busy: t('runBusyApply') }
+      : null
 
     let content = null
     if (!loading && !status && loadError) content = React.createElement('section', { className: 'jlm-card jlm-empty-state', role: 'alert' },
@@ -1423,9 +1643,10 @@
       React.createElement('p', null, loadError), React.createElement(Button, { variant: 'secondary', icon: 'refresh', onClick: loadInitial }, t('retry')))
     if (status) {
       if (tab === 'overview') content = React.createElement(OverviewTab, {
-        t, status, busy,
+        t, status, busy, runBusy,
         onReviewActivation: () => setDialog({ kind: 'resume' }),
         onPause: () => performControl('pause', false),
+        onRun: requestRun,
         onViewReports: () => switchTab('reports'),
         onScheduleChanged: refreshStatus,
         onLogin: performLogin,
@@ -1508,11 +1729,11 @@
             React.createElement('div', { className: 'jlm-brandmark' }, React.createElement(Glyph, { name: 'shield', size: 24 })),
             React.createElement('div', null, React.createElement('h1', null, t('panel')), React.createElement('p', { className: 'jlm-tagline' }, t('tagline')))),
           React.createElement('div', { className: 'jlm-header-side' },
-            status ? React.createElement('span', { className: 'jlm-pill' }, React.createElement('span', { className: `jlm-dot ${active ? 'jlm-dot--busy' : paused ? 'jlm-dot--paused' : 'jlm-dot--active'}`, 'aria-hidden': 'true' }), paused ? t('statusPaused') : t('statusActive')) : null,
+            status ? React.createElement('span', { className: 'jlm-pill' }, React.createElement('span', { className: `jlm-dot ${active ? 'jlm-dot--busy' : paused ? 'jlm-dot--paused' : 'jlm-dot--active'}`, 'aria-hidden': 'true' }), active ? t('statusRunning') : paused ? t('statusPaused') : t('statusActive')) : null,
             React.createElement(Button, { variant: 'ghost', className: 'jlm-btn--icon', icon: 'refresh', 'aria-label': t('refresh'), title: t('refresh'), busy: refreshing, disabled: Boolean(busy) || loading, onClick: refreshStatus }))),
 
         notice ? React.createElement(Alert, { kind: notice.kind, alertRef: noticeRef }, notice.message) : null,
-        actionError ? React.createElement(Alert, { kind: 'error', title: t('controlFailed'), alertRef: actionErrorRef }, actionError.message) : null,
+        actionError ? React.createElement(Alert, { kind: 'error', title: actionError.context === 'run' ? t('runFailed') : t('controlFailed'), alertRef: actionErrorRef }, actionError.message) : null,
         loadError && status ? React.createElement(Alert, { kind: 'warn' }, loadError) : null,
 
         status ? React.createElement('div', { className: 'jlm-tabs', role: 'tablist', 'aria-label': t('sections') }, tabs.map(([id, label]) => React.createElement('button', {
@@ -1527,11 +1748,11 @@
           React.createElement('span', null, `Ruang Kendali · ${plugin?.version ?? ''}`)) : null,
 
         dialog ? React.createElement(Modal, {
-          t, title: dialog.kind === 'resume' ? t('resumeTitle') : t('changesTitle'),
-          description: dialog.kind === 'resume' ? t('resumeDesc') : t('changesDesc'),
+          t, title: dialog.kind === 'resume' ? t('resumeTitle') : dialog.kind === 'run' ? runDialogCopy.title : t('changesTitle'),
+          description: dialog.kind === 'resume' ? t('resumeDesc') : dialog.kind === 'run' ? runDialogCopy.description : t('changesDesc'),
           onClose: () => { if (!busy) setDialog(null) }, onConfirm: confirmDialog,
-          confirmLabel: dialog.kind === 'resume' ? t('activate') : t('saveChanges'),
-          busy: busy === 'resume' || busy === 'applySettings', busyLabel: dialog.kind === 'resume' ? t('activating') : t('saving'),
+          confirmLabel: dialog.kind === 'resume' ? t('activate') : dialog.kind === 'run' ? runDialogCopy.confirm : t('saveChanges'),
+          busy: dialog.kind === 'run' ? false : (busy === 'resume' || busy === 'applySettings'), busyLabel: dialog.kind === 'resume' ? t('activating') : dialog.kind === 'run' ? runDialogCopy.busy : t('saving'),
         }, dialog.kind === 'settings' ? React.createElement(React.Fragment, null,
           React.createElement('div', { className: 'jlm-dialog-changes' }, dialog.plan.changes.map(change => React.createElement('div', { className: 'jlm-change', key: change.field },
             React.createElement('p', { className: 'jlm-change-name' }, fieldName(change.field, t)),
@@ -1539,7 +1760,8 @@
               React.createElement('span', { className: 'jlm-before' }, `${t('changeFrom')}: ${formatChangeValue(change.before, t)}`),
               React.createElement('span', { 'aria-hidden': 'true' }, '→'),
               React.createElement('span', { className: 'jlm-after' }, `${t('changeTo')}: ${formatChangeValue(change.after, t)}`))))),
-          React.createElement('p', { className: 'jlm-dialog-note' }, t('backupNote'))) : null) : null))
+          React.createElement('p', { className: 'jlm-dialog-note' }, t('backupNote')))
+          : dialog.kind === 'run' ? React.createElement('p', { className: 'jlm-dialog-note' }, t('runDialogHint')) : null) : null))
   }
 
   window.__ModuleLoader__.load({

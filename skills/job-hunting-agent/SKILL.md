@@ -17,7 +17,7 @@ Jangan menjalankan mesin Python langsung lewat shell untuk menggantikan tool ter
 
 ## Ruang Kendali
 
-Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halaman itu memakai operasi yang sama dengan tool: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, dan Laporan. Tombol **Masuk ke JobStreet** di Ringkasan membuka jendela login yang menunggu pemilik selesai masuk. Arahkan pemilik ke sidebar untuk menyunting profil atau surat. Jangan mengklaim telah mengeklik halaman atau menyimpan draf di sana; sebagai agen, gunakan tool untuk tindakan yang diminta dan laporkan hasil dari tool.
+Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halaman itu memakai operasi yang sama dengan tool: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, dan Laporan. Kartu **Jalankan pencarian** di Ringkasan memiliki tiga mode: **Hanya mencari** (preview), **Minta tinjauan** (dry_run, maksimal 3 kandidat), dan **Langsung apply** (apply, dibatasi sisa kuota). Setiap mode meminta konfirmasi dan memerlukan pelamaran aktif. Tombol **Masuk ke JobStreet** di Ringkasan membuka jendela login yang menunggu pemilik selesai masuk. Arahkan pemilik ke sidebar untuk menyunting profil atau surat. Jangan mengklaim telah mengeklik halaman atau menyimpan draf di sana; sebagai agen, gunakan tool untuk tindakan yang diminta dan laporkan hasil dari tool.
 
 ## Batas wewenang
 

@@ -9,7 +9,7 @@ JagaLamar dapat mengirim lamaran nyata di JobStreet. Perlakukan `jagalamar_run` 
 - Setiap mode proses membuka browser nyata dan wajib `confirm: true`. `dry_run` berhenti di halaman tinjauan; `apply` dibatasi sisa batas maksimal harian.
 - Mode selain pratinjau memerlukan profil bernama dan surat utama. Surat dirender dari data pengguna, bukan dari teks pribadi yang ditanam di paket.
 - Penyimpanan kriteria, profil, dan surat bersifat atomik, membuat cadangan, dan tidak pernah mengaktifkan pelamaran.
-- Ruang Kendali tidak memiliki tombol menjalankan atau mengirim. Jeda bersifat melindungi. Pengaktifan dan setiap penyimpanan memiliki dialog konfirmasi serta penjaga revisi.
+- Ruang Kendali memiliki kartu **Jalankan pencarian** dengan tiga mode. Setiap mode menampilkan dialog konfirmasi, memerlukan pelamaran aktif, dan hanya **Langsung apply** yang mengirim lamaran. Jeda bersifat melindungi; pengaktifan, menjalankan proses, dan setiap penyimpanan memiliki konfirmasi serta penjaga revisi.
 
 ## Data pribadi dan CV
 
@@ -20,6 +20,8 @@ AI hanya membuat draf awal atau revisi. Fakta yang tidak ada di sumber harus kos
 ## Route halaman
 
 Halaman memanggil `/jagalamar/api/` melalui jalur web DSH yang terautentikasi. Setiap route memakai `auth: "required"`, memeriksa Peer pemilik, header `x-jagalamar-client: ruang-kendali-v1`, Origin yang cocok bila diberikan, dan metadata `Sec-Fetch-Site` yang bukan lintas situs. POST wajib `application/json` dengan badan paling banyak 128 KiB. Route hanya menerima isian yang didaftarkan lalu memanggil fungsi layanan yang sama dengan tool.
+
+Route `/jagalamar/api/run` hanya menerima mode `preview`, `dry_run`, atau `apply` serta mewajibkan `confirm: true`. Ia memanggil `runAutomation`, menjaga batas `preview` 10, `dry_run` 3, dan `apply` memakai sisa kuota. Halaman mengunci tombol selama proses dan tetap menampilkan kendali jeda.
 
 Pengaturan dan setup memakai revisi SHA-256. Halaman mengirim isian yang berbeda beserta revisi tinjauan. Bila berkas berubah setelah tinjauan, layanan menolak dengan `SETTINGS_STALE` atau `SETUP_STALE` sebelum menulis. Tool agen dapat memberi `expectedRevision` agar mendapat pemeriksaan yang sama.
 

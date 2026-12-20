@@ -8,6 +8,7 @@ Versi plugin saat ini **1.1.0**. Isi peta ini mengikuti keadaan yang diperiksa d
 - [x] Tidak ada ketergantungan kode atau data runtime pada `jobstreet-auto`, berkas statusnya, folder `.blade`, atau jadwal Windows lama. Pemeriksaan itu hanya tersisa di tes mode mesin tiruan lama dan tidak dipakai pemasangan biasa.
 - [x] Semua data pengguna berada di folder data plugin. Paket hanya membawa konfigurasi umum, templat generik kosong, dan profil kosong.
 - [x] Delapan tool runtime tersedia, termasuk `jagalamar_setup` untuk profil, varian surat, serta aturan judul. Semuanya memakai layanan inti yang sama dengan Ruang Kendali.
+- [x] Ruang Kendali punya kartu **Jalankan pencarian** dengan pilihan **Hanya mencari**, **Minta tinjauan**, dan **Langsung apply**. Halaman meminta konfirmasi sebelum memanggil `runAutomation`; tata letak dirapikan dan panduan rinci dilipat.
 - [x] Tab Profil & Surat: sunting profil, isi surat utama dan hingga delapan varian, tambah aturan kata kunci judul, tinjau, simpan atomik dengan cadangan dan riwayat, tolak revisi basi.
 - [x] `npm run setup` membuat lingkungan Python terisolasi, memasang Playwright, python-docx, openpyxl, dan Chromium. Login JobStreet tetap manual.
 - [x] Jam jalan otomatis harian dapat diatur dari Ringkasan atau `jagalamar_schedule`; jadwal berulang yang ada dibaca dan diperbarui menjadi jadwal harian pilihan pengguna.

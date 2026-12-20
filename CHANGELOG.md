@@ -15,6 +15,7 @@ Laporan kini menjelaskan proses seleksi dan hasil akhir. Aturan bukti juga dilon
 - `jagalamar_reports` dan Ruang Kendali dapat membaca laporan Markdown lebih panjang (UI meminta 60.000 karakter; batas tool 250.000) sehingga detail tidak langsung terpotong.
 - Riwayat sesi diperluas: batch pencarian menghitung kartu unik, duplikat, kartu yang antre melewati batas, dan setiap kandidat yang dinilai.
 - Pencarian membaca hingga lima halaman per kata kunci selama antrean kandidat belum penuh. Laporan menampilkan sebaran lokasi kartu yang di luar area, bukan hanya delapan contoh.
+- Kartu **Jalankan pencarian** di Ringkasan kini punya tiga mode: **Hanya mencari**, **Minta tinjauan**, dan **Langsung apply**. Mode memakai jalur `preview`, `dry_run`, dan `apply` yang sama dengan tool, lengkap dengan konfirmasi sebelum Chrome dibuka.
 
 ### Diubah
 
@@ -23,6 +24,8 @@ Laporan kini menjelaskan proses seleksi dan hasil akhir. Aturan bukti juga dilon
 - Deskripsi UI Laporan menjelaskan bahwa laporan memuat jumlah yang dilihat, alasan keputusan, dan detail lamaran terkirim.
 - Aturan bukti tidak lagi mewajibkan satu frasa kunci persis di deskripsi. Lowongan cukup memiliki sedikitnya dua sinyal bukti berbeda dari deskripsi, judul, kategori, dan keterampilan profil, atau dua kata kunci peran berbeda di deskripsi. Judul saja tetap tidak cukup.
 - Frasa peran seperti `backend developer` juga mengenali `backend engineer`. Pilihan lokasi seperti `Kabupaten Bogor` mengenali label `Bogor, Jawa Barat`, sehingga lowongan tidak lagi tertahan sebagai tinjauan hanya karena tingkat geografisnya berbeda.
+- Tampilan Ruang Kendali dirapikan: navigasi tab berbentuk pil, kartu lebih lapang, aksi utama ditempatkan di atas, dan panduan panjang dilipat di balik baris ringkas. Petunjuk singkat tetap tampil di setiap isian.
+- Route `POST /jagalamar/api/run` ditambahkan untuk pemilih mode di halaman. Route mewajibkan pemilik, header klien, Origin, `confirm: true`, dan pelamaran aktif; `preview` memakai batas 10, `dry_run` 3, dan `apply` sisa kuota.
 
 ## 1.1.0 · 2026-12-20
 
