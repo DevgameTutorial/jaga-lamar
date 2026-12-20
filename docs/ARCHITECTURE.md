@@ -47,7 +47,11 @@ Status yang hilang atau rusak selalu dijeda. Tool berisiko mewajibkan konfirmasi
 
 Mode `login` pada `jagalamar_run` (dan tombol **Masuk ke JobStreet** di Ringkasan) adalah satu-satunya mode yang boleh berjalan saat pelamaran dijeda. Jendela Chrome dibuka tanpa `--start-minimized`, lalu ditunggu sampai halaman profil JobStreet terdeteksi atau batas 600 detik habis. Mode ini tidak memakai kuota, tidak menulis log lamaran, dan tidak membuat laporan pengiriman. Sesi tersimpan di `browser-profile` milik plugin.
 
-Ruang Kendali juga mengekspos `POST /jagalamar/api/run` untuk tiga pilihan di kartu **Jalankan pencarian**: `preview` untuk **Hanya mencari**, `dry_run` untuk **Minta tinjauan** (maksimal 3 kandidat), dan `apply` untuk **Langsung apply** (memakai sisa kuota). Route memakai pemeriksaan owner, header klien, Origin, dan `confirm: true` yang sama dengan route lain, lalu memanggil `runAutomation` yang sama dengan tool. Halaman meminta konfirmasi sebelum memanggil route, mengunci tombol selama proses, dan tetap menyediakan **Jeda sekarang**.
+Mode penjalanan disimpan di `run-mode.json` dan dibaca oleh `runAutomation`. Sebelum pemilik memilih, mode kosong; run non-login ditolak dengan `MODE_REQUIRED`. Setelah dipilih, mode terkunci dan run dengan mode lain ditolak dengan `MODE_LOCKED`. `control` action `mode` dan `POST /jagalamar/api/mode` mengubah mode secara langsung dengan `confirm: true`; `expectedUpdatedAt` menolak perubahan basi dengan `MODE_STALE`. Jeda tidak menghapus mode, dan pergantian mode tidak membuka browser.
+
+Ruang Kendali menampilkan tiga pilihan di kartu **Mode penjalanan**: `preview` untuk **Hanya mencari**, `dry_run` untuk **Minta tinjauan** (maksimal 3 kandidat), dan `apply` untuk **Langsung apply** (memakai sisa kuota). Memilih mode langsung menyimpan dan menguncinya; peralihan ke **Langsung apply** meminta konfirmasi tambahan. `POST /jagalamar/api/run` menerima mode yang sama dengan mode terkunci, memakai pemeriksaan owner, header klien, Origin, dan `confirm: true`, lalu memanggil `runAutomation`. Halaman tetap meminta konfirmasi sebelum menjalankan mode, mengunci tombol selama proses, dan menyediakan **Jeda sekarang**.
+
+Jadwal harian DSH tidak memilih mode sendiri. Prompt jadwal membaca `plugin.runMode.mode` dari `jagalamar_status` lalu memanggil `jagalamar_run` dengan mode dan batas yang sama. `ensureSchedulePrompt` dan penyimpanan jadwal mengganti prompt lama yang selalu memanggil `apply`.
 
 ## Kompatibilitas
 

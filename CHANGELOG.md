@@ -4,7 +4,7 @@ Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapk
 
 ## Belum dirilis · paket tetap 1.1.0
 
-Laporan kini menjelaskan proses seleksi dan hasil akhir. Aturan bukti juga dilonggarkan secara terukur agar lowongan yang relevan tidak habis karena satu frasa persis.
+Laporan kini menjelaskan proses seleksi dan hasil akhir. Aturan bukti juga dilonggarkan secara terukur agar lowongan yang relevan tidak habis karena satu frasa persis. Mode penjalanan menjadi pilihan terkunci yang dipakai bersama oleh jadwal dan tombol aksi.
 
 ### Ditambahkan
 
@@ -15,7 +15,7 @@ Laporan kini menjelaskan proses seleksi dan hasil akhir. Aturan bukti juga dilon
 - `jagalamar_reports` dan Ruang Kendali dapat membaca laporan Markdown lebih panjang (UI meminta 60.000 karakter; batas tool 250.000) sehingga detail tidak langsung terpotong.
 - Riwayat sesi diperluas: batch pencarian menghitung kartu unik, duplikat, kartu yang antre melewati batas, dan setiap kandidat yang dinilai.
 - Pencarian membaca hingga lima halaman per kata kunci selama antrean kandidat belum penuh. Laporan menampilkan sebaran lokasi kartu yang di luar area, bukan hanya delapan contoh.
-- Kartu **Jalankan pencarian** di Ringkasan kini punya tiga mode: **Hanya mencari**, **Minta tinjauan**, dan **Langsung apply**. Mode memakai jalur `preview`, `dry_run`, dan `apply` yang sama dengan tool, lengkap dengan konfirmasi sebelum Chrome dibuka.
+- Kartu **Mode penjalanan** di Ringkasan kini punya tiga mode: **Hanya mencari**, **Minta tinjauan**, dan **Langsung apply**. Memilih mode langsung menyimpan dan menguncinya di `run-mode.json`; mode itu dipakai oleh jadwal harian maupun tombol aksi. Sebelum ada mode dipilih, run non-login ditolak. Mengganti mode lewat `jagalamar_control action=mode` atau `POST /jagalamar/api/mode` memerlukan `confirm: true` dan `expectedUpdatedAt` mencegah perubahan basi.
 
 ### Diubah
 
@@ -25,7 +25,7 @@ Laporan kini menjelaskan proses seleksi dan hasil akhir. Aturan bukti juga dilon
 - Aturan bukti tidak lagi mewajibkan satu frasa kunci persis di deskripsi. Lowongan cukup memiliki sedikitnya dua sinyal bukti berbeda dari deskripsi, judul, kategori, dan keterampilan profil, atau dua kata kunci peran berbeda di deskripsi. Judul saja tetap tidak cukup.
 - Frasa peran seperti `backend developer` juga mengenali `backend engineer`. Pilihan lokasi seperti `Kabupaten Bogor` mengenali label `Bogor, Jawa Barat`, sehingga lowongan tidak lagi tertahan sebagai tinjauan hanya karena tingkat geografisnya berbeda.
 - Tampilan Ruang Kendali dirapikan: navigasi tab berbentuk pil, kartu lebih lapang, aksi utama ditempatkan di atas, dan panduan panjang dilipat di balik baris ringkas. Petunjuk singkat tetap tampil di setiap isian.
-- Route `POST /jagalamar/api/run` ditambahkan untuk pemilih mode di halaman. Route mewajibkan pemilik, header klien, Origin, `confirm: true`, dan pelamaran aktif; `preview` memakai batas 10, `dry_run` 3, dan `apply` sisa kuota.
+- Route `POST /jagalamar/api/mode` ditambahkan untuk pemilih mode di halaman; peralihan ke **Langsung apply** meminta konfirmasi tambahan. Route `POST /jagalamar/api/run` mewajibkan mode yang sama dengan mode terkunci, konfirmasi, dan pelamaran aktif; `preview` memakai batas 10, `dry_run` 3, dan `apply` sisa kuota. Prompt jadwal harian membaca mode terkunci dari `jagalamar_status`, bukan selalu memanggil `apply`.
 
 ## 1.1.0 · 2026-12-20
 

@@ -8,9 +8,10 @@ import { fileURLToPath } from 'node:url'
 
 import { apply } from '../index.js'
 import { buildUiRoutes, UI_CLIENT_VALUE, UI_ORIGIN_HEADER, UI_API_PREFIX } from '../src/ui-api.js'
-import { applySchedule, getSchedule, planSchedule, SCHEDULE_PROMPT, SCHEDULE_TITLE } from '../src/schedule.js'
+import { applySchedule, ensureSchedulePrompt, getSchedule, planSchedule, SCHEDULE_PROMPT, SCHEDULE_TITLE } from '../src/schedule.js'
 import {
-  JagaLamarError, SKILL_ID, setup, control, getStatus, normalizeConfig, readPluginState, readRunLock, reports, runAutomation, settings, verifySite,
+  JagaLamarError, SKILL_ID, setup, control, getStatus, normalizeConfig, readPluginState, readRunLock, readRunMode, reports, runAutomation,
+  selectRunMode, settings, verifySite,
 } from '../src/core.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
@@ -66,12 +67,14 @@ test('registers eight unique Host tools and the kebab-case runtime skill', async
     assert.match(skills[0].content, /jagalamar_run/)
     assert.match(skills[0].content, /jagalamar_reports/)
     assert.equal(skills[0].invocation.modelInvocable, true)
-    assert.equal(routes.length, 15)
+    assert.equal(routes.length, 16)
     assert.ok(routes.every(route => route.auth === 'required' && route.kind === 'exact'))
     assert.ok(routes.some(route => route.path === `${UI_API_PREFIX}/status`))
     const status = await tools.get('jagalamar_status').execute({}, {})
     assert.equal(status.ok, true)
     assert.equal(status.plugin.state.paused, true)
+    assert.equal(status.plugin.runMode.mode, null)
+    assert.equal(status.plugin.runMode.locked, false)
     assert.equal(status.engine.legacy.quiescent, true)
   } finally {
     cleanup(env)
@@ -97,6 +100,8 @@ test('Ruang Kendali memakai bahasa Indonesia yang umum dan mengelompokkan pengat
   assert.match(copy.runDialogReviewDesc, /tidak menekan tombol kirim/i)
   assert.match(copy.runApplyDesc, /\{remaining\}/)
   assert.match(copy.runDialogApplyDesc, /lamaran nyata/i)
+  assert.equal(copy.runLockedBadge, 'Terkunci')
+  assert.match(copy.runDesc, /langsung aktif dan terkunci/i)
   assert.match(copy.hintMax, /tidak boleh dilewati|batas tertinggi/)
   assert.match(copy.hintMin, /hanya patokan laporan|tidak akan melamar lowongan di luar kriteria/)
   assert.match(copy.limitsGuideExample, /batas maksimal 5 dan target minimum 3/)
@@ -244,7 +249,9 @@ test('run requires active gate and confirmation; preview and dry-run never send'
     await expectCode(runAutomation(env.options, { mode: 'preview', confirm: true }), 'PLUGIN_PAUSED')
     await control(env.options, { action: 'resume', confirm: true })
     await expectCode(runAutomation(env.options, { mode: 'preview' }), 'CONFIRMATION_REQUIRED')
-    await expectCode(runAutomation(env.options, { mode: 'apply', confirm: true, limit: 0 }), 'INVALID_LIMIT')
+    await expectCode(runAutomation(env.options, { mode: 'preview', confirm: true }), 'MODE_REQUIRED')
+    await selectRunMode(env.options, { mode: 'preview', confirm: true })
+    await expectCode(runAutomation(env.options, { mode: 'preview', confirm: true, limit: 0 }), 'INVALID_LIMIT')
 
     const preview = await runAutomation(env.options, { mode: 'preview', confirm: true, limit: 2 })
     assert.equal(preview.ok, true)
@@ -253,11 +260,61 @@ test('run requires active gate and confirmation; preview and dry-run never send'
     assert.equal(preview.sentTodayAfter, 0)
     assert.equal(existsSync(preview.logFile), true)
 
+    await expectCode(runAutomation(env.options, { mode: 'dry_run', confirm: true, limit: 1 }), 'MODE_LOCKED')
+    await selectRunMode(env.options, { mode: 'dry_run', confirm: true })
     const dry = await runAutomation(env.options, { mode: 'dry_run', confirm: true, limit: 1 })
     assert.equal(dry.ok, true)
     assert.match(dry.outputTail, /FAKE_ENGINE_OK mode=dry_run limit=1/)
     assert.equal(dry.sentTodayAfter, 0)
     assert.equal(dry.newlySent, 0)
+  } finally {
+    cleanup(env)
+  }
+})
+
+test('mode pilihan langsung terkunci dan dipakai jalur aksi, kontrol, serta status', async () => {
+  const env = workspace()
+  try {
+    let status = await getStatus(env.options)
+    assert.equal(status.plugin.runMode.mode, null)
+    assert.equal(status.plugin.runMode.locked, false)
+    await control(env.options, { action: 'resume', confirm: true })
+    await expectCode(runAutomation(env.options, { mode: 'preview', confirm: true }), 'MODE_REQUIRED')
+    await expectCode(control(env.options, { action: 'mode', mode: 'preview' }), 'CONFIRMATION_REQUIRED')
+    await expectCode(control(env.options, { action: 'mode', mode: 'login', confirm: true }), 'INVALID_RUN_MODE')
+    const locked = await control(env.options, { action: 'mode', mode: 'preview', confirm: true, expectedUpdatedAt: null })
+    assert.equal(locked.action, 'mode')
+    assert.equal(locked.applied, true)
+    assert.equal(locked.runMode.mode, 'preview')
+    assert.equal(locked.runMode.locked, true)
+    assert.equal(locked.runMode.label, 'Hanya mencari')
+    assert.match(locked.runMode.updatedAt, /^\d{4}-\d{2}-\d{2}T/)
+    status = await getStatus(env.options)
+    assert.equal(status.plugin.runMode.mode, 'preview')
+    assert.equal(status.plugin.runMode.locked, true)
+    assert.equal(readRunMode(env.options).mode, 'preview')
+    const again = await control(env.options, { action: 'mode', mode: 'preview', confirm: true })
+    assert.equal(again.changed, false)
+    assert.equal(again.runMode.updatedAt, locked.runMode.updatedAt)
+    const preview = await runAutomation(env.options, { mode: 'preview', confirm: true, limit: 1 })
+    assert.equal(preview.ok, true)
+    assert.match(preview.outputTail, /mode=preview/)
+    await expectCode(runAutomation(env.options, { mode: 'dry_run', confirm: true }), 'MODE_LOCKED')
+    await expectCode(control(env.options, { action: 'mode', mode: 'dry_run', confirm: true, expectedUpdatedAt: 'basi' }), 'MODE_STALE')
+    const switched = await control(env.options, { action: 'mode', mode: 'dry_run', confirm: true, expectedUpdatedAt: locked.runMode.updatedAt })
+    assert.equal(switched.runMode.mode, 'dry_run')
+    const dry = await runAutomation(env.options, { mode: 'dry_run', confirm: true, limit: 1 })
+    assert.equal(dry.ok, true)
+    assert.match(dry.outputTail, /mode=dry_run/)
+    const paused = await control(env.options, { action: 'pause', reason: 'mode tetap terkunci' })
+    assert.equal(paused.state.paused, true)
+    assert.equal((await getStatus(env.options)).plugin.runMode.mode, 'dry_run')
+    const changedWhilePaused = await control(env.options, { action: 'mode', mode: 'preview', confirm: true, expectedUpdatedAt: switched.runMode.updatedAt })
+    assert.equal(changedWhilePaused.runMode.mode, 'preview')
+    assert.equal(readPluginState(env.options).paused, true)
+    await control(env.options, { action: 'resume', confirm: true })
+    await expectCode(runAutomation(env.options, { mode: 'dry_run', confirm: true, limit: 1 }), 'MODE_LOCKED')
+    assert.equal((await getStatus(env.options)).plugin.runMode.mode, 'preview')
   } finally {
     cleanup(env)
   }
@@ -294,6 +351,7 @@ test('apply is hard-capped by remaining quota, reports target shortfall, and ref
   const env = workspace()
   try {
     await control(env.options, { action: 'resume', confirm: true })
+    await selectRunMode(env.options, { mode: 'apply', confirm: true })
     const first = await runAutomation(env.options, { mode: 'apply', confirm: true, limit: 50 })
     assert.equal(first.ok, true)
     assert.equal(first.requestedLimit, 50)
@@ -319,6 +377,7 @@ test('bridge refuses to run if the legacy task becomes active after plugin resum
   const env = workspace()
   try {
     await control(env.options, { action: 'resume', confirm: true })
+    await selectRunMode(env.options, { mode: 'preview', confirm: true })
     process.env.FAKE_LEGACY_MODE = 'task_enabled'
     await expectCode(runAutomation(env.options, { mode: 'preview', confirm: true }), 'LEGACY_AUTOMATION_ACTIVE')
     delete process.env.FAKE_LEGACY_MODE
@@ -334,6 +393,7 @@ test('pause asks an in-flight run to stop at its next safe checkpoint', async ()
   const env = workspace()
   try {
     await control(env.options, { action: 'resume', confirm: true })
+    await selectRunMode(env.options, { mode: 'apply', confirm: true })
     process.env.FAKE_BOT_LONG = '1'
     const running = runAutomation(env.options, { mode: 'apply', confirm: true, limit: 1 })
     let observed = false
@@ -563,6 +623,27 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     assert.equal(resumed.status, 200)
     assert.equal(resumed.data.state.paused, false)
     assert.equal(readPluginState(env.options).paused, false)
+    const runWithoutMode = await postJson('/run', { mode: 'preview', confirm: true })
+    assert.equal(runWithoutMode.status, 409)
+    assert.equal(runWithoutMode.data.error.code, 'MODE_REQUIRED')
+    const modeRefused = await postJson('/mode', { mode: 'preview' })
+    assert.equal(modeRefused.status, 403)
+    assert.equal(modeRefused.data.error.code, 'CONFIRMATION_REQUIRED')
+    const modeInvalid = await postJson('/mode', { mode: 'login', confirm: true })
+    assert.equal(modeInvalid.status, 400)
+    assert.equal(modeInvalid.data.error.code, 'INVALID_RUN_MODE')
+    const modeStale = await postJson('/mode', { mode: 'preview', confirm: true, expectedUpdatedAt: 'basi' })
+    assert.equal(modeStale.status, 409)
+    assert.equal(modeStale.data.error.code, 'MODE_STALE')
+    const modeSelected = await postJson('/mode', { mode: 'preview', confirm: true, expectedUpdatedAt: null })
+    assert.equal(modeSelected.status, 200)
+    assert.equal(modeSelected.data.runMode.mode, 'preview')
+    assert.equal(modeSelected.data.runMode.locked, true)
+    assert.equal(modeSelected.data.schedulePromptUpdated, false)
+    assert.match(modeSelected.data.runMode.updatedAt, /^\d{4}-\d{2}-\d{2}T/)
+    const wrongMode = await postJson('/run', { mode: 'dry_run', confirm: true })
+    assert.equal(wrongMode.status, 409)
+    assert.equal(wrongMode.data.error.code, 'MODE_LOCKED')
     const runPreview = await postJson('/run', { mode: 'preview', confirm: true })
     assert.equal(runPreview.status, 200)
     assert.equal(runPreview.data.ok, true)
@@ -699,7 +780,15 @@ test('jadwal harian fleksibel: validasi jam, perlindungan revisi, dan jadwal bar
     async edit(request) {
       calls.edit.push(request)
       if (request.expectedUpdatedAt !== entry.updatedAt) return { code: 'schedule_conflict' }
-      entry = { ...entry, time: request.patch.timing.daily.time, timeZone: request.patch.timing.daily.time_zone, updatedAt: 'rev-2', scheduledAt: '2026-12-20T12:30:00.000Z' }
+      const next = { ...entry }
+      if (request.patch.timing) {
+        next.time = request.patch.timing.daily.time
+        next.timeZone = request.patch.timing.daily.time_zone
+        next.scheduledAt = '2026-12-20T12:30:00.000Z'
+      }
+      if (request.patch.prompt) next.prompt = request.patch.prompt
+      next.updatedAt = request.patch.timing ? 'rev-2' : 'rev-3'
+      entry = next
       return entry
     },
     async create(request) {
@@ -749,7 +838,15 @@ test('jadwal harian fleksibel: validasi jam, perlindungan revisi, dan jadwal bar
     assert.equal(calls.create[0].timing.daily.time, '06:15')
     assert.equal(calls.create[0].timing.daily.time_zone, 'Asia/Jakarta')
     assert.equal(calls.create[0].target.kind, 'new')
+    assert.match(calls.create[0].prompt, /plugin\.runMode\.mode/)
     assert.match(calls.create[0].prompt, /dijeda/)
+    assert.doesNotMatch(calls.create[0].prompt, /jagalamar_run mode apply/)
+    entry.prompt = 'prompt layanan lama yang selalu memakai apply'
+    const synced = await ensureSchedulePrompt(fake)
+    assert.equal(synced.updated, true)
+    assert.equal(entry.prompt, SCHEDULE_PROMPT)
+    const stable = await ensureSchedulePrompt(fake)
+    assert.equal(stable.updated, false)
     assert.equal(existsSync(path.join(stateDir, 'state.json')), false)
   } finally {
     rmSync(stateDir, { recursive: true, force: true })
@@ -792,6 +889,7 @@ test('validasi batas minimum dan maksimal konsisten; batas maksimal 0 menghentik
     const setupPlan = await setup(options, { action: 'plan', profile })
     await setup(options, { action: 'apply', profile, confirm: true, expectedRevision: setupPlan.revision })
     await control(options, { action: 'resume', confirm: true })
+    await selectRunMode(options, { mode: 'apply', confirm: true })
     await expectCode(runAutomation(options, { mode: 'apply', confirm: true, limit: 1 }), 'QUOTA_FULL')
     assert.equal((await getStatus(options)).effectiveQuota.sentToday, 0)
     // Target minimum 0 kembali: batas 2 boleh dipakai, tetapi bukan perintah untuk memaksa mengirim.

@@ -13,7 +13,7 @@
 import {
   JagaLamarError, PLUGIN_VERSION, control, getStatus, reports, runAutomation, settings, setup,
 } from './core.js'
-import { applySchedule, getSchedule, planSchedule } from './schedule.js'
+import { applySchedule, ensureSchedulePrompt, getSchedule, planSchedule } from './schedule.js'
 
 export const UI_ORIGIN_HEADER = 'x-jagalamar-client'
 export const UI_CLIENT_VALUE = 'ruang-kendali-v1'
@@ -27,6 +27,9 @@ const STATUS_BY_CODE = {
   RUN_IN_PROGRESS: 409,
   PLUGIN_PAUSED: 409,
   QUOTA_FULL: 409,
+  MODE_REQUIRED: 409,
+  MODE_LOCKED: 409,
+  MODE_STALE: 409,
   POLICY_CEILING: 400,
   SETTINGS_INVALID: 400,
   SETTINGS_STALE: 409,
@@ -223,6 +226,22 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
       }
       const result = await runAutomation(options, { mode: 'login', confirm: true })
       return { ok: true, login: result }
+    }),
+    route('/mode', ['POST'], async ({ body }) => {
+      if (!['preview', 'dry_run', 'apply'].includes(body.mode)) {
+        throw new JagaLamarError('INVALID_RUN_MODE', 'Gunakan mode "preview", "dry_run", atau "apply".')
+      }
+      if (body.confirm !== true) {
+        throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Mengunci mode memerlukan konfirmasi eksplisit dari pemilik.')
+      }
+      const result = await control(options, {
+        action: 'mode',
+        mode: body.mode,
+        confirm: true,
+        expectedUpdatedAt: body.expectedUpdatedAt,
+      })
+      const prompt = await ensureSchedulePrompt(scheduleProvider ?? options?.scheduleProvider)
+      return { ...result, schedulePromptUpdated: prompt?.updated === true }
     }),
     route('/run', ['POST'], async ({ body }) => {
       const mode = body.mode

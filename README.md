@@ -64,7 +64,7 @@ Buka **JagaLamar** di sidebar. Panel mengikuti tema terang atau gelap DeepSeek H
 
 ![Tab Ringkasan JagaLamar menampilkan status aktif, tiga pilihan jenis penjalanan, dan pengiriman hari ini](docs/images/ringkasan.png)
 
-*Contoh tab **Ringkasan** dengan kartu **Jalankan pencarian**: Hanya mencari, Minta tinjauan, dan Langsung apply.*
+*Contoh tab **Ringkasan** dengan kartu **Mode penjalanan**: Hanya mencari, Minta tinjauan, dan Langsung apply.*
 
 Ruang Kendali memiliki lima tab:
 
@@ -78,7 +78,7 @@ Ruang Kendali memiliki lima tab:
 
 ### Memilih jenis penjalanan
 
-Kartu **Jalankan pencarian** di tab Ringkasan meminta Anda memilih satu dari tiga mode sebelum program mulai:
+Kartu **Mode penjalanan** di tab Ringkasan meminta Anda memilih satu dari tiga mode:
 
 | Mode | Yang dilakukan |
 |---|---|
@@ -86,7 +86,11 @@ Kartu **Jalankan pencarian** di tab Ringkasan meminta Anda memilih satu dari tig
 | **Minta tinjauan** | Mencari dan menilai, lalu mencoba mengisi formulir untuk hingga 3 kandidat yang direkomendasikan sampai halaman tinjauan. Program tidak menekan tombol kirim. |
 | **Langsung apply** | Mencari, menilai, lalu mengirim lamaran hanya untuk kandidat yang direkomendasikan, maksimal sisa batas harian. Mode ini mengirim lamaran nyata. |
 
-Setiap mode membuka Chrome dan meminta konfirmasi setelah tombol ditekan. Tombol nonaktif saat pelamaran dijeda atau masih ada proses berjalan. Anda dapat menekan **Jeda sekarang** selama proses berlangsung; program berhenti di titik aman berikutnya.
+Klik salah satu mode untuk langsung menguncinya. Pilihan tersimpan sebagai mode terkunci yang dipakai oleh jadwal otomatis maupun tombol aksi, termasuk saat menunggu jam yang ditetapkan. Sebelum ada mode yang dipilih, tombol untuk menjalankan nonaktif dan jadwal tidak menjalankan apa pun.
+
+Peralihan ke **Langsung apply** meminta konfirmasi tambahan. Mode lain langsung aktif saat dipilih. Anda bisa mengganti mode selama tidak ada proses berjalan; perubahan oleh halaman lain ditolak bila mode sudah berubah lebih dulu.
+
+Tombol untuk menjalankan mode terkunci tetap membuka Chrome dan meminta konfirmasi. Semua mode memerlukan pelamaran aktif. Jika pelamaran dijeda, mode tetap tersimpan tetapi proses tidak berjalan. Anda dapat menekan **Jeda sekarang** selama proses berlangsung; program berhenti di titik aman berikutnya.
 
 ### Mengisi profil dan surat dengan AI
 
@@ -142,7 +146,7 @@ Pada kartu jadwal di **Ringkasan**, pilih jam berjalan dalam WIB, tekan **Tinjau
 
 ### Mengaktifkan dan menghentikan
 
-Setelah profil, surat, kriteria, dan batas Anda periksa, aktifkan pelamaran lewat **Aktifkan kembali…** atau minta agen. Di kartu **Jalankan pencarian**, coba **Hanya mencari** atau **Minta tinjauan** sebelum memilih **Langsung apply**.
+Setelah profil, surat, kriteria, dan batas Anda periksa, aktifkan pelamaran lewat **Aktifkan kembali…** atau minta agen. Di kartu **Mode penjalanan**, pilih **Hanya mencari** atau **Minta tinjauan**, lalu tekan tombol jalankan yang sesuai. Untuk mengirim, ganti ke **Langsung apply**, lalu tekan **Kirim lamaran**.
 
 Untuk berhenti, tekan **Jeda sekarang**. Proses yang sedang berjalan berhenti di titik aman berikutnya. Bila belum berhenti dalam 45 detik, proses dihentikan paksa dan hasilnya dilaporkan apa adanya.
 
@@ -158,7 +162,7 @@ Untuk berhenti, tekan **Jeda sekarang**. Proses yang sedang berjalan berhenti di
 - Profil, surat, pengaturan, riwayat, laporan, cadangan, dan sesi browser berada di `~\.jagalamar`.
 - Repositori hanya memuat kode dan contoh kosong. CV, identitas, surat pribadi, log nyata, dan cookie tidak ikut disimpan di GitHub.
 - Ketika Anda meminta agen membaca CV, isinya diproses penyedia model melalui koneksi DeepSeek Harness yang Anda pakai. Tidak ada server atau telemetri milik JagaLamar.
-- Semua mode browser, pengaktifan, dan penyimpanan pengaturan memerlukan persetujuan. Pemilih jenis penjalanan di Ruang Kendali meminta konfirmasi sebelum membuka Chrome. Hanya **Langsung apply** yang mengirim lamaran, dibatasi sisa kuota harian. Tombol **Masuk ke JobStreet** hanya membuka jendela login.
+- Semua mode browser, pengaktifan, dan penyimpanan pengaturan memerlukan persetujuan. Memilih mode di Ruang Kendali langsung menguncinya untuk jadwal dan tombol aksi; peralihan ke **Langsung apply** meminta konfirmasi tambahan. Menjalankan mode terkunci tetap meminta konfirmasi sebelum Chrome dibuka. Hanya **Langsung apply** yang mengirim lamaran, dibatasi sisa kuota harian. Tombol **Masuk ke JobStreet** hanya membuka jendela login.
 - JagaLamar tidak menjamin wawancara atau tawaran kerja. Hasilnya tetap dibaca dari log dan situs.
 
 ## Alat tambahan opsional

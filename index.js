@@ -14,7 +14,7 @@ import {
   PROFILE_FIELDS, LETTER_PLACEHOLDERS, control, getStatus, normalizeConfig, reports, runAutomation, settings, setup, skillFilePath, verifySite,
 } from './src/core.js'
 import { registerUiRoutes } from './src/ui-api.js'
-import { applySchedule, getSchedule, planSchedule } from './src/schedule.js'
+import { applySchedule, ensureSchedulePrompt, getSchedule, planSchedule } from './src/schedule.js'
 
 export const name = 'jagalamar'
 export const inject = ['tools', 'skills', 'webServer']
@@ -57,12 +57,14 @@ export function createTools(options, logger) {
 
   const controlTool = {
     name: 'jagalamar_control',
-    description: 'Hanya mengatur status aktif atau jeda pelamaran otomatis di plugin JagaLamar. action=pause langsung menjeda dan bersifat melindungi. action=resume mengaktifkan kembali untuk proses berikutnya yang sudah dikonfirmasi dan WAJIB confirm:true. Tindakan ini tidak mengirim lamaran.',
+    description: 'Mengatur status aktif, jeda, atau mode penjalanan di plugin JagaLamar. action=pause langsung menjeda dan bersifat melindungi. action=resume mengaktifkan kembali untuk proses berikutnya dan WAJIB confirm:true. action=mode mengunci satu mode (preview, dry_run, atau apply) yang langsung aktif untuk jadwal otomatis maupun tombol aksi; WAJIB confirm:true dan tidak dapat diganti saat proses berjalan. Tindakan ini tidak membuka Chrome dan tidak mengirim lamaran.',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['pause', 'resume'], description: 'pause = jeda untuk melindungi akun; resume = izinkan proses berikutnya yang sudah dikonfirmasi.' },
-        confirm: { type: 'boolean', description: 'Wajib true untuk action=resume.' },
+        action: { type: 'string', enum: ['pause', 'resume', 'mode'], description: 'pause = jeda untuk melindungi akun; resume = izinkan proses berikutnya yang sudah dikonfirmasi; mode = kunci mode penjalanan yang dipakai jadwal dan tombol aksi.' },
+        mode: { type: 'string', enum: ['preview', 'dry_run', 'apply'], description: 'Wajib untuk action=mode. preview = Hanya mencari; dry_run = Minta tinjauan; apply = Langsung apply.' },
+        confirm: { type: 'boolean', description: 'Wajib true untuk action=resume atau action=mode.' },
+        expectedUpdatedAt: { type: 'string', nullable: true, description: 'Opsional untuk action=mode; tolak perubahan bila mode sudah berubah sejak status dibaca.' },
         reason: { type: 'string', description: 'Alasan singkat yang disimpan bersama status aktif atau jeda.' },
       },
       required: ['action'],
@@ -70,7 +72,14 @@ export function createTools(options, logger) {
     },
     output: TEXT_OUTPUT,
     timeoutMs: options.statusTimeoutMs + 5000,
-    execute: toolResult(async args => control(options, args), logger, 'jagalamar_control'),
+    execute: toolResult(async args => {
+      const result = await control(options, args)
+      if (result?.action === 'mode') {
+        const prompt = await ensureSchedulePrompt(options.scheduleProvider)
+        return { ...result, schedulePromptUpdated: prompt?.updated === true }
+      }
+      return result
+    }, logger, 'jagalamar_control'),
   }
 
   const settingsTool = {
@@ -119,11 +128,11 @@ export function createTools(options, logger) {
 
   const runTool = {
     name: 'jagalamar_run',
-    description: 'Menjalankan mesin mandiri di dalam plugin JagaLamar. Semua mode membuka browser nyata dan memerlukan confirm:true. mode=login membuka jendela Chrome yang terlihat dan menunggu Anda masuk ke JobStreet secara manual sampai sekitar 10 menit; mode ini boleh dipakai saat pelamaran dijeda, tidak memakai kuota, dan tidak mengirim lamaran. Mode preview, dry_run, dan apply memerlukan pelamaran otomatis aktif. Ketiganya membuka halaman detail lowongan dan menilai deskripsi, judul, kategori, keterampilan profil, dan gaji sebelum memilih kandidat; preview hanya menampilkan bukti tanpa mengirim, dry_run mencoba formulir nyata sampai halaman tinjauan tanpa menekan kirim dan wajib memiliki profil serta surat, apply hanya mengirim lowongan yang direkomendasikan memakai profil dan templat surat tersimpan, dibatasi ketat oleh sisa batas harian. Lowongan yang perlu ditinjau atau tidak memenuhi syarat tidak dikirim otomatis. Hasil apply mencakup lokasi log proses serta jumlah terkirim sebelum dan sesudah. Bila apply gagal karena belum login, jalankan mode login lalu ulangi.',
+    description: 'Menjalankan mesin mandiri di dalam plugin JagaLamar. Semua mode membuka browser nyata dan memerlukan confirm:true. mode=login membuka jendela Chrome yang terlihat dan menunggu Anda masuk ke JobStreet secara manual sampai sekitar 10 menit; mode ini boleh dipakai saat pelamaran dijeda, tidak memakai kuota, dan tidak mengirim lamaran. Mode preview, dry_run, dan apply memerlukan pelamaran otomatis aktif dan harus sama dengan mode yang terkunci di plugin.runMode.mode. Bila belum ada mode terkunci atau mode berbeda, minta pemilik memilih mode melalui Ruang Kendali atau panggil jagalamar_control action="mode" dengan confirm:true. Ketiga mode membuka halaman detail lowongan dan menilai deskripsi, judul, kategori, keterampilan profil, dan gaji sebelum memilih kandidat; preview hanya menampilkan bukti tanpa mengirim, dry_run mencoba formulir nyata sampai halaman tinjauan tanpa menekan kirim dan wajib memiliki profil serta surat, apply hanya mengirim lowongan yang direkomendasikan memakai profil dan templat surat tersimpan, dibatasi ketat oleh sisa batas harian. Lowongan yang perlu ditinjau atau tidak memenuhi syarat tidak dikirim otomatis. Hasil apply mencakup lokasi log proses serta jumlah terkirim sebelum dan sesudah. Bila apply gagal karena belum login, jalankan mode login lalu ulangi.',
     parameters: {
       type: 'object',
       properties: {
-        mode: { type: 'string', enum: ['login', 'preview', 'dry_run', 'apply'], description: 'login = buka jendela Chrome dan tunggu login JobStreet manual tanpa mengirim; preview = lihat kandidat; dry_run = coba formulir tanpa mengirim; apply = kirim lamaran nyata dalam batas harian.' },
+        mode: { type: 'string', enum: ['login', 'preview', 'dry_run', 'apply'], description: 'login = buka jendela Chrome dan tunggu login JobStreet manual tanpa mengirim; preview = Hanya mencari; dry_run = Minta tinjauan; apply = Langsung apply. Untuk ketiga mode non-login, nilainya harus sama dengan plugin.runMode.mode yang terkunci.' },
         confirm: { type: 'boolean', description: 'Wajib true setelah pemilik menyetujui mode dan batas ini secara eksplisit.' },
         limit: { type: 'integer', description: 'Batas tambahan berupa bilangan bulat positif. Untuk apply, dibatasi sisa batas harian; dry_run maksimal 5; preview maksimal 30. Pada preview, limit adalah jumlah kandidat yang ditampilkan; mesin dapat membuka halaman detail kandidat lain dalam antrean hingga batas internal untuk menilai kecocokan. Mode login tidak memakai limit.' },
       },
@@ -169,7 +178,7 @@ export function createTools(options, logger) {
 
   const scheduleTool = {
     name: 'jagalamar_schedule',
-    description: 'Membaca atau mengubah jam jadwal harian JagaLamar melalui layanan jadwal DeepSeek Harness. action=get menampilkan jadwal dan waktu berikutnya. action=plan memeriksa usulan jam HH:MM 24 jam WIB tanpa mengubah jadwal. action=apply dengan confirm:true dan expectedUpdatedAt menyimpan jam baru untuk jadwal harian yang ada, atau membuat jadwal harian bila belum ada. Mengubah jadwal tidak mengaktifkan pelamaran dan tidak mengirim lamaran. Bila belum ada jadwal, jadwal baru memakai target sesi baru dan instruksi aman yang menghormati status jeda plugin.',
+    description: 'Membaca atau mengubah jam jadwal harian JagaLamar melalui layanan jadwal DeepSeek Harness. action=get menampilkan jadwal dan waktu berikutnya. action=plan memeriksa usulan jam HH:MM 24 jam WIB tanpa mengubah jadwal. action=apply dengan confirm:true dan expectedUpdatedAt menyimpan jam baru untuk jadwal harian yang ada, atau membuat jadwal harian bila belum ada. Jadwal memakai mode yang sedang terkunci dan tidak bisa memilih mode sendiri. Mengubah jadwal tidak mengaktifkan pelamaran dan tidak mengirim lamaran. Bila belum ada jadwal, jadwal baru memakai target sesi baru dan instruksi aman yang menghormati status jeda plugin serta mode terkunci.',
     parameters: {
       type: 'object',
       properties: {

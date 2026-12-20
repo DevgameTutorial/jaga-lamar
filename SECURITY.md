@@ -6,10 +6,10 @@ JagaLamar dapat mengirim lamaran nyata di JobStreet. Perlakukan `jagalamar_run` 
 
 - Folder data baru dianggap dijeda. Berkas status hilang, rusak, atau bukan boolean aman selalu dijeda.
 - Pemasangan tidak menyentuh otomasi atau jadwal lain di luar plugin. Semua pemeriksaan dan status milik mesin JagaLamar sendiri di folder datanya.
-- Setiap mode proses membuka browser nyata dan wajib `confirm: true`. `dry_run` berhenti di halaman tinjauan; `apply` dibatasi sisa batas maksimal harian.
+- Mode non-login memerlukan pelamaran aktif dan mode terkunci yang cocok di `run-mode.json`. Mode yang belum dipilih ditolak dengan `MODE_REQUIRED`; mode berbeda ditolak dengan `MODE_LOCKED`. Setiap mode proses membuka browser nyata dan wajib `confirm: true`. `dry_run` berhenti di halaman tinjauan; `apply` dibatasi sisa batas maksimal harian.
 - Mode selain pratinjau memerlukan profil bernama dan surat utama. Surat dirender dari data pengguna, bukan dari teks pribadi yang ditanam di paket.
 - Penyimpanan kriteria, profil, dan surat bersifat atomik, membuat cadangan, dan tidak pernah mengaktifkan pelamaran.
-- Ruang Kendali memiliki kartu **Jalankan pencarian** dengan tiga mode. Setiap mode menampilkan dialog konfirmasi, memerlukan pelamaran aktif, dan hanya **Langsung apply** yang mengirim lamaran. Jeda bersifat melindungi; pengaktifan, menjalankan proses, dan setiap penyimpanan memiliki konfirmasi serta penjaga revisi.
+- Ruang Kendali memiliki kartu **Mode penjalanan** dengan tiga pilihan. Memilih mode langsung menulis mode terkunci yang dipakai jadwal dan tombol aksi; peralihan ke **Langsung apply** meminta konfirmasi tambahan. Menjalankan mode terkunci tetap meminta konfirmasi dan pelamaran harus aktif. Hanya **Langsung apply** yang mengirim lamaran. Jeda bersifat melindungi; pengaktifan, menjalankan proses, dan setiap penyimpanan memiliki konfirmasi serta penjaga revisi.
 
 ## Data pribadi dan CV
 
@@ -21,7 +21,7 @@ AI hanya membuat draf awal atau revisi. Fakta yang tidak ada di sumber harus kos
 
 Halaman memanggil `/jagalamar/api/` melalui jalur web DSH yang terautentikasi. Setiap route memakai `auth: "required"`, memeriksa Peer pemilik, header `x-jagalamar-client: ruang-kendali-v1`, Origin yang cocok bila diberikan, dan metadata `Sec-Fetch-Site` yang bukan lintas situs. POST wajib `application/json` dengan badan paling banyak 128 KiB. Route hanya menerima isian yang didaftarkan lalu memanggil fungsi layanan yang sama dengan tool.
 
-Route `/jagalamar/api/run` hanya menerima mode `preview`, `dry_run`, atau `apply` serta mewajibkan `confirm: true`. Ia memanggil `runAutomation`, menjaga batas `preview` 10, `dry_run` 3, dan `apply` memakai sisa kuota. Halaman mengunci tombol selama proses dan tetap menampilkan kendali jeda.
+Route `/jagalamar/api/mode` hanya menerima mode `preview`, `dry_run`, atau `apply`, mewajibkan `confirm: true`, dan menolak perubahan bila mode sudah berubah sejak halaman membaca `expectedUpdatedAt`. Route ini tidak membuka browser. Route `/jagalamar/api/run` hanya menerima mode yang sama dengan mode terkunci, mewajibkan `confirm: true`, dan memanggil `runAutomation`; batasnya `preview` 10, `dry_run` 3, dan `apply` memakai sisa kuota. Halaman mengunci tombol selama proses dan tetap menampilkan kendali jeda.
 
 Pengaturan dan setup memakai revisi SHA-256. Halaman mengirim isian yang berbeda beserta revisi tinjauan. Bila berkas berubah setelah tinjauan, layanan menolak dengan `SETTINGS_STALE` atau `SETUP_STALE` sebelum menulis. Tool agen dapat memberi `expectedRevision` agar mendapat pemeriksaan yang sama.
 

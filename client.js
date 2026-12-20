@@ -75,9 +75,13 @@
     reportsDate: '{count} berkas untuk {date}',
     reportsNone: 'Belum ada berkas laporan.',
     viewReports: 'Lihat laporan',
-    runTitle: 'Jalankan pencarian',
-    runDesc: 'Pilih apa yang boleh dilakukan pada sesi ini. Tidak ada lamaran yang dikirim kecuali Anda memilih Langsung apply.',
+    runTitle: 'Mode penjalanan',
+    runDesc: 'Pilih satu mode. Pilihan langsung aktif dan terkunci untuk jadwal otomatis maupun tombol aksi. Hanya Langsung apply yang mengirim lamaran.',
     runModeLegend: 'Jenis penjalanan program',
+    runLockedBadge: 'Terkunci',
+    runUnsetBadge: 'Belum dipilih',
+    runNoModeNote: 'Pilih mode untuk mengaktifkannya. Pilihan langsung terkunci.',
+    runModeSaving: 'Mengunci mode…',
     runOnlySearchTitle: 'Hanya mencari',
     runOnlySearchDesc: 'Temukan lowongan, buka detailnya, dan nilai kecocokan. Tidak mengisi formulir, tidak mengirim.',
     runReviewTitle: 'Minta tinjauan',
@@ -87,9 +91,15 @@
     runStartSearch: 'Mulai mencari',
     runStartReview: 'Siapkan tinjauan',
     runStartApply: 'Kirim lamaran',
+    runStart: 'Jalankan program',
     runPausedNote: 'Aktifkan pelamaran dulu untuk menjalankan program.',
     runActiveNote: 'Masih ada proses berjalan. Tunggu selesai atau tekan Jeda sekarang.',
-    runReadyHint: 'Mode ini membuka Chrome dan meminta konfirmasi sebelum mulai.',
+    runReadyHint: 'Tekan tombol untuk membuka Chrome dan meminta konfirmasi.',
+    modeLockedDone: 'Mode terkunci ke {mode}. Jadwal otomatis dan tombol aksi akan memakai mode ini.',
+    modeDialogApplyTitle: 'Kunci mode Langsung apply?',
+    modeDialogApplyDesc: 'Mode langsung aktif untuk jadwal otomatis berikutnya dan tombol aksi. Lamaran nyata dapat terkirim hingga sisa kuota {remaining} hari ini. Mode tetap terkunci sampai Anda menggantinya.',
+    modeConfirmApply: 'Kunci Langsung apply',
+    modeFailed: 'Mode tidak dapat dikunci.',
     runProgressSearch: 'Sedang mencari dan menilai lowongan…',
     runProgressReview: 'Sedang menyiapkan halaman tinjauan…',
     runProgressApply: 'Sedang mengirim lamaran…',
@@ -113,6 +123,9 @@
     runDoneWithIssue: 'Proses selesai dengan catatan. Periksa laporan untuk detailnya.',
     runStopped: 'Proses dihentikan. Periksa laporan untuk melihat hasilnya.',
     runFailed: 'Proses tidak dapat dijalankan.',
+    errModeStale: 'Mode sudah berubah sejak halaman dibaca. Pilihan terbaru sudah dimuat; pilih lagi bila perlu.',
+    errModeLocked: 'Mode sedang terkunci ke pilihan lain. Ganti mode terlebih dahulu.',
+    errModeRequired: 'Belum ada mode yang dipilih. Pilih salah satu mode penjalanan terlebih dahulu.',
     guideScoreSummary: 'Pelajari cara nilai kecocokan dihitung',
     guideLimitsSummary: 'Pelajari beda batas maksimal dan target minimum',
     guideSetupSummary: 'Dibantu AI: caranya dan batas privasi',
@@ -504,6 +517,8 @@
 .jlm-run-card { overflow:hidden; border-color:color-mix(in srgb,var(--dsw-alias-state-business-primary) 32%,var(--dsw-alias-border-l2)); background:linear-gradient(140deg, color-mix(in srgb,var(--dsw-alias-state-business-primary) 9%, var(--dsw-alias-card-fill)) 0%, var(--dsw-alias-card-fill) 62%); }
 .jlm-run-card .jlm-card-head { margin-bottom:0; }
 .jlm-run-copy { max-width:68ch; }
+.jlm-lock-badge { display:inline-flex; align-items:center; gap:6px; flex:none; padding:4px 9px; border:1px solid color-mix(in srgb,var(--dsw-alias-state-business-primary) 35%,var(--dsw-alias-border-l2)); border-radius:999px; background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 9%,var(--dsw-alias-card-fill)); color:var(--dsw-alias-state-business-primary); font-size:11px; line-height:16px; font-weight:600; white-space:nowrap; }
+.jlm-lock-badge--unset { border-color:var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-secondary); }
 .jlm-mode-set { min-width:0; margin:16px 0 0; padding:0; border:0; }
 .jlm-mode-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
 .jlm-mode-option { position:relative; display:flex; align-items:flex-start; gap:11px; min-width:0; min-height:112px; padding:14px; border:1px solid var(--dsw-alias-border-l2); border-radius:13px; background:var(--dsw-alias-bg-layer-1); cursor:pointer; transition:border-color .15s ease, background-color .15s ease, box-shadow .15s ease; }
@@ -595,6 +610,10 @@
       ['path', { d: 'm21 3-7.5 18-3.8-7.7L2 9.5 21 3Z' }],
       ['path', { d: 'M10 13.5 21 3' }],
     ],
+    lock: [
+      ['rect', { x: 5, y: 10, width: 14, height: 10, rx: 2 }],
+      ['path', { d: 'M8 10V7a4 4 0 0 1 8 0v3' }],
+    ],
   }
 
   function Glyph({ name, size = 16, strokeWidth = 1.8 }) {
@@ -673,6 +692,9 @@
       case 'RUN_IN_PROGRESS': return t('errRunInProgress')
       case 'PLUGIN_PAUSED': return t('errPluginPaused')
       case 'QUOTA_FULL': return t('errQuotaFull')
+      case 'MODE_STALE': return t('errModeStale')
+      case 'MODE_LOCKED': return t('errModeLocked')
+      case 'MODE_REQUIRED': return t('errModeRequired')
       case 'POLICY_CEILING': return fill(t('errPolicyCeiling'), { policy })
       case 'SETTINGS_INVALID': return t('errSettingsInvalid')
       case 'SETTINGS_STALE': return t('settingsStale')
@@ -1084,27 +1106,35 @@
         dialog.installed ? React.createElement('p', { className: 'jlm-dialog-note' }, fill(t('scheduleConfirmUpdate'), { before: dialog.before?.time || '—', after: dialog.time })) : React.createElement('p', { className: 'jlm-dialog-note' }, `${t('scheduleTimeLabel')}: ${dialog.time} WIB`)) : null)
   }
 
-  function RunChooser({ t, status, runBusy, onRun }) {
+  function RunChooser({ t, status, modeBusy, runBusy, onSelectMode, onRun }) {
     const h = React.createElement
-    const [choice, setChoice] = React.useState('search')
+    const runMode = status?.plugin?.runMode
+    const currentMode = runMode?.mode ?? null
+    const locked = Boolean(runMode?.locked && currentMode)
     const paused = Boolean(status?.plugin?.state?.paused)
     const active = status?.plugin?.activeRun
     const remaining = Math.max(0, status?.effectiveQuota?.remaining ?? 0)
     const modes = [
-      { key: 'search', title: t('runOnlySearchTitle'), desc: t('runOnlySearchDesc'), icon: 'search' },
-      { key: 'review', title: t('runReviewTitle'), desc: t('runReviewDesc'), icon: 'eye' },
-      { key: 'apply', title: t('runApplyTitle'), desc: fill(t('runApplyDesc'), { remaining: formatNumber(remaining) }), icon: 'send' },
+      { key: 'search', apiMode: 'preview', title: t('runOnlySearchTitle'), desc: t('runOnlySearchDesc'), icon: 'search' },
+      { key: 'review', apiMode: 'dry_run', title: t('runReviewTitle'), desc: t('runReviewDesc'), icon: 'eye' },
+      { key: 'apply', apiMode: 'apply', title: t('runApplyTitle'), desc: fill(t('runApplyDesc'), { remaining: formatNumber(remaining) }), icon: 'send' },
     ]
-    const startLabel = choice === 'search' ? t('runStartSearch') : choice === 'review' ? t('runStartReview') : t('runStartApply')
+    const current = modes.find(item => item.apiMode === currentMode) ?? null
+    const choice = current?.key ?? null
+    const startLabel = choice === 'search' ? t('runStartSearch') : choice === 'review' ? t('runStartReview') : choice === 'apply' ? t('runStartApply') : t('runStart')
     const progress = runBusy === 'search' ? t('runProgressSearch') : runBusy === 'review' ? t('runProgressReview') : runBusy === 'apply' ? t('runProgressApply') : ''
     const applyBlocked = choice === 'apply' && remaining <= 0
-    const disabled = paused || Boolean(active) || Boolean(runBusy) || applyBlocked
-    const hint = paused ? t('runPausedNote') : active || runBusy ? t('runActiveNote') : applyBlocked ? t('quotaRemainingZero') : t('runReadyHint')
+    const canSelect = !modeBusy && !runBusy && !active
+    const disabled = !locked || paused || Boolean(active) || Boolean(runBusy) || Boolean(modeBusy) || applyBlocked
+    const hint = !locked ? t('runNoModeNote') : modeBusy ? t('runModeSaving') : paused ? t('runPausedNote') : active || runBusy ? t('runActiveNote') : applyBlocked ? t('quotaRemainingZero') : t('runReadyHint')
     return h('section', { className: 'jlm-card jlm-card--wide jlm-run-card', 'aria-labelledby': 'jlm-run-title' },
       h('div', { className: 'jlm-card-head' },
         h('div', { className: 'jlm-run-copy' },
           h('h2', { id: 'jlm-run-title', className: 'jlm-card-title' }, t('runTitle')),
-          h('p', { className: 'jlm-card-desc' }, t('runDesc')))),
+          h('p', { className: 'jlm-card-desc' }, t('runDesc'))),
+        h('span', { className: `jlm-lock-badge${locked ? '' : ' jlm-lock-badge--unset'}` },
+          locked ? h(Glyph, { name: 'lock', size: 12 }) : null,
+          locked ? t('runLockedBadge') : t('runUnsetBadge'))),
       h('fieldset', { className: 'jlm-mode-set' },
         h('legend', { className: 'jlm-sr-only' }, t('runModeLegend')),
         h('div', { className: 'jlm-mode-grid' }, modes.map(item => h('label', {
@@ -1112,7 +1142,7 @@
         },
           h('input', {
             type: 'radio', className: 'jlm-mode-radio', name: 'jlm-run-mode', value: item.key,
-            checked: choice === item.key, disabled: Boolean(runBusy), onChange: () => setChoice(item.key),
+            checked: choice === item.key, disabled: !canSelect, onChange: () => onSelectMode(item.key),
           }),
           h('span', { className: 'jlm-mode-mark', 'aria-hidden': 'true' }, h(Glyph, { name: item.icon, size: 18 })),
           h('span', { className: 'jlm-mode-copy' },
@@ -1123,13 +1153,13 @@
         ? h('div', { className: 'jlm-run-progress', role: 'status' }, h(Spinner), h('div', null, h('strong', null, progress), t('runProgressHint')))
         : h('div', { className: 'jlm-run-actions' },
           h(Button, {
-            variant: 'primary', icon: choice === 'search' ? 'search' : choice === 'review' ? 'eye' : 'send',
-            className: 'jlm-btn--run', disabled, onClick: () => onRun(choice),
+            variant: 'primary', icon: choice === 'search' ? 'search' : choice === 'review' ? 'eye' : choice === 'apply' ? 'send' : 'play',
+            className: 'jlm-btn--run', disabled, onClick: onRun,
           }, startLabel),
           h('p', { className: 'jlm-run-hint' }, hint)))
   }
 
-  function OverviewTab({ t, status, busy, runBusy, onReviewActivation, onPause, onRun, onViewReports, onScheduleChanged, onLogin }) {
+  function OverviewTab({ t, status, busy, runBusy, modeBusy, onReviewActivation, onPause, onSelectMode, onRun, onViewReports, onScheduleChanged, onLogin }) {
     const { plugin, engine, effectiveQuota, policy, ui } = status
     const paused = plugin.state.paused
     const active = plugin.activeRun
@@ -1177,7 +1207,7 @@
           React.createElement(Alert, { kind: 'warn', title: fill(t('activeRun'), { mode: modeLabel(active.mode, t) }) },
             React.createElement('span', null, paused ? t('stopping') : t('activeRunDesc')))) : null),
 
-      React.createElement(RunChooser, { t, status, runBusy, onRun }),
+      React.createElement(RunChooser, { t, status, modeBusy, runBusy, onSelectMode, onRun }),
 
       React.createElement('section', { className: 'jlm-card' },
         React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('todayQuota')), React.createElement('span', { className: 'jlm-report-date' }, engine.quota.date)),
@@ -1407,6 +1437,7 @@
     const [formError, setFormError] = React.useState(null)
     const [busy, setBusy] = React.useState(null)
     const [runBusy, setRunBusy] = React.useState(null)
+    const [modeBusy, setModeBusy] = React.useState(null)
     const [dialog, setDialog] = React.useState(null)
     const [tab, setTab] = React.useState('overview')
     const mounted = React.useRef(true)
@@ -1555,9 +1586,40 @@
       }
     }
 
-    function requestRun(choice) {
-      if (busy || runBusy || status?.plugin?.activeRun) return
+    function requestModeChange(choice) {
+      if (busy || modeBusy || runBusy || status?.plugin?.activeRun) return
       const mode = choice === 'search' ? 'preview' : choice === 'review' ? 'dry_run' : 'apply'
+      if (mode === status?.plugin?.runMode?.mode) return
+      setActionError(null); setNotice(null); setFormError(null)
+      if (mode === 'apply') setDialog({ kind: 'mode', choice, mode })
+      else performModeChange(choice, mode)
+    }
+
+    async function performModeChange(choice, mode) {
+      if (modeBusy) return
+      setDialog(null)
+      setModeBusy(choice); setActionError(null); setNotice(null); setFormError(null)
+      try {
+        const expectedUpdatedAt = status?.plugin?.runMode?.updatedAt ?? null
+        const response = await apiRequest('/mode', { method: 'POST', body: { mode, confirm: true, expectedUpdatedAt } })
+        if (response?.runMode && mounted.current) {
+          setStatus(previous => previous ? { ...previous, plugin: { ...previous.plugin, runMode: response.runMode } } : previous)
+        }
+        setNotice({ kind: 'success', message: fill(t('modeLockedDone'), { mode: modeLabel(mode, t) }) })
+        refreshStatus()
+      } catch (error) {
+        setActionError({ context: 'mode', message: translateError(error, t, status?.policy?.maxPerDay ?? 5) })
+        refreshStatus()
+      } finally {
+        if (mounted.current) setModeBusy(null)
+      }
+    }
+
+    function requestRun() {
+      if (busy || runBusy || modeBusy || status?.plugin?.activeRun) return
+      const mode = status?.plugin?.runMode?.mode
+      if (!mode) return
+      const choice = mode === 'preview' ? 'search' : mode === 'dry_run' ? 'review' : 'apply'
       setActionError(null); setNotice(null); setFormError(null)
       setDialog({ kind: 'run', choice, mode })
     }
@@ -1601,9 +1663,10 @@
     }
 
     function confirmDialog() {
-      if (!dialog || busy) return
+      if (!dialog || busy || modeBusy) return
       if (dialog.kind === 'resume') performControl('resume', true)
       else if (dialog.kind === 'run') performRun(dialog.choice, dialog.mode)
+      else if (dialog.kind === 'mode') performModeChange(dialog.choice, dialog.mode)
       else if (dialog.kind === 'settings') saveSettings(dialog.patch, dialog.revision)
     }
 
@@ -1636,6 +1699,9 @@
           ? { title: t('runDialogReviewTitle'), description: t('runDialogReviewDesc'), confirm: t('runConfirmReview'), busy: t('runBusyReview') }
           : { title: t('runDialogApplyTitle'), description: fill(t('runDialogApplyDesc'), { remaining: formatNumber(runRemaining) }), confirm: t('runConfirmApply'), busy: t('runBusyApply') }
       : null
+    const modeDialogCopy = dialog?.kind === 'mode'
+      ? { title: t('modeDialogApplyTitle'), description: fill(t('modeDialogApplyDesc'), { remaining: formatNumber(runRemaining) }), confirm: t('modeConfirmApply') }
+      : null
 
     let content = null
     if (!loading && !status && loadError) content = React.createElement('section', { className: 'jlm-card jlm-empty-state', role: 'alert' },
@@ -1643,9 +1709,10 @@
       React.createElement('p', null, loadError), React.createElement(Button, { variant: 'secondary', icon: 'refresh', onClick: loadInitial }, t('retry')))
     if (status) {
       if (tab === 'overview') content = React.createElement(OverviewTab, {
-        t, status, busy, runBusy,
+        t, status, busy, runBusy, modeBusy,
         onReviewActivation: () => setDialog({ kind: 'resume' }),
         onPause: () => performControl('pause', false),
+        onSelectMode: requestModeChange,
         onRun: requestRun,
         onViewReports: () => switchTab('reports'),
         onScheduleChanged: refreshStatus,
@@ -1733,7 +1800,7 @@
             React.createElement(Button, { variant: 'ghost', className: 'jlm-btn--icon', icon: 'refresh', 'aria-label': t('refresh'), title: t('refresh'), busy: refreshing, disabled: Boolean(busy) || loading, onClick: refreshStatus }))),
 
         notice ? React.createElement(Alert, { kind: notice.kind, alertRef: noticeRef }, notice.message) : null,
-        actionError ? React.createElement(Alert, { kind: 'error', title: actionError.context === 'run' ? t('runFailed') : t('controlFailed'), alertRef: actionErrorRef }, actionError.message) : null,
+        actionError ? React.createElement(Alert, { kind: 'error', title: actionError.context === 'run' ? t('runFailed') : actionError.context === 'mode' ? t('modeFailed') : t('controlFailed'), alertRef: actionErrorRef }, actionError.message) : null,
         loadError && status ? React.createElement(Alert, { kind: 'warn' }, loadError) : null,
 
         status ? React.createElement('div', { className: 'jlm-tabs', role: 'tablist', 'aria-label': t('sections') }, tabs.map(([id, label]) => React.createElement('button', {
@@ -1748,11 +1815,11 @@
           React.createElement('span', null, `Ruang Kendali · ${plugin?.version ?? ''}`)) : null,
 
         dialog ? React.createElement(Modal, {
-          t, title: dialog.kind === 'resume' ? t('resumeTitle') : dialog.kind === 'run' ? runDialogCopy.title : t('changesTitle'),
-          description: dialog.kind === 'resume' ? t('resumeDesc') : dialog.kind === 'run' ? runDialogCopy.description : t('changesDesc'),
+          t, title: dialog.kind === 'resume' ? t('resumeTitle') : dialog.kind === 'run' ? runDialogCopy.title : dialog.kind === 'mode' ? modeDialogCopy.title : t('changesTitle'),
+          description: dialog.kind === 'resume' ? t('resumeDesc') : dialog.kind === 'run' ? runDialogCopy.description : dialog.kind === 'mode' ? modeDialogCopy.description : t('changesDesc'),
           onClose: () => { if (!busy) setDialog(null) }, onConfirm: confirmDialog,
-          confirmLabel: dialog.kind === 'resume' ? t('activate') : dialog.kind === 'run' ? runDialogCopy.confirm : t('saveChanges'),
-          busy: dialog.kind === 'run' ? false : (busy === 'resume' || busy === 'applySettings'), busyLabel: dialog.kind === 'resume' ? t('activating') : dialog.kind === 'run' ? runDialogCopy.busy : t('saving'),
+          confirmLabel: dialog.kind === 'resume' ? t('activate') : dialog.kind === 'run' ? runDialogCopy.confirm : dialog.kind === 'mode' ? modeDialogCopy.confirm : t('saveChanges'),
+          busy: dialog.kind === 'run' || dialog.kind === 'mode' ? false : (busy === 'resume' || busy === 'applySettings'), busyLabel: dialog.kind === 'resume' ? t('activating') : dialog.kind === 'run' ? runDialogCopy.busy : t('saving'),
         }, dialog.kind === 'settings' ? React.createElement(React.Fragment, null,
           React.createElement('div', { className: 'jlm-dialog-changes' }, dialog.plan.changes.map(change => React.createElement('div', { className: 'jlm-change', key: change.field },
             React.createElement('p', { className: 'jlm-change-name' }, fieldName(change.field, t)),

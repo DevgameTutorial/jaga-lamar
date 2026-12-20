@@ -21,6 +21,12 @@ export const PLUGIN_NAME = 'JagaLamar'
 export const PLUGIN_VERSION = '1.1.0'
 export const SKILL_ID = 'job-hunting-agent'
 export const SKILL_DISPLAY_NAME = 'Job-Hunting-Agent'
+export const RUN_MODES = ['preview', 'dry_run', 'apply']
+export const RUN_MODE_LABELS = {
+  preview: 'Hanya mencari',
+  dry_run: 'Minta tinjauan',
+  apply: 'Langsung apply',
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const PLUGIN_ROOT = path.resolve(HERE, '..')
@@ -274,6 +280,87 @@ function savePluginState(options, paused, reason) {
   return { ...state, source: 'state.json' }
 }
 
+function runModePath(options) {
+  return path.join(options.stateDir, 'run-mode.json')
+}
+
+function defaultRunMode() {
+  return {
+    mode: null,
+    label: null,
+    locked: false,
+    updatedAt: null,
+    reason: 'Belum ada mode yang dipilih.',
+    source: 'default',
+  }
+}
+
+export function readRunMode(options) {
+  const file = runModePath(options)
+  if (!existsSync(file)) return defaultRunMode()
+  try {
+    const data = JSON.parse(readText(file))
+    if (!RUN_MODES.includes(data?.mode)) {
+      return { ...defaultRunMode(), reason: 'Berkas mode tidak valid; belum ada mode yang dipilih.' }
+    }
+    return {
+      mode: data.mode,
+      label: RUN_MODE_LABELS[data.mode],
+      locked: true,
+      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+      reason: typeof data.reason === 'string' ? data.reason : '',
+      source: 'run-mode.json',
+    }
+  } catch (error) {
+    return { ...defaultRunMode(), reason: `Berkas mode tidak dapat dibaca (${error.message}); belum ada mode yang dipilih.` }
+  }
+}
+
+export function selectRunMode(options, args = {}) {
+  if (!RUN_MODES.includes(args.mode)) {
+    throw new JagaLamarError('INVALID_RUN_MODE', 'Gunakan mode "preview", "dry_run", atau "apply".')
+  }
+  if (args.confirm !== true) {
+    throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Mengunci mode memerlukan confirm: true dari pemilik akun.')
+  }
+  if (readRunLock(options)?.alive) {
+    throw new JagaLamarError('RUN_IN_PROGRESS', 'Mode tidak dapat diganti saat proses masih berjalan.')
+  }
+  const current = readRunMode(options)
+  if (args.expectedUpdatedAt !== undefined && args.expectedUpdatedAt !== current.updatedAt) {
+    throw new JagaLamarError('MODE_STALE', 'Mode sudah berubah sejak halaman dibaca. Muat ulang lalu pilih lagi.')
+  }
+  if (current.mode === args.mode && current.locked) {
+    return {
+      ok: true,
+      action: 'mode',
+      applied: false,
+      changed: false,
+      runMode: current,
+      note: `Mode sudah terkunci ke "${RUN_MODE_LABELS[args.mode]}".`,
+    }
+  }
+  const next = {
+    mode: args.mode,
+    locked: true,
+    updatedAt: new Date().toISOString(),
+    reason: 'Dipilih melalui Ruang Kendali atau kontrol plugin.',
+  }
+  writeJsonAtomic(runModePath(options), next)
+  return {
+    ok: true,
+    action: 'mode',
+    applied: true,
+    changed: true,
+    runMode: {
+      ...next,
+      label: RUN_MODE_LABELS[args.mode],
+      source: 'run-mode.json',
+    },
+    note: `Mode terkunci ke "${RUN_MODE_LABELS[args.mode]}". Jadwal otomatis dan tombol aksi akan memakai mode ini.`,
+  }
+}
+
 function lockPath(options) {
   return path.join(options.stateDir, 'run.lock')
 }
@@ -420,6 +507,7 @@ async function bridgeStatus(options) {
 
 export async function getStatus(options) {
   const plugin = readPluginState(options)
+  const runMode = readRunMode(options)
   const activeRun = readRunLock(options)
   const raw = await bridgeStatus(options)
   const configuredMax = raw.config.maxPerDay
@@ -435,6 +523,7 @@ export async function getStatus(options) {
       version: PLUGIN_VERSION,
       skill: { id: SKILL_ID, displayName: SKILL_DISPLAY_NAME },
       state: plugin,
+      runMode,
       activeRun: activeRun?.alive ? activeRun : null,
     },
     policy: { maxPerDay: options.policyMaxPerDay },
@@ -510,7 +599,8 @@ export async function control(options, args = {}) {
         : 'Pelamaran otomatis sudah aktif kembali. Sistem hanya berjalan melalui perintah yang Anda setujui atau jadwal DSH yang sudah diatur. Status otomasi lama dan jadwal Windows lama tidak diubah.',
     }
   }
-  throw new JagaLamarError('INVALID_CONTROL_ACTION', 'Gunakan action "pause" atau "resume".')
+  if (action === 'mode') return selectRunMode(options, args)
+  throw new JagaLamarError('INVALID_CONTROL_ACTION', 'Gunakan action "pause", "resume", atau "mode".')
 }
 
 function integerField(name, value) {
@@ -895,6 +985,15 @@ export async function runAutomation(options, args = {}, signal) {
   }
   if (args.confirm !== true) {
     throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Mode ini membuka browser atau menyentuh JobStreet. Diperlukan confirm: true setelah pemilik memahami akibatnya.')
+  }
+  if (mode !== 'login') {
+    const lockedMode = readRunMode(options)
+    if (!lockedMode.mode) {
+      throw new JagaLamarError('MODE_REQUIRED', 'Belum ada mode yang dikunci. Pilih mode di Ruang Kendali atau gunakan jagalamar_control action "mode" dengan confirm: true.', { runMode: lockedMode })
+    }
+    if (mode !== lockedMode.mode) {
+      throw new JagaLamarError('MODE_LOCKED', `Mode terkunci ke "${lockedMode.label}". Ganti mode terlebih dahulu sebelum menjalankan mode lain.`, { runMode: lockedMode, requestedMode: mode })
+    }
   }
   if (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1)) {
     throw new JagaLamarError('INVALID_LIMIT', 'limit harus bilangan bulat positif.')

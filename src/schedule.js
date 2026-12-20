@@ -7,7 +7,7 @@ import { JagaLamarError } from './core.js'
 export const SCHEDULE_TIMEZONE = 'Asia/Jakarta'
 export const SCHEDULE_DEFAULT_TIME = '05:00'
 export const SCHEDULE_TITLE = 'JagaLamar — Lamaran kerja harian terjaga'
-export const SCHEDULE_PROMPT = 'Jalankan tugas harian JagaLamar. Muat panduan job-hunting-agent lalu periksa jagalamar_status. Bila pelamaran otomatis sedang dijeda, jangan jalankan proses apa pun dan laporkan bahwa masih dijeda. Bila aktif, jalankan jagalamar_run mode apply dengan batas sisa harian yang tersedia. Patuhi kriteria, batas maksimal, serta profil dan surat yang sudah disimpan. Jangan mengubah pengaturan, jangan mengaktifkan kembali, dan jangan menjalankan pengiriman di luar izin yang sudah diberikan.'
+export const SCHEDULE_PROMPT = 'Jalankan tugas harian JagaLamar. Muat panduan job-hunting-agent lalu periksa jagalamar_status. Bila pelamaran otomatis sedang dijeda, ada proses berjalan, atau plugin.runMode.mode belum dikunci, jangan jalankan proses apa pun dan laporkan keadaannya. Bila aktif dan mode sudah terkunci, jalankan jagalamar_run dengan mode yang sama dengan plugin.runMode.mode dan confirm: true. Jangan memilih atau mengganti mode. Batasnya: preview memakai limit 10, dry_run memakai limit 3, apply tanpa limit agar memakai sisa kuota harian. Patuhi kriteria, batas maksimal, serta profil dan surat yang sudah disimpan. Jangan mengubah pengaturan, jangan mengaktifkan kembali, dan jangan menjalankan pengiriman di luar izin yang sudah diberikan.'
 
 export function normalizeScheduleTime(value) {
   if (typeof value !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.trim())) {
@@ -92,7 +92,7 @@ export async function planSchedule(provider, args = {}) {
   const kind = current ? 'update' : 'create'
   const clock = scheduleClock(current)
   const timeZone = SCHEDULE_TIMEZONE
-  const changed = !current || clock.time !== time || clock.timeZone !== SCHEDULE_TIMEZONE
+  const changed = !current || clock.time !== time || clock.timeZone !== SCHEDULE_TIMEZONE || current.prompt !== SCHEDULE_PROMPT
   const before = projectSchedule(current)
   if (before) before.time = clock.time
   return {
@@ -141,7 +141,7 @@ export async function applySchedule(provider, args = {}) {
     result = await svc.edit({
       id: plan.before.id,
       action: 'update',
-      patch: { timing: { kind: 'daily', daily: { time, time_zone: SCHEDULE_TIMEZONE } } },
+      patch: { timing: { kind: 'daily', daily: { time, time_zone: SCHEDULE_TIMEZONE } }, prompt: SCHEDULE_PROMPT },
       ...(plan.expectedUpdatedAt === null ? {} : { expectedUpdatedAt: plan.expectedUpdatedAt }),
     })
   }
@@ -155,5 +155,30 @@ export async function applySchedule(provider, args = {}) {
     time,
     timeZone: SCHEDULE_TIMEZONE,
     note: 'Jadwal harian disimpan untuk pukul ' + time + ' WIB. Mengubah jam tidak mengubah status jeda atau aktif pelamaran dan tidak mengirim lamaran.',
+  }
+}
+
+export async function ensureSchedulePrompt(provider) {
+  let current
+  try {
+    current = await findTask(provider)
+  } catch (error) {
+    return { ok: false, updated: false, installed: false, reason: error?.message ?? String(error) }
+  }
+  if (!current) return { ok: true, updated: false, installed: false }
+  if (current.prompt === SCHEDULE_PROMPT) return { ok: true, updated: false, installed: true }
+  try {
+    const svc = service(provider)
+    const result = await svc.edit({
+      id: current.id,
+      action: 'update',
+      patch: { prompt: SCHEDULE_PROMPT },
+      ...(current.updatedAt === undefined ? {} : { expectedUpdatedAt: current.updatedAt }),
+    })
+    if (result?.code === 'schedule_conflict') return { ok: false, updated: false, installed: true, code: 'schedule_conflict' }
+    if (result?.code === 'schedule_not_found') return { ok: false, updated: false, installed: true, code: 'schedule_not_found' }
+    return { ok: true, updated: true, installed: true }
+  } catch (error) {
+    return { ok: false, updated: false, installed: true, reason: error?.message ?? String(error) }
   }
 }

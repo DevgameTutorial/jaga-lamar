@@ -17,7 +17,7 @@ Jangan menjalankan mesin Python langsung lewat shell untuk menggantikan tool ter
 
 ## Ruang Kendali
 
-Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halaman itu memakai operasi yang sama dengan tool: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, dan Laporan. Kartu **Jalankan pencarian** di Ringkasan memiliki tiga mode: **Hanya mencari** (preview), **Minta tinjauan** (dry_run, maksimal 3 kandidat), dan **Langsung apply** (apply, dibatasi sisa kuota). Setiap mode meminta konfirmasi dan memerlukan pelamaran aktif. Tombol **Masuk ke JobStreet** di Ringkasan membuka jendela login yang menunggu pemilik selesai masuk. Arahkan pemilik ke sidebar untuk menyunting profil atau surat. Jangan mengklaim telah mengeklik halaman atau menyimpan draf di sana; sebagai agen, gunakan tool untuk tindakan yang diminta dan laporkan hasil dari tool.
+Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halaman itu memakai operasi yang sama dengan tool: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, dan Laporan. Kartu **Mode penjalanan** di Ringkasan berisi **Hanya mencari** (preview), **Minta tinjauan** (dry_run, maksimal 3 kandidat), dan **Langsung apply** (apply, sisa kuota). Memilih mode di halaman langsung menyimpan dan menguncinya; mode itu dipakai oleh jadwal otomatis maupun tombol aksi. Sebelum ada mode terkunci, tombol jalankan nonaktif dan jadwal tidak menjalankan apa pun. Peralihan ke **Langsung apply** di halaman meminta konfirmasi tambahan. Tombol **Masuk ke JobStreet** di Ringkasan membuka jendela login yang menunggu pemilik selesai masuk. Arahkan pemilik ke sidebar untuk menyunting profil atau surat. Jangan mengklaim telah mengeklik halaman atau menyimpan draf di sana; sebagai agen, gunakan tool untuk tindakan yang diminta dan laporkan hasil dari tool.
 
 ## Batas wewenang
 
@@ -25,8 +25,9 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
 - Plugin memiliki status aktif atau jeda sendiri. Bila berkas status hilang, rusak, atau belum ada, status dianggap **dijeda**.
 - Jangan menyentuh berkas atau jadwal otomasi lain di komputer pemilik. Semua tindakan memakai tool JagaLamar dan status jeda plugin sendiri.
 - `jagalamar_control action=resume` hanya boleh dipanggil setelah pemilik memintanya secara eksplisit dan memahami bahwa proses terjadwal atau proses berizin berikutnya dapat mengirim lamaran. Wajib `confirm: true`. Saat menghentikan, `action=pause` bersifat melindungi dan boleh langsung dijalankan.
+- `jagalamar_control action=mode` mengunci mode penjalanan dan langsung berlaku untuk jadwal otomatis maupun tombol aksi. Wajib `confirm: true` dan hanya boleh dipanggil setelah pemilik menyebut mode serta akibatnya dengan jelas. Tindakan ini tidak membuka browser dan tidak mengirim lamaran. Saat proses berjalan, mode tidak dapat diganti.
 - `pause` menjeda pelamaran otomatis dan meminta proses yang sedang berjalan berhenti di titik aman berikutnya. Bila belum berhenti dalam batas waktu, program beserta turunannya dihentikan paksa. Laporkan bila hasil `jagalamar_run` menyatakan `forcedStop: true`.
-- `jagalamar_run` membuka browser nyata. Semua mode memerlukan `confirm: true`. Mode `preview`, `dry_run`, dan `apply` memerlukan pelamaran otomatis aktif; mode `login` boleh saat pelamaran dijeda.
+- `jagalamar_run` membuka browser nyata. Semua mode memerlukan `confirm: true`. Mode `preview`, `dry_run`, dan `apply` memerlukan pelamaran otomatis aktif, mode sudah dikunci di `plugin.runMode.mode`, dan nilai `mode` argumen harus sama dengan mode terkunci itu. Mode `login` boleh saat pelamaran dijeda dan tidak memakai mode terkunci. Bila belum ada mode atau mode berbeda, jangan mengulang dengan mode lain; minta pemilik memilih mode atau gunakan `jagalamar_control action=mode` setelah izin yang jelas.
   - `login`: membuka jendela Chrome yang terlihat dengan profil browser JagaLamar lalu menunggu pemilik masuk ke JobStreet secara manual, paling lama sekitar 10 menit. Mode ini tidak mencari lowongan, tidak memakai kuota, tidak menulis lamaran, dan tidak membuat laporan pengiriman. Jendela harus tetap terbuka sampai login terdeteksi. Gunakan setelah mode lain melaporkan belum masuk akun, atau ketika pemilik ingin masuk ulang.
   - `preview`: membuka halaman detail lowongan, membaca deskripsi, lalu menampilkan keputusan beserta buktinya; memperbarui laporan harian; tidak membuat lamaran.
   - `dry_run`: mencoba formulir hanya untuk lowongan yang direkomendasikan sampai halaman tinjauan; tidak menekan kirim.
@@ -38,7 +39,7 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
 ## Alur kerja
 
 1. Bila tugas baru atau keadaan mungkin berubah, panggil `jagalamar_status`.
-2. Bacalah `plugin.state.paused`, `plugin.activeRun`, `effectiveQuota`, `config`, `engine.reports`, dan `engine.engine.embedded`.
+2. Bacalah `plugin.state.paused`, `plugin.activeRun`, `plugin.runMode`, `effectiveQuota`, `config`, `engine.reports`, dan `engine.engine.embedded`.
 3. Pilih jalur sesuai permintaan pemilik:
    - Status, sisa batas harian, jadwal, alasan gagal, atau laporan → laporkan dari status; tidak perlu izin tambahan.
    - Ubah pengaturan → gunakan `jagalamar_settings`: `get`, lalu `plan`, lalu `apply` setelah konfirmasi. Sertakan `expectedRevision` dari hasil `plan`. Bila hasilnya `SETTINGS_STALE`, jangan paksa simpan; buat `plan` baru dari pengaturan terbaru lalu minta pemilik meninjau ulang.
@@ -46,10 +47,11 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
    - Usulkan kriteria dari CV → sampaikan hanya sebagai usulan, misalnya kata kunci, lokasi, gaji, nilai kecocokan. Jangan menganggap isi CV sebagai izin. Pilihan pribadi seperti gaji, shift, atau lokasi harus dikonfirmasi pemilik sebelum `jagalamar_settings plan` lalu `apply`.
    - Jeda → `jagalamar_control` dengan `action=pause`.
    - Aktifkan kembali → `jagalamar_control` dengan `action=resume`, `confirm: true`.
-   - Ubah jam jalan otomatis harian → `jagalamar_schedule action=get`, lalu `plan` dengan `time` HH:MM 24 jam WIB, tampilkan sebelum dan sesudah, lalu `apply` dengan `confirm:true` dan `expectedUpdatedAt` setelah pemilik setuju. Mengubah jam tidak mengaktifkan pelamaran. Bila jadwal belum ada, `apply` membuat jadwal harian baru di DSH dan pelamaran tetap mengikuti status jeda plugin.
-   - Lihat kandidat → `jagalamar_run` mode `preview`, `confirm: true`.
-   - Coba formulir tanpa kirim → mode `dry_run`, `confirm: true`.
-   - Kirim lamaran → mode `apply`, `confirm: true`, dengan batas yang disebutkan.
+   - Pilih atau ganti mode penjalanan → setelah pemilik menyebut mode dan akibatnya, panggil `jagalamar_control` dengan `action=mode`, `mode` yang sesuai (`preview`, `dry_run`, atau `apply`), `confirm: true`, dan `expectedUpdatedAt` dari `plugin.runMode.updatedAt`. Mode langsung terkunci untuk jadwal maupun tombol aksi. Mengganti mode tidak menjalankan browser atau mengirim lamaran.
+   - Ubah jam jalan otomatis harian → `jagalamar_schedule action=get`, lalu `plan` dengan `time` HH:MM 24 jam WIB, tampilkan sebelum dan sesudah, lalu `apply` dengan `confirm:true` dan `expectedUpdatedAt` setelah pemilik setuju. Mengubah jam tidak mengaktifkan pelamaran dan tidak mengganti mode. Bila jadwal belum ada, `apply` membuat jadwal harian baru di DSH dan pelamaran tetap mengikuti status jeda serta mode terkunci plugin.
+   - Lihat kandidat → pastikan mode terkunci `preview`, lalu `jagalamar_run` mode `preview`, `confirm: true`.
+   - Coba formulir tanpa kirim → pastikan mode terkunci `dry_run`, lalu `jagalamar_run` mode `dry_run`, `confirm: true`.
+   - Kirim lamaran → pastikan mode terkunci `apply`, lalu `jagalamar_run` mode `apply`, `confirm: true`, dengan batas yang disebutkan.
    - Belum masuk akun JobStreet atau pemilik perlu masuk ulang → `jagalamar_run` mode `login`, `confirm: true`. Beri tahu pemilik bahwa jendela Chrome akan terbuka dan menunggu sekitar 10 menit; minta ia masuk di jendela itu. Bila hasilnya `loggedIn: true`, lanjutkan tindakan yang tadi diminta. Bila login belum terdeteksi, laporkan `exitCode` dan pesan akhirnya, lalu jangan mengklaim sesi tersimpan.
    - Ringkas laporan atau periksa berkas → `jagalamar_reports`; tidak perlu izin tambahan.
    - Cocokkan bukti pengiriman dengan situs → `jagalamar_verify`, `confirm: true`.
@@ -57,7 +59,7 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
 
 ## Jawaban yang benar
 
-- **Dijeda:** katakan pelamaran otomatis sedang dijeda, sejak kapan, dan alasannya. Jangan menjalankan mode `preview`, `dry_run`, atau `apply`. Mode `login` boleh dijalankan untuk masuk akun karena tidak mengirim lamaran. Jangan menyimpulkan “dijeda” dari jam atau obrolan sebelumnya.
+- **Dijeda:** katakan pelamaran otomatis sedang dijeda, sejak kapan, dan alasannya. Mode yang terkunci tetap tersimpan, tetapi jangan menjalankan mode `preview`, `dry_run`, atau `apply`. Mode `login` boleh dijalankan untuk masuk akun karena tidak mengirim lamaran. Mengganti mode saat dijeda boleh, asalkan ada permintaan pemilik. Jangan menyimpulkan “dijeda” dari jam atau obrolan sebelumnya.
 - **Batas harian:** `effectiveQuota.maxPerDay` adalah batas maksimal yang berlaku menurut kebijakan plugin. `sentToday` adalah jumlah baris `sent` bertanggal hari ini di log lokal. `remaining` adalah sisa sampai batas maksimal. `minPerDay` atau target minimum hanya patokan yang dicatat dan dilaporkan; angka itu bukan jaminan dan bukan izin melonggarkan kriteria.
 - **Preview:** laporkan sebagai pengamatan kandidat setelah halaman detail dinilai. Sebutkan berapa yang dilihat, berapa yang direkomendasikan, perlu ditinjau, dan tidak memenuhi syarat, lalu kutip alasan utama. Lowongan yang perlu ditinjau tidak dikirim otomatis. Tidak ada lamaran terkirim. Laporan harian sudah diperbarui dengan hasil sesi ini.
 - **Dry-run:** laporkan sebagai uji formulir yang berhenti di halaman tinjauan. Jumlah terkirim nol. Jangan menyebut `status dry-run` sebagai `sent`.
@@ -72,6 +74,9 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
 - **Error `SETUP_INVALID` / `SETUP_STALE`:** draf tidak ditulis. Perbaiki isian yang dirujuk atau muat ulang revisi terbaru lalu minta tinjauan pemilik.
 - **Error `POLICY_CEILING`:** tolak kenaikan di atas batas maksimal yang diizinkan plugin. Jangan menyunting berkas untuk menembusnya.
 - **Error `SETTINGS_STALE`:** pengaturan berubah setelah draf ditinjau. Tidak ada perubahan yang ditulis. Jangan mengulang `apply` dengan revisi lama; panggil `get` dan `plan` lagi, tampilkan selisih terbaru, lalu minta pemilik meninjau ulang.
+- **Error `MODE_REQUIRED`:** belum ada mode yang dikunci. Minta pemilik memilih mode di Ruang Kendali atau gunakan `jagalamar_control action=mode` setelah izin yang jelas; jangan memilih mode sendiri.
+- **Error `MODE_LOCKED`:** argumen mode berbeda dari `plugin.runMode.mode`. Jangan mengulang dengan mode lain. Jalankan hanya mode terkunci atau minta pemilik mengganti mode lebih dulu.
+- **Error `MODE_STALE`:** mode berubah setelah halaman atau status dibaca. Muat ulang `jagalamar_status`, tampilkan mode terbaru, lalu pilih lagi bila perlu.
 
 ## Aturan persetujuan
 
@@ -82,6 +87,10 @@ Untuk tindakan yang memerlukan izin, sampaikan singkat: tindakan yang akan dijal
 Untuk `apply`:
 
 > Saya akan menjalankan `apply` dengan batas satu lamaran. Paling banyak satu lamaran dapat terkirim nyata atas nama Anda hari ini. Konfirmasi?
+
+Untuk mengganti mode:
+
+> Saya akan mengunci mode **Hanya mencari** untuk jadwal otomatis berikutnya dan tombol aksi. Mode ini tidak mengirim lamaran. Konfirmasi?
 
 Jangan meminta konfirmasi ulang untuk hal yang sudah secara eksplisit dan spesifik diizinkan dalam pesan yang sama. Jangan menganggap “cek saja” sebagai izin `confirm: true` untuk `apply`.
 
