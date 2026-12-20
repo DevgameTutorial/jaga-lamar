@@ -2,7 +2,7 @@
 
 Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapkan, penomoran mengikuti versi rilis.
 
-## Belum dirilis · paket tetap 1.1.0
+## 1.1.0 · 2026-12-20
 
 Laporan kini menjelaskan proses seleksi dan hasil akhir. Aturan bukti juga dilonggarkan secara terukur agar lowongan yang relevan tidak habis karena satu frasa persis. Mode penjalanan menjadi pilihan terkunci yang dipakai bersama oleh jadwal dan tombol aksi.
 
@@ -27,11 +27,11 @@ Laporan kini menjelaskan proses seleksi dan hasil akhir. Aturan bukti juga dilon
 - Tampilan Ruang Kendali dirapikan: navigasi tab berbentuk pil, kartu lebih lapang, aksi utama ditempatkan di atas, dan panduan panjang dilipat di balik baris ringkas. Petunjuk singkat tetap tampil di setiap isian.
 - Route `POST /jagalamar/api/mode` ditambahkan untuk pemilih mode di halaman; peralihan ke **Langsung apply** meminta konfirmasi tambahan. Route `POST /jagalamar/api/run` mewajibkan mode yang sama dengan mode terkunci, konfirmasi, dan pelamaran aktif; `preview` memakai batas 10, `dry_run` 3, dan `apply` sisa kuota. Prompt jadwal harian membaca mode terkunci dari `jagalamar_status`, bukan selalu memanggil `apply`.
 
-## 1.1.0 · 2026-12-20
+### Penilaian lowongan berbasis detail
 
 Seleksi lowongan kini memakai bukti dari halaman detail. Kartu hasil pencarian hanya menentukan urutan yang dibuka; keputusan akhir diambil setelah deskripsi lowongan dibaca.
 
-### Ditambahkan
+#### Ditambahkan
 
 - Modul `job_detail.py` membaca halaman detail dengan kontrak yang sama untuk preview, dry-run, apply, dan cache laporan: deskripsi penuh, gaji, lokasi, tipe kerja, klasifikasi, pertanyaan, tanggal, dan penanda lowongan tidak tersedia.
 - Modul murni `job_eval.py` menilai lowongan setelah detail terbaca. Bukti relevansi berasal dari deskripsi, judul, kategori, dan keterampilan profil yang disetujui; judul saja tidak cukup. Hasilnya membawa `recommended`, `review`, atau `rejected` beserta kutipan.
@@ -42,7 +42,7 @@ Seleksi lowongan kini memakai bukti dari halaman detail. Kartu hasil pencarian h
 - Lokasi kartu tingkat kota dapat membuka pemeriksaan detail melalui peta wilayah induk. Bila detail tetap tidak menyebut kecamatan yang diterima, lowongan masuk **Perlu ditinjau** alih-alih lolos otomatis.
 - Judul dan perusahaan dari halaman detail diperiksa ulang terhadap riwayat lamaran. Setelah pengiriman berhasil, perusahaan itu diblokir untuk sisa proses yang sama.
 
-### Diubah
+#### Diubah
 
 - Skor 0–10 sekarang dihitung dari bukti halaman detail: deskripsi lebih kuat daripada judul, ditambah kategori, keterampilan profil, dan gaji. `minScore` 0 mematikan ambang angka, tetapi syarat cukup bukti tetap berlaku.
 - Kandidat tidak lagi dibuang oleh `minScore` kartu sebelum halaman detail dibuka. Kartu hanya diurutkan dan dibatasi sebagai antrean pemeriksaan.
@@ -50,7 +50,7 @@ Seleksi lowongan kini memakai bukti dari halaman detail. Kartu hasil pencarian h
 - Rentang dengan satuan campuran seperti `Rp 5.000.000 - Rp 7 juta` kini memakai batas bawah, bukan satuan dari angka kedua.
 - Teks Ruang Kendali, tool `jagalamar_settings`/`jagalamar_run`, panduan Job-Hunting-Agent, dan README menjelaskan penilaian berbasis deskripsi.
 
-### Diperbaiki
+#### Diperbaiki
 
 - **Login manual JobStreet punya waktu yang cukup.** `jagalamar_run` mode `login` dan tombol **Masuk ke JobStreet** di Ringkasan membuka jendela Chrome yang terlihat (tanpa `--start-minimized`) lalu menunggu sampai halaman profil terdeteksi, paling lama 10 menit. Mode ini boleh dijalankan saat pelamaran dijeda, tidak memakai kuota, tidak menulis lamaran, dan menutup jendela setelah berhasil atau waktu habis. Sebelumnya jendela hanya diperiksa sekali setelah 4 detik lalu ditutup sehingga pengguna tidak sempat masuk.
 - Kegagalan login pada mode `preview`, `dry_run`, dan `apply` kini memberi pesan singkat yang mengarah ke mode login, tanpa menulis alamat OAuth lengkap ke laporan.
