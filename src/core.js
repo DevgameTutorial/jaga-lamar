@@ -18,7 +18,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const PLUGIN_NAME = 'JagaLamar'
-export const PLUGIN_VERSION = '1.1.0'
+export const PLUGIN_VERSION = '1.2.0'
 export const SKILL_ID = 'job-hunting-agent'
 export const SKILL_DISPLAY_NAME = 'Job-Hunting-Agent'
 
@@ -953,7 +953,11 @@ export async function runAutomation(options, args = {}, signal) {
         cwd: engineDir,
         timeoutMs: options.runTimeoutMs,
         signal,
-        env: embedded ? engineEnvironment(options) : undefined,
+        env: embedded ? {
+          ...engineEnvironment(options),
+          JAGALAMAR_RUN_ID: runId,
+          JAGALAMAR_RUN_MODE: mode,
+        } : undefined,
         onSpawn: child => {
           lock.childPid = child.pid ?? null
           active.child = child
@@ -1020,7 +1024,7 @@ export async function runAutomation(options, args = {}, signal) {
 }
 
 const REPORT_TYPES = { '.md': 'summary', '.xlsx': 'excel', '.docx': 'word' }
-const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2})\.md$|^laporan-lamaran-(\d{4}-\d{2}-\d{2})(?:-[a-z0-9-]+)?\.(xlsx|docx)$/
+const REPORT_PATTERN = /^(\d{4}-\d{2}-\d{2})\.md$|^laporan-lamaran-(?:sd-)?(\d{4}-\d{2}-\d{2})(?:-[a-z0-9-]+)?\.(md|xlsx|docx)$/
 
 function listReportFiles(engineDir) {
   const folder = path.join(engineDir, 'reports')
@@ -1078,7 +1082,8 @@ export async function reports(options, args = {}) {
       throw new JagaLamarError('REPORT_NOT_FOUND', date ? `Ringkasan Markdown untuk ${date} tidak ditemukan.` : 'Belum ada ringkasan Markdown di folder reports.')
     }
     const chosen = candidates[0]
-    const maxChars = Math.max(1000, Math.min(options.maxOutputChars, args.maxChars ?? options.maxOutputChars))
+    const requested = Number.isInteger(args.maxChars) ? args.maxChars : options.maxOutputChars
+    const maxChars = Math.max(1000, Math.min(250000, requested))
     const full = readText(path.join(engineDir, 'reports', chosen.name)).replace(/\r\n/g, '\n')
     return {
       ok: true,
@@ -1087,7 +1092,7 @@ export async function reports(options, args = {}) {
       text: full.slice(0, maxChars),
       truncated: full.length > maxChars,
       totalChars: full.length,
-      note: 'Ringkasan Markdown dapat memuat 0 lamaran terkirim. Bedakan nol laporan dari nol lamaran.',
+      note: 'Laporan Markdown memuat ringkasan sesi terakhir, alasan seleksi, dan detail lamaran terkirim. Laporan dapat memuat 0 lamaran terkirim; bedakan nol laporan dari nol lamaran. Nilai maxChars dapat dinaikkan sampai 250000.',
     }
   }
   throw new JagaLamarError('INVALID_REPORTS_ACTION', 'Gunakan action "list" atau "read_markdown".')

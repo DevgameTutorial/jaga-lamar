@@ -2,6 +2,25 @@
 
 Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapkan, penomoran mengikuti versi rilis.
 
+## 1.2.0 · 2026-12-20
+
+Laporan kini menjelaskan proses seleksi dan hasil akhir, bukan hanya daftar lamaran terkirim.
+
+### Ditambahkan
+
+- Setiap sesi preview, dry-run, atau apply menulis catatan terstruktur `runs/<run_id>.json`: mode, waktu, kriteria yang dipakai, jumlah kartu dibaca, kartu unik, kartu dilewati beserta alasannya, halaman detail diperiksa, keputusan, alasan, dan status tiap kandidat.
+- Laporan Markdown harian `reports/YYYY-MM-DD.md` kini diperbarui setelah setiap sesi. Isinya mencakup ringkasan jumlah lowongan yang dilihat, halaman detail yang diperiksa, kandidat yang direkomendasikan, perlu ditinjau, dan tidak memenuhi syarat; kriteria yang aktif; alasan lowongan dilewati; serta daftar kandidat dengan alasan dan kutipan bukti.
+- Laporan Excel dan Word dibuat juga ketika belum ada lamaran terkirim, agar hasil preview dapat dipakai menyesuaikan kriteria. Workbook mendapat sheet **Ringkasan**, **Hasil Evaluasi** (semua kandidat yang dinilai), dan **Aktivitas Sesi**; panduan skor di dalamnya diperbarui.
+- Bagian **Lowongan yang berhasil dilamar** di Markdown, Excel, dan Word memuat judul, perusahaan, lokasi, gaji, tipe pekerjaan, klasifikasi, pengaturan kerja, tanggal/varian lamaran, alasan seleksi, pertanyaan perusahaan, jawaban bot, profil perusahaan, tautan, dan deskripsi lengkap.
+- `jagalamar_reports` dan Ruang Kendali dapat membaca laporan Markdown lebih panjang (UI meminta 60.000 karakter; batas tool 250.000) sehingga detail tidak langsung terpotong.
+- Riwayat sesi diperluas: batch pencarian menghitung kartu unik, duplikat, kartu yang antre melewati batas, dan setiap kandidat yang dinilai.
+
+### Diubah
+
+- `jagalamar_run` meneruskan ID sesi ke mesin melalui environment, sehingga `runs/<run_id>.json` berpasangan dengan log `runs/<run_id>.log`.
+- Pesan `preview` dan laporan menegaskan bahwa kandidat yang belum masuk antrean tidak diklaim telah diperiksa.
+- Deskripsi UI Laporan menjelaskan bahwa laporan memuat jumlah yang dilihat, alasan keputusan, dan detail lamaran terkirim.
+
 ## 1.1.0 · 2026-12-20
 
 Seleksi lowongan kini memakai bukti dari halaman detail. Kartu hasil pencarian hanya menentukan urutan yang dibuka; keputusan akhir diambil setelah deskripsi lowongan dibaca.

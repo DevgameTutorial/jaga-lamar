@@ -366,7 +366,7 @@ test('reports list and read only recognizable local artifacts', async () => {
   try {
     const folder = path.join(env.engineDir, 'reports')
     mkdirSync(folder, { recursive: true })
-    writeFileSync(path.join(folder, '2026-12-18.md'), '# Ringkasan\nTerkirim: 3 lamaran.\n', 'utf8')
+    writeFileSync(path.join(folder, '2026-12-18.md'), '# Ringkasan\nTerkirim: 3 lamaran.\n' + 'x'.repeat(15000), 'utf8')
     writeFileSync(path.join(folder, 'laporan-lamaran-2026-12-18.xlsx'), 'fake xlsx', 'utf8')
     writeFileSync(path.join(folder, 'laporan-lamaran-2026-12-18.docx'), 'fake docx', 'utf8')
     writeFileSync(path.join(folder, 'ignore-me.txt'), 'private', 'utf8')
@@ -381,6 +381,10 @@ test('reports list and read only recognizable local artifacts', async () => {
     assert.equal(md.ok, true)
     assert.equal(md.report.name, '2026-12-18.md')
     assert.match(md.text, /Terkirim: 3 lamaran/)
+    assert.equal(md.truncated, true)
+    const large = await reports(env.options, { action: 'read_markdown', maxChars: 60000 })
+    assert.equal(large.truncated, false)
+    assert.ok(large.text.length > 15000)
     await expectCode(reports(env.options, { action: 'read_markdown', date: '2026-12-17' }), 'REPORT_NOT_FOUND')
   } finally {
     cleanup(env)
@@ -407,13 +411,30 @@ test('verify requires confirmation and active gate, and never marks applications
   }
 })
 
+test('reports list and read the all-applied Markdown summary', async () => {
+  const env = workspace()
+  try {
+    const folder = path.join(env.engineDir, 'reports')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(path.join(folder, 'laporan-lamaran-sd-2026-12-17.md'), '# Laporan semua\n', 'utf8')
+    const listed = await reports(env.options, { action: 'list' })
+    assert.equal(listed.total, 1)
+    assert.equal(listed.reports[0].date, '2026-12-17')
+    assert.equal(listed.reports[0].type, 'summary')
+    const md = await reports(env.options, { action: 'read_markdown', date: '2026-12-17' })
+    assert.match(md.text, /Laporan semua/)
+  } finally {
+    cleanup(env)
+  }
+})
+
 test('Ruang Kendali API enforces owner, client header, origin, confirmation, and shares Host operations', async () => {
   const env = workspace()
   let server
   try {
     const folder = path.join(env.engineDir, 'reports')
     mkdirSync(folder, { recursive: true })
-    writeFileSync(path.join(folder, '2026-12-18.md'), '# Ringkasan\nTerkirim: 2 lamaran.\n', 'utf8')
+    writeFileSync(path.join(folder, '2026-12-18.md'), '# Ringkasan\nTerkirim: 2 lamaran.\n' + 'x'.repeat(15000), 'utf8')
     const routes = []
     server = createServer((req, res) => {
       const pathname = new URL(req.url, 'http://test.invalid').pathname
@@ -447,9 +468,9 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     const status = await getJson('/status')
     assert.equal(status.status, 200)
     assert.equal(status.headers.get('cache-control'), 'no-store')
-    assert.equal(status.data.plugin.version, '1.1.0')
+    assert.equal(status.data.plugin.version, '1.2.0')
     assert.equal(status.data.plugin.state.paused, true)
-    assert.equal(status.data.ui.version, '1.1.0')
+    assert.equal(status.data.ui.version, '1.2.0')
     assert.match(status.data.ui.schedule.title, /test schedule/)
     assert.equal(status.data.effectiveQuota.maxPerDay, 5)
 
@@ -534,9 +555,11 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     const listed = await getJson('/reports?limit=10')
     assert.equal(listed.status, 200)
     assert.equal(listed.data.reports[0].name, '2026-12-18.md')
-    const markdown = await getJson('/reports/markdown?date=2026-12-18')
+    const markdown = await getJson('/reports/markdown?date=2026-12-18&maxChars=60000')
     assert.equal(markdown.status, 200)
     assert.match(markdown.data.text, /Terkirim: 2 lamaran/)
+    assert.equal(markdown.data.truncated, false)
+    assert.ok(markdown.data.text.length > 15000)
     assert.equal((await getJson('/reports/markdown?date=2026-01-01')).status, 404)
 
     const wrongMethod = await getJson('/control')
@@ -560,7 +583,7 @@ test('mode mandiri memakai mesin di dalam plugin dan data pengguna di stateDir, 
     const options = normalizeConfig({ stateDir, pythonExecutable: 'python', statusTimeoutMs: 15000 })
     const status = await getStatus(options)
     assert.equal(status.ok, true)
-    assert.equal(status.plugin.version, '1.1.0')
+    assert.equal(status.plugin.version, '1.2.0')
     assert.equal(status.plugin.state.paused, true)
     assert.equal(status.engine.engine.embedded, true)
     assert.equal(status.engine.engine.directory, path.join(HERE, '..', 'runtime', 'engine'))

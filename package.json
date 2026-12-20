@@ -1,6 +1,6 @@
 {
   "name": "dsh-jagalamar",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "JagaLamar: bantuan pelamaran kerja JobStreet untuk DeepSeek Harness yang berjalan hanya setelah izin diberikan, melalui panduan Job-Hunting-Agent dan Ruang Kendali berbahasa Indonesia.",
   "type": "module",

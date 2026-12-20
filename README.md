@@ -36,7 +36,7 @@ npm run setup
 
 **3. Buka JagaLamar dan periksa keadaan**
 
-Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.1.0 dan status **Dijeda**.
+Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.2.0 dan status **Dijeda**.
 
 **4. Masuk ke JobStreet sekali**
 
@@ -74,7 +74,7 @@ Ruang Kendali memiliki lima tab:
 | **Profil & Surat** | Mengisi profil dan surat lamaran. Anda dapat mengetik sendiri atau meminta agen membaca CV lalu mengisi drafnya. |
 | **Kriteria Lowongan** | Mengatur jenis pekerjaan, lokasi, gaji, dan nilai kecocokan. |
 | **Batas Harian** | Mengatur batas maksimal dan target minimum lamaran. |
-| **Laporan** | Membaca ringkasan hasil dan membuka laporan yang tersimpan. |
+| **Laporan** | Melihat jumlah lowongan yang diperiksa, alasan seleksi, dan detail lengkap lamaran yang terkirim. |
 
 ### Mengisi profil dan surat dengan AI
 
@@ -113,6 +113,17 @@ Pada batas harian, **batas maksimal** adalah batas keras. Bila diisi 0, tidak ad
 
 *Tab **Batas Harian** menjelaskan kedua angka lebih dulu, lalu menampilkan contoh perhitungannya. Pada contoh ini batas maksimal 3 dan target minimum 0.*
 
+### Membaca laporan
+
+Setiap sesi preview, dry-run, atau apply memperbarui laporan harian. Laporan tetap dibuat meskipun belum ada lamaran terkirim, sehingga hasil pratinjau bisa dipakai untuk menyesuaikan kriteria.
+
+- **Ringkasan** menampilkan jumlah kartu yang dibaca, lowongan unik yang dilihat, halaman detail yang diperiksa, kandidat yang direkomendasikan, perlu ditinjau, tidak memenuhi syarat, serta lamaran terkirim.
+- **Kriteria yang dipakai** dan **alasan lowongan dilewati sebelum detail** membantu melihat apakah masalahnya ada di kata kunci, lokasi, gaji, atau nilai kecocokan minimum.
+- **Hasil evaluasi kandidat** memuat setiap kandidat yang dibuka halaman detailnya, keputusan, skor, alasan, kutipan deskripsi, dan peringatan.
+- **Lowongan yang berhasil dilamar** memuat judul, perusahaan, lokasi, gaji, tipe pekerjaan, klasifikasi, pengaturan kerja, alasan seleksi, pertanyaan perusahaan, jawaban bot, profil perusahaan, tautan, dan deskripsi lengkap.
+
+Berkas laporan ada di folder `reports` milik plugin: Markdown dapat dibaca di tab **Laporan**, sedangkan Excel dan Word dapat dibuka melalui agen. Workbook Excel memiliki sheet **Ringkasan**, **Daftar Lamaran**, **Detail Lengkap**, **Hasil Evaluasi**, **Aktivitas Sesi**, dan **Panduan**.
+
 ### Mengatur jam otomatis
 
 Pada kartu jadwal di **Ringkasan**, pilih jam berjalan dalam WIB, tekan **Tinjau jam baru**, lalu simpan. Bila jadwal belum ada, JagaLamar membuat jadwal harian baru. Mengubah jam tidak mengaktifkan pelamaran dan tidak mengirim lamaran.
@@ -128,7 +139,7 @@ Untuk berhenti, tekan **Jeda sekarang**. Proses yang sedang berjalan berhenti di
 - **Profil dari CV.** Nama, ringkasan, pendidikan, pengalaman, keterampilan, sertifikasi, portofolio, ketersediaan, kota, email, dan telepon masuk sebagai draf yang dapat disunting.
 - **Surat sesuai pengalaman Anda.** Isi surat disusun dari profil milik Anda dan dapat disunting kapan pun. Saat melamar, nama posisi dan perusahaan diisi otomatis. AI tidak dipanggil lagi per lamaran.
 - **Pencarian dan penyaringan berbasis deskripsi.** Mesin membuka halaman detail sebelum memilih kandidat. Kata kunci peran di deskripsi, judul, kategori, keterampilan profil, dan gaji menjadi bukti. Keterampilan berasal dari profil yang disetujui. Lowongan tanpa deskripsi terbaca masuk **Perlu ditinjau**. Lowongan atau perusahaan yang sudah pernah dilamar dilewati.
-- **Kendali dan bukti.** Setiap pengiriman mencatat ringkasan Markdown, laporan Excel, laporan Word, dan log lokal. Pemeriksaan bukti mencocokkan lamaran terkirim hari ini dengan riwayat JobStreet tanpa mengirim lagi.
+- **Kendali dan bukti.** Setiap sesi mencatat ringkasan Markdown, laporan Excel, laporan Word, catatan sesi, dan log lokal. Laporan menjelaskan jumlah yang dilihat, alasan diterima atau ditolak, dan detail lengkap lamaran terkirim. Pemeriksaan bukti mencocokkan lamaran terkirim hari ini dengan riwayat JobStreet tanpa mengirim lagi.
 
 ## Keamanan data
 

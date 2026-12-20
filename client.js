@@ -183,14 +183,14 @@
     emptyList: 'Tidak ada',
     applyLimitations: 'Belum tersedia pada versi ini: pilihan bentuk pekerjaan (penuh waktu, kontrak, magang), cara kerja (di kantor, campuran, atau dari rumah), wilayah yang dikecualikan, beberapa kota pencarian sekaligus, dan halaman pengaturan lanjutan.',
     backupNote: 'Salinan pengaturan lama dan riwayat perubahan disimpan di folder data plugin, bukan di dalam kode program.',
-    reportsDesc: 'Berkas bukti yang dihasilkan aplikasi. Baca ringkasan Markdown di sini. Berkas Excel dan Word dapat dibuka melalui agen sebagai kartu berkas.',
+    reportsDesc: 'Laporan memuat jumlah lowongan yang dilihat, hasil seleksi, alasan diterima atau ditolak, serta detail lengkap lamaran yang terkirim. Berkas Excel dan Word dapat dibuka melalui agen sebagai kartu berkas.',
     loadingReports: 'Memuat laporan…',
     reportsFailed: 'Laporan tidak dapat dimuat.',
     readSummary: 'Baca ringkasan',
     reading: 'Membaca…',
-    summaryFor: 'Ringkasan untuk {date}',
+    summaryFor: 'Laporan untuk {date}',
     closePreview: 'Tutup pratinjau',
-    previewTruncated: 'Pratinjau dipotong setelah {count} karakter pertama.',
+    previewTruncated: 'Pratinjau dipotong setelah {count} karakter pertama. Berkas Markdown tetap menyimpan teks lengkap.',
     reportsEmpty: 'Belum ada laporan yang cocok.',
     reportTypeSummary: 'Ringkasan Markdown',
     reportTypeExcel: 'Berkas Excel',
@@ -1067,7 +1067,7 @@
     const openPreview = async date => {
       setPreviewLoading(date); setError(null)
       try {
-        const result = await apiRequest(`/reports/markdown?date=${encodeURIComponent(date)}`)
+        const result = await apiRequest(`/reports/markdown?date=${encodeURIComponent(date)}&maxChars=60000`)
         setPreview(result)
       } catch (cause) {
         setError(translateError(cause, t))

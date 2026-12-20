@@ -14,13 +14,15 @@ JagaLamar adalah satu paket plugin DeepSeek Harness dengan mesin pelaksana sendi
 | Halaman detail | `runtime/engine/job_detail.py` | Membaca satu halaman lowongan dengan kontrak yang sama untuk preview, dry-run, apply, dan laporan. Menyimpan observasi ke `details/<job_id>.json` beserta waktu ambil dan hash isi. |
 | Penilai lowongan | `runtime/engine/job_eval.py` | Modul murni tanpa browser atau model. Menilai deskripsi lowongan, kata kunci peran, judul, kategori, keterampilan profil yang disetujui, dan gaji menjadi keputusan `recommended`, `review`, atau `rejected` beserta kutipan bukti. |
 | Surat | `runtime/engine/letters.py` | Merender `letters.json` dengan nilai `profile.json` dan nama posisi/perusahaan. Tidak memuat identitas pribadi. |
-| Laporan | `runtime/engine/report.py` | Membuat Excel dan Word dari log terkirim dan cache detail. |
+| Laporan | `runtime/engine/report.py` | Membuat Markdown, Excel, dan Word dari catatan sesi `runs/<run_id>.json`, log terkirim, dan cache detail. Menyertakan ringkasan pemeriksaan, kriteria, alasan seleksi, dan detail lengkap lamaran terkirim. |
 | Pemeriksaan | `runtime/engine/verify.py` | Membaca riwayat situs untuk membandingkan judul terkirim hari ini tanpa mengirim. |
 | Pemasang | `scripts/setup.mjs` | Satu perintah yang membuat lingkungan Python terisolasi dan memasang kebutuhan mesin. |
 
 ## Berkas data pengguna
 
-Di `stateDir` (bawaan `~/.jagalamar`): `config.json` kriteria nonidentitas, `profile.json` fakta yang disetujui pemilik, `letters.json` varian dan aturan judul, `state.json` status jeda, `run.lock`, `browser-profile/`, `applied-log.csv`, `details/`, `reports/`, `backups/`, `runs/`, `settings-history.jsonl`, dan `setup-history.jsonl`. Paket hanya mengirim cadangan awal umum di `runtime/engine/defaults/`; tidak ada CV, surat, laporan, cookie, atau riwayat milik pemilik sebelumnya.
+Di `stateDir` (bawaan `~/.jagalamar`): `config.json` kriteria nonidentitas, `profile.json` fakta yang disetujui pemilik, `letters.json` varian dan aturan judul, `state.json` status jeda, `run.lock`, `browser-profile/`, `applied-log.csv`, `details/`, `reports/`, `backups/`, `runs/` (log `.log` dan catatan sesi `.json`), `settings-history.jsonl`, dan `setup-history.jsonl`. Paket hanya mengirim cadangan awal umum di `runtime/engine/defaults/`; tidak ada CV, surat, laporan, cookie, atau riwayat milik pemilik sebelumnya.
+
+Setiap sesi preview, dry-run, atau apply menulis `runs/<run_id>.json`. Laporan harian membaca catatan sesi dan log `sent`, lalu menulis ulang `reports/YYYY-MM-DD.md`, `laporan-lamaran-YYYY-MM-DD.xlsx`, dan `.docx`. Laporan tetap dibuat saat belum ada lamaran terkirim. `applied-log.csv` tidak diubah strukturnya.
 
 ## Pemisahan AI dan mesin
 

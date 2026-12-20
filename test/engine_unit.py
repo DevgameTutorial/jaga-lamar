@@ -579,7 +579,7 @@ class EngineRunTests(unittest.TestCase):
     def setUp(self):
         for name in ("applied-log.csv", "state.json"):
             (DATA_DIR / name).unlink(missing_ok=True)
-        for name in ("reports", "details"):
+        for name in ("reports", "details", "runs"):
             shutil.rmtree(DATA_DIR / name, ignore_errors=True)
         os.environ["JAGALAMAR_DATA_DIR"] = str(DATA_DIR)
         os.environ["JAGALAMAR_STATE_FILE"] = str(DATA_DIR / "state.json")
@@ -618,9 +618,13 @@ class EngineRunTests(unittest.TestCase):
         self.assertEqual(context.kwargs.get("headless"), False)
 
         summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
-        self.assertIn("Tidak jadi dilamar", summary)
-        self.assertIn("dry-run", summary)
-        self.assertFalse((DATA_DIR / "reports" / f"laporan-lamaran-{datetime.now():%Y-%m-%d}.xlsx").exists())
+        self.assertIn("## Ringkasan", summary)
+        self.assertIn("Lowongan unik dilihat | 3", summary)
+        self.assertIn("Direkomendasikan (cocok dengan kriteria) | 3", summary)
+        self.assertIn("Uji formulir (dry-run) | 2", summary)
+        self.assertIn("Status: Uji formulir, berhenti di tinjauan", summary)
+        self.assertTrue((DATA_DIR / "reports" / f"laporan-lamaran-{datetime.now():%Y-%m-%d}.xlsx").exists())
+        self.assertTrue((DATA_DIR / "reports" / f"laporan-lamaran-{datetime.now():%Y-%m-%d}.docx").exists())
 
     def test_login_mode_waits_for_manual_sign_in_while_paused(self):
         _write_json(DATA_DIR / "state.json", {
@@ -735,6 +739,34 @@ class EngineRunTests(unittest.TestCase):
         self.assertTrue(docx.exists())
         self.assertGreater(xlsx.stat().st_size, 1000)
         self.assertGreater(docx.stat().st_size, 1000)
+        markdown = (DATA_DIR / "reports" / f"{today}.md").read_text(encoding="utf-8")
+        self.assertIn("## Ringkasan", markdown)
+        self.assertIn("Direkomendasikan (cocok dengan kriteria) | 1", markdown)
+        self.assertIn("### 1. Developer Uji 1 - PT Uji 1", markdown)
+        self.assertIn("- **Gaji:** Rp 8 juta", markdown)
+        self.assertIn("#### Deskripsi dan persyaratan", markdown)
+        self.assertIn("mengembangkan aplikasi internal", markdown)
+        self.assertIn("- **Alasan seleksi:**", markdown)
+        self.assertIn("Deskripsi menyebut", markdown)
+        run_files = list((DATA_DIR / "runs").glob("*.json"))
+        self.assertEqual(len(run_files), 1)
+        record = json.loads(run_files[0].read_text(encoding="utf-8"))
+        self.assertEqual(record["kind"], "jagalamar_run")
+        self.assertEqual(record["mode"], "apply")
+        self.assertEqual(record["counts"]["sent"], 1)
+        self.assertEqual(record["counts"]["detail_scanned"], 1)
+        self.assertEqual(record["evaluations"][0]["status"], "sent")
+        from openpyxl import load_workbook
+        workbook = load_workbook(xlsx, read_only=True)
+        self.assertIn("Ringkasan", workbook.sheetnames)
+        self.assertIn("Hasil Evaluasi", workbook.sheetnames)
+        self.assertIn("Aktivitas Sesi", workbook.sheetnames)
+        self.assertIn("Detail Lengkap", workbook.sheetnames)
+        workbook.close()
+        from docx import Document
+        word_text = "\n".join(p.text for p in Document(docx).paragraphs)
+        self.assertIn("Ringkasan Pemeriksaan", word_text)
+        self.assertIn("mengembangkan aplikasi internal", word_text)
 
     def test_preview_opens_detail_pages_without_clicking_apply(self):
         page = FakePage(_fake_cards())
@@ -755,6 +787,23 @@ class EngineRunTests(unittest.TestCase):
         self.assertIn("mode preview: tidak ada lamaran dikirim", output.getvalue())
         for jid in ("J101", "J102", "J103"):
             self.assertTrue((DATA_DIR / "details" / f"{jid}.json").exists())
+        summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("Lowongan unik dilihat | 3", summary)
+        self.assertIn("Halaman detail diperiksa | 3", summary)
+        self.assertIn("Direkomendasikan (cocok dengan kriteria) | 3", summary)
+        self.assertIn("### Direkomendasikan (3)", summary)
+        self.assertIn("Status: Pratinjau, tidak dikirim", summary)
+        self.assertIn("Belum ada lamaran berstatus terkirim", summary)
+        run_files = list((DATA_DIR / "runs").glob("*.json"))
+        self.assertEqual(len(run_files), 1)
+        record = json.loads(run_files[0].read_text(encoding="utf-8"))
+        self.assertEqual(record["mode"], "preview")
+        self.assertEqual(record["counts"]["recommended"], 3)
+        self.assertEqual(record["counts"]["sent"], 0)
+        self.assertEqual(record["counts"]["detail_scanned"], 3)
+        self.assertEqual([ev["status"] for ev in record["evaluations"]], ["preview"] * 3)
+        self.assertTrue((DATA_DIR / "reports" / f"laporan-lamaran-{datetime.now():%Y-%m-%d}.xlsx").exists())
+        self.assertTrue((DATA_DIR / "reports" / f"laporan-lamaran-{datetime.now():%Y-%m-%d}.docx").exists())
 
     def test_preview_reports_review_for_short_description(self):
         page = FakePage(_fake_cards()[:1])
@@ -768,6 +817,26 @@ class EngineRunTests(unittest.TestCase):
         self.assertIn("Perlu ditinjau", output.getvalue())
         self.assertNotIn("Direkomendasikan |", output.getvalue())
         self.assertFalse(page.submitted)
+
+    def test_preview_report_counts_cards_skipped_before_detail(self):
+        cards = _fake_cards()[:1]
+        outside = dict(cards[0])
+        outside.update({"job_id": "J104", "title": "Developer Luar", "company": "PT Luar", "location": "Jakarta Selatan"})
+        cards.append(outside)
+        page = FakePage(cards)
+        playwright = FakePlaywright(page)
+        with patch.object(bot, "sync_playwright", return_value=playwright), \
+                patch.object(bot, "nap", lambda *_: None), redirect_stdout(io.StringIO()):
+            rc = bot.main(["--preview", "3"])
+        self.assertEqual(rc, 0)
+        summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("Lowongan unik dilihat | 2", summary)
+        self.assertIn("Halaman detail diperiksa | 1", summary)
+        self.assertIn("Lokasi di luar area yang diterima | 1", summary)
+        record = json.loads(next((DATA_DIR / "runs").glob("*.json")).read_text(encoding="utf-8"))
+        self.assertEqual(record["counts"]["unique_cards"], 2)
+        self.assertEqual(record["counts"]["detail_scanned"], 1)
+        self.assertEqual(record["card_skips"], {"luar-area": 1})
 
     def test_preview_turns_detail_fetch_failure_into_review(self):
         page = FakePage(_fake_cards()[:1])
@@ -808,6 +877,14 @@ class EngineRunTests(unittest.TestCase):
         rows = bot.load_log()
         self.assertEqual([row["status"] for row in rows], ["skipped"])
         self.assertIn("Deskripsi lowongan tidak menyebut", rows[0]["note"])
+        summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("Tidak memenuhi syarat (1)", summary)
+        self.assertIn("Deskripsi lowongan tidak menyebut kata kunci pekerjaan", summary)
+        self.assertIn("Tidak memenuhi syarat | 1", summary)
+        record = json.loads(next((DATA_DIR / "runs").glob("*.json")).read_text(encoding="utf-8"))
+        self.assertEqual(record["counts"]["rejected"], 1)
+        self.assertEqual(record["evaluations"][0]["status"], "skipped")
+        self.assertIn("Deskripsi lowongan tidak menyebut", record["evaluations"][0]["reasons"][0])
 
     def test_manual_job_without_optional_fields_does_not_crash(self):
         page = FakePage([])
@@ -869,12 +946,30 @@ class EngineRunTests(unittest.TestCase):
         self.assertIn("tolak:riwayat", rows[1]["why"])
         self.assertEqual(len(page.filled_letters), 1)
 
+    def test_recommended_job_skipped_at_apply_is_reported_as_skipped(self):
+        page = FakePage(_fake_cards()[:1])
+        playwright = FakePlaywright(page)
+        with patch.object(bot, "sync_playwright", return_value=playwright), \
+                patch.object(bot, "nap", lambda *_: None), \
+                patch.object(bot, "apply_job", return_value=("skipped", "generic", "lowongan tutup")), \
+                redirect_stdout(io.StringIO()):
+            rc = bot.main(["--limit", "1"])
+        self.assertEqual(rc, 0)
+        record = json.loads(next((DATA_DIR / "runs").glob("*.json")).read_text(encoding="utf-8"))
+        self.assertEqual(record["counts"]["recommended"], 1)
+        self.assertEqual(record["counts"]["recommended_skipped"], 1)
+        self.assertEqual(record["counts"]["sent"], 0)
+        self.assertEqual(record["evaluations"][0]["status"], "skipped")
+        summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("Direkomendasikan tetapi dilewati saat proses | 1", summary)
+        self.assertIn("Status: Dilewati", summary)
+
 
 class ReportAndVerifyTests(unittest.TestCase):
     def setUp(self):
         for name in ("applied-log.csv", "state.json"):
             (DATA_DIR / name).unlink(missing_ok=True)
-        for name in ("reports", "details"):
+        for name in ("reports", "details", "runs"):
             shutil.rmtree(DATA_DIR / name, ignore_errors=True)
         os.environ["JAGALAMAR_DATA_DIR"] = str(DATA_DIR)
         os.environ["JAGALAMAR_STATE_FILE"] = str(DATA_DIR / "state.json")
@@ -924,6 +1019,53 @@ class ReportAndVerifyTests(unittest.TestCase):
         self.assertEqual(xlsx.name, f"laporan-lamaran-{today}.xlsx")
         self.assertEqual(docx.name, f"laporan-lamaran-{today}.docx")
         self.assertTrue(xlsx.exists() and docx.exists())
+
+    def test_report_survives_malformed_run_record_and_control_characters(self):
+        today = datetime.now().strftime("%Y-%m-%d")
+        _write_json(DATA_DIR / "runs" / "run-rusak.json", {
+            "kind": "jagalamar_run",
+            "run_id": "run-rusak",
+            "mode": "preview",
+            "date": today,
+            "started_at": f"{today} 10:00:00",
+            "finished_at": f"{today} 10:00:05",
+            "status": "completed",
+            "error": "   ",
+            "counts": "bukan angka",
+            "criteria": {"keywords": [1, 2, "ok"]},
+            "evaluations": [
+                None,
+                "rusak",
+                {
+                    "job_id": "J1", "title": "Judul\x0bAneh", "company": "PT Uji",
+                    "decision": "rejected", "score": "x", "status": "skipped",
+                    "reasons": ["alasan\x0bjelek", 5, None], "warnings": 5,
+                    "missing": "bukan daftar",
+                },
+            ],
+        })
+        with patch("playwright.sync_api.sync_playwright", side_effect=AssertionError("browser tidak boleh dibuka")):
+            with redirect_stdout(io.StringIO()):
+                xlsx, docx = report.generate_daily_report(today)
+        self.assertTrue(xlsx.exists() and docx.exists())
+        text = (DATA_DIR / "reports" / f"{today}.md").read_text(encoding="utf-8")
+        self.assertNotIn("\x0b", text)
+        self.assertIn("alasanjelek", text)
+        from openpyxl import load_workbook
+        workbook = load_workbook(xlsx, read_only=True)
+        self.assertIn("Hasil Evaluasi", workbook.sheetnames)
+        workbook.close()
+        from docx import Document
+        Document(docx)
+
+    def test_sent_item_keeps_its_sent_evaluation_not_a_later_rejection(self):
+        runs = [
+            {"evaluations": [{"job_id": "J1", "decision": "recommended", "status": "sent", "reasons": ["cocok"]}]},
+            {"evaluations": [{"job_id": "J1", "decision": "rejected", "status": "skipped", "reasons": ["sudah dilamar"]}]},
+        ]
+        items = report.attach_evaluations([{"job_id": "J1"}], runs)
+        self.assertEqual(items[0]["decision"], "recommended")
+        self.assertEqual(items[0]["fit_reasons"], ["cocok"])
 
     def test_verify_loads_today_sent_and_compares_titles(self):
         today = datetime.now().strftime("%Y-%m-%d")

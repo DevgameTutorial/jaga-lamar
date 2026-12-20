@@ -15,6 +15,7 @@ Perintah:
 import argparse
 import csv
 import json
+import os
 import random
 import re
 import sys
@@ -893,6 +894,46 @@ def _preview_lines(cand):
     return lines
 
 
+def _evaluation_record(cand):
+    fit = cand.get("fit") or {}
+    return {
+        "job_id": str(cand.get("job_id", "")),
+        "title": cand.get("title", ""),
+        "company": cand.get("company", ""),
+        "location": cand.get("location", ""),
+        "salary": cand.get("salary", ""),
+        "work_type": cand.get("work_type", ""),
+        "classification": cand.get("classification", ""),
+        "source": cand.get("source", ""),
+        "discovery_score": cand.get("discovery_score", ""),
+        "decision": fit.get("decision", ""),
+        "label": fit.get("label", ""),
+        "score": fit.get("score", 0),
+        "why": fit.get("why", ""),
+        "note": fit.get("note", ""),
+        "reasons": list(fit.get("reasons") or []),
+        "warnings": list(fit.get("warnings") or []),
+        "missing": list(fit.get("missing") or []),
+        "evidence": list(fit.get("evidence") or []),
+        "skill_hits": list(fit.get("skill_hits") or []),
+        "role_hits": fit.get("role_hits") or {},
+        "status": "",
+        "status_note": "",
+        "variant": "",
+        "answers": "",
+    }
+
+
+def _sync_evaluation_record(rec, cand):
+    fresh = _evaluation_record(cand)
+    for key in (
+        "title", "company", "location", "salary", "work_type", "classification",
+        "discovery_score", "decision", "label", "score", "why", "note", "reasons",
+        "warnings", "missing", "evidence", "skill_hits", "role_hits",
+    ):
+        rec[key] = fresh[key]
+
+
 # ---------------------------------------------------------------- main
 def main(argv=None):
     ap = argparse.ArgumentParser()
@@ -922,16 +963,138 @@ def main(argv=None):
 
     started = datetime.now()
     rows = load_log()
+    run_mode = "preview" if args.preview else "dry_run" if args.dry_run else "apply"
+    env_run_id = os.environ.get("JAGALAMAR_RUN_ID", "").strip()
+    run_id = re.sub(r"[^A-Za-z0-9._-]+", "-", env_run_id or f"local-{started:%Y%m%d-%H%M%S}-{run_mode}")
     budget = args.limit if args.limit is not None else CONFIG["max_per_day"] - today_count(rows)
     if budget <= 0 and not args.preview:
         log("kuota hari ini sudah penuh, berhenti.")
         return 0
 
     results_today = []
+    evaluations = []
+    eval_by_id = {}
     fatal = ""
     paused_note = ""
     report_failed = False
+    skipped_company = 0
+    candidate_cap = max(1, int(CONFIG["selection"].get("max_candidates", 20) or 20))
+    cards_scanned = 0
+    unique_cards = 0
+    duplicate_cards = 0
+    queue_dropped = 0
+    card_skips = {
+        "sudah-dilamar": 0, "perusahaan": 0, "luar-area": 0,
+        "judul-diblokir": 0, "kedaluwarsa": 0, "kartu-ditolak": 0, "anonim": 0,
+    }
+    outside_area_samples = []
+    recommended = []
+    review = []
+    rejected_count = 0
     log(f"target {budget} lamaran, profil {PROFILE}")
+
+    def emit_reports():
+        """Tulis catatan sesi terstruktur lalu bangun ulang laporan harian."""
+        nonlocal report_failed
+        finished = datetime.now()
+        decision_counts = {"recommended": 0, "review": 0, "rejected": 0}
+        status_counts = {}
+        for item in evaluations:
+            decision_counts[item.get("decision", "")] = decision_counts.get(item.get("decision", ""), 0) + 1
+            status_counts[item.get("status", "")] = status_counts.get(item.get("status", ""), 0) + 1
+        counts = {
+            "cards_scanned": cards_scanned,
+            "unique_cards": unique_cards,
+            "duplicate_cards": duplicate_cards,
+            "queue_dropped": queue_dropped,
+            "detail_scanned": len(evaluations),
+            "recommended": decision_counts.get("recommended", 0),
+            "review": decision_counts.get("review", 0),
+            "rejected": decision_counts.get("rejected", 0),
+            "sent": status_counts.get("sent", 0),
+            "dry_run": status_counts.get("dry-run", 0),
+            "failed": status_counts.get("failed", 0),
+            "recommended_skipped": sum(
+                1 for item in evaluations
+                if item.get("decision") == job_eval.DECISION_RECOMMENDED and item.get("status") == "skipped"
+            ),
+            "pending": status_counts.get("pending", 0),
+        }
+        record = {
+            "kind": "jagalamar_run",
+            "record_version": 1,
+            "run_id": run_id,
+            "mode": run_mode,
+            "date": finished.strftime("%Y-%m-%d"),
+            "started_at": started.strftime("%Y-%m-%d %H:%M:%S"),
+            "finished_at": finished.strftime("%Y-%m-%d %H:%M:%S"),
+            "duration_seconds": round((finished - started).total_seconds(), 1),
+            "status": "failed" if fatal else "paused" if paused_note else "completed",
+            "paused": bool(paused_note),
+            "error": fatal[:2000] if fatal else "",
+            "criteria": {
+                "keywords": list(CONFIG.get("keywords") or []),
+                "areas": list(CONFIG.get("areas") or []),
+                "area_search_centers": list(CONFIG.get("area_search_centers") or []),
+                "expected_salary": int(CONFIG.get("expected_salary", 0) or 0),
+                "min_score": int(CONFIG["selection"].get("min_score", 0) or 0),
+                "min_listed_salary": int(CONFIG["selection"].get("min_listed_salary", 0) or 0),
+                "max_per_day": int(CONFIG.get("max_per_day", 0) or 0),
+                "min_per_day": int(CONFIG.get("min_per_day", 0) or 0),
+                "max_candidates": candidate_cap,
+            },
+            "counts": counts,
+            "card_skips": {key: value for key, value in card_skips.items() if value},
+            "outside_area_samples": list(outside_area_samples),
+            "evaluations": evaluations,
+        }
+        try:
+            runs_dir = DATA_DIR / "runs"
+            runs_dir.mkdir(exist_ok=True)
+            run_path = runs_dir / f"{run_id}.json"
+            temp = run_path.with_suffix(".json.tmp")
+            temp.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            temp.replace(run_path)
+            log(f"catatan sesi: {run_path}")
+        except Exception as exc:
+            report_failed = True
+            log(f"gagal menyimpan catatan sesi: {exc}")
+        report_date = finished.strftime("%Y-%m-%d")
+        markdown_path = REPORT_DIR / f"{report_date}.md"
+        try:
+            stat_before = markdown_path.stat()
+            before_state = (stat_before.st_mtime_ns, stat_before.st_size)
+        except OSError:
+            before_state = None
+        try:
+            if __package__:
+                from . import report
+            else:
+                import report
+            xlsx, docx_path = report.generate_daily_report(report_date)
+            if markdown_path.exists():
+                log(f"laporan: {markdown_path}")
+            if xlsx:
+                log(f"laporan Excel: {xlsx}")
+                log(f"laporan Word: {docx_path}")
+        except Exception:
+            report_failed = True
+            log("gagal membuat laporan lengkap:\n" + traceback.format_exc())
+            try:
+                try:
+                    stat_after = markdown_path.stat()
+                    after_state = (stat_after.st_mtime_ns, stat_after.st_size)
+                except OSError:
+                    after_state = None
+                # Jangan menimpa Markdown lengkap yang sudah berhasil dibuat
+                # sesi ini. Fallback hanya dipakai bila generator gagal total.
+                if after_state == before_state:
+                    sent_today = [r for r in load_log() if str(r.get("ts", "")).startswith(report_date) and r.get("status") == "sent"]
+                    skipped_now = [r for r in results_today if r.get("status") != "sent"]
+                    path = write_report(sent_today, skipped_now, started, fatal, paused_note)
+                    log(f"laporan darurat: {path}")
+            except Exception:
+                log("laporan darurat juga gagal ditulis.")
 
     ctx = None
     try:
@@ -947,14 +1110,6 @@ def main(argv=None):
                 blocked |= {company_key(i["company"]) for i in history}
                 blocked.discard("")
                 log(f"{len(history)} lamaran lama di situs, {len(blocked)} perusahaan ditandai sudah pernah dilamar")
-                skipped_company = 0
-                candidate_cap = max(1, int(CONFIG["selection"].get("max_candidates", 20) or 20))
-                card_skips = {
-                    "sudah-dilihat": 0, "sudah-dilamar": 0, "perusahaan": 0,
-                    "luar-area": 0, "judul-diblokir": 0, "kedaluwarsa": 0,
-                    "kartu-ditolak": 0, "anonim": 0,
-                }
-                outside_area_samples = []
 
                 profile = {}
                 try:
@@ -981,18 +1136,23 @@ def main(argv=None):
                         meta["source"] = "job pilihan manual"
                         meta["discovery_score"] = 0
                         meta["_detail"] = detail
+                        cards_scanned = 1
+                        unique_cards = 1
                         cands = [meta]
                 else:
                     cands = []
-                    seen = set()
+                    seen_cards = set()
 
                     def harvest(cards, source):
-                        nonlocal skipped_company
+                        nonlocal skipped_company, cards_scanned, unique_cards, duplicate_cards
+                        cards_scanned += len(cards)
                         fresh = 0
                         for c in cards:
-                            if c["job_id"] in seen:
-                                card_skips["sudah-dilihat"] += 1
+                            if c["job_id"] in seen_cards:
+                                duplicate_cards += 1
                                 continue
+                            seen_cards.add(c["job_id"])
+                            unique_cards += 1
                             if key_of(c["title"], c["company"]) in done:
                                 card_skips["sudah-dilamar"] += 1
                                 continue
@@ -1024,7 +1184,6 @@ def main(argv=None):
                             c["discovery_score"] = score
                             c["discovery_why"] = why
                             c["source"] = source
-                            seen.add(c["job_id"])
                             cands.append(c)
                             fresh += 1
                         return fresh
@@ -1061,19 +1220,19 @@ def main(argv=None):
                 # Skor kartu hanya menjadi urutan buka halaman detail. Keputusan
                 # akhir dibuat setelah deskripsi lowongan dibaca.
                 card_summary = ", ".join(f"{key}={value}" for key, value in card_skips.items() if value)
-                if card_summary:
-                    log(f"ringkasan saringan kartu: {card_summary}")
+                log(
+                    f"ringkasan kartu: dibaca={cards_scanned}, unik={unique_cards}, "
+                    f"duplikat={duplicate_cards}" + (f", {card_summary}" if card_summary else "")
+                )
                 if outside_area_samples:
                     log(f"contoh lokasi kartu di luar area: {' | '.join(outside_area_samples)}")
                 cands.sort(key=lambda c: (-int(c.get("discovery_score", 0) or 0), -salary_value(c.get("salary"))))
+                queue_dropped = max(0, len(cands) - candidate_cap)
                 if len(cands) > candidate_cap:
                     cands = cands[:candidate_cap]
 
                 log(f"lowongan dilewati karena perusahaannya sudah pernah dilamar: {skipped_company}")
                 log(f"halaman detail yang diperiksa: {len(cands)}")
-                recommended = []
-                review = []
-                rejected_count = 0
                 for c in cands:
                     checkpoint()
                     detail = c.pop("_detail", None)
@@ -1085,6 +1244,11 @@ def main(argv=None):
                             c["fit"] = job_eval.review_result(f"Halaman detail gagal dibaca: {str(exc)[:160]}")
                             c["why"] = c["fit"]["why"]
                             log(f"  tinjau: {c.get('title', '')[:45]} | {c.get('company', '')[:30]} | {c['fit']['note']}")
+                            rec = _evaluation_record(c)
+                            rec["status"] = "preview" if args.preview else "skipped"
+                            rec["status_note"] = c["fit"].get("note", "")
+                            evaluations.append(rec)
+                            eval_by_id[rec["job_id"]] = rec
                             review.append(c)
                             if not args.preview:
                                 row = _skip_row_for_evaluation(c)
@@ -1105,6 +1269,15 @@ def main(argv=None):
                         c["fit"] = fit
                         c["score"] = 0
                         c["why"] = fit["why"]
+                    rec = _evaluation_record(c)
+                    rec["status"] = (
+                        "preview" if args.preview
+                        else "pending" if fit["decision"] == job_eval.DECISION_RECOMMENDED
+                        else "skipped"
+                    )
+                    rec["status_note"] = fit.get("note", "") if rec["status"] == "skipped" else ""
+                    evaluations.append(rec)
+                    eval_by_id[rec["job_id"]] = rec
                     if fit["decision"] == job_eval.DECISION_RECOMMENDED:
                         recommended.append(c)
                     elif fit["decision"] == job_eval.DECISION_REVIEW:
@@ -1143,11 +1316,10 @@ def main(argv=None):
                         print("\n".join(_preview_lines(c)))
                         print()
                     log("mode preview: tidak ada lamaran dikirim")
-                    return 0
 
                 sent = 0
                 attempts = 0
-                for c in recommended:
+                for c in ([] if args.preview else recommended):
                     if args.dry_run:
                         if attempts >= budget:
                             break
@@ -1163,6 +1335,11 @@ def main(argv=None):
                         c["fit"] = fit
                         c["score"] = 0
                         c["why"] = fit["why"]
+                        rec = eval_by_id.get(str(c.get("job_id", "")))
+                        if rec:
+                            _sync_evaluation_record(rec, c)
+                            rec["status"] = "skipped"
+                            rec["status_note"] = fit["note"]
                         row = _skip_row_for_evaluation(c)
                         append_log(row)
                         results_today.append(row)
@@ -1191,6 +1368,12 @@ def main(argv=None):
                     }
                     append_log(row)
                     results_today.append(row)
+                    rec = eval_by_id.get(str(c.get("job_id", "")))
+                    if rec:
+                        rec["status"] = status
+                        rec["status_note"] = note
+                        rec["variant"] = variant
+                        rec["answers"] = trace.get("answers", "")
                     log(f"  -> {status} {note}")
                     if status == "sent":
                         sent += 1
@@ -1211,26 +1394,7 @@ def main(argv=None):
         fatal = traceback.format_exc()
         log(fatal)
 
-    if not args.preview:
-        today = datetime.now().strftime("%Y-%m-%d")
-        sent_today = [r for r in load_log()
-                      if str(r.get("ts", "")).startswith(today) and r.get("status") == "sent"]
-        skipped_now = [r for r in results_today if r["status"] != "sent"]
-        path = write_report(sent_today, skipped_now, started, fatal, paused_note)
-        log(f"laporan: {path}")
-        if sent_today and not paused_note and not engine_control.is_paused():
-            try:
-                if __package__:
-                    from . import report
-                else:
-                    import report
-                xlsx, docx_path = report.generate_daily_report(today)
-                if xlsx:
-                    log(f"laporan Excel: {xlsx}")
-                    log(f"laporan Word: {docx_path}")
-            except Exception:
-                report_failed = True
-                log("gagal membuat laporan Excel/Word:\n" + traceback.format_exc())
+    emit_reports()
     return 1 if fatal or report_failed else 0
 
 

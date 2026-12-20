@@ -253,7 +253,13 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
     }),
     route('/reports/markdown', ['GET'], async ({ url }) => {
       const date = url.searchParams.get('date') ?? undefined
-      return reports(options, { action: 'read_markdown', ...(date === undefined ? {} : { date }) })
+      const maxCharsRaw = url.searchParams.get('maxChars')
+      const maxChars = maxCharsRaw === null ? undefined : Number(maxCharsRaw)
+      return reports(options, {
+        action: 'read_markdown',
+        ...(date === undefined ? {} : { date }),
+        ...(Number.isInteger(maxChars) ? { maxChars } : {}),
+      })
     }),
   ]
 }

@@ -137,7 +137,7 @@ export function createTools(options, logger) {
 
   const reportsTool = {
     name: 'jagalamar_reports',
-    description: 'Akses baca saja ke laporan lokal JagaLamar. action=list (bawaan) menampilkan daftar ringkasan Markdown, laporan Excel, dan dokumen Word yang dikenali di folder reports aplikasi, beserta tanggal, jenis, ukuran berkas, dan waktu perubahan. action=read_markdown mengembalikan ringkasan Markdown terbaru atau untuk tanggal tertentu agar agen dapat menjelaskan hasil dan kegagalan. Berkas biner Excel dan Word ditampilkan dengan tool present/document, bukan diurai di sini.',
+    description: 'Akses baca saja ke laporan lokal JagaLamar. action=list (bawaan) menampilkan daftar ringkasan Markdown, laporan Excel, dan dokumen Word yang dikenali di folder reports aplikasi, beserta tanggal, jenis, ukuran berkas, dan waktu perubahan. action=read_markdown mengembalikan laporan Markdown terbaru atau untuk tanggal tertentu: jumlah lowongan yang dilihat, halaman detail diperiksa, kandidat yang direkomendasikan/perlu ditinjau/ditolak, alasan dan bukti, kriteria yang dipakai, serta detail lengkap lamaran terkirim. Gunakan maxChars (sampai 250000) bila laporan panjang. Berkas biner Excel dan Word ditampilkan dengan tool present/document, bukan diurai di sini.',
     parameters: {
       type: 'object',
       properties: {

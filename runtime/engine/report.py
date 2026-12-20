@@ -1,8 +1,8 @@
-"""Laporan harian lamaran JobStreet dalam Excel dan Word.
+"""Laporan harian JagaLamar: Markdown, Excel, dan Word.
 
-Data diambil dari ``JAGALAMAR_DATA_DIR/applied-log.csv`` (lamaran berstatus
-sent) lalu dilengkapi detail dari ``JAGALAMAR_DATA_DIR/details/<job_id>.json``.
-Semua lokasi data dibaca dari environment runtime plugin.
+Data pemeriksaan diambil dari ``runs/<run_id>.json``; lamaran terkirim dari
+``applied-log.csv`` lalu dilengkapi ``details/<job_id>.json``. Semua lokasi data
+dibaca dari environment runtime plugin.
 
 Perintah:
     python report.py                    # laporan hari ini
@@ -43,7 +43,40 @@ except runtime_paths.RuntimeConfigError as exc:
 LOG_CSV = DATA_DIR / "applied-log.csv"
 REPORTS_DIR = DATA_DIR / "reports"
 DETAILS_DIR = DATA_DIR / "details"
+RUNS_DIR = DATA_DIR / "runs"
 BASE = "https://id.jobstreet.com"
+RUN_RECORD_KIND = "jagalamar_run"
+
+MONTHS_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+DECISION_LABELS = {
+    "recommended": "Direkomendasikan",
+    "review": "Perlu ditinjau",
+    "rejected": "Tidak memenuhi syarat",
+    "unknown": "Belum ada keputusan",
+}
+DECISION_ORDER = ("recommended", "review", "rejected")
+EVAL_STATUS_LABELS = {
+    "preview": "Pratinjau, tidak dikirim",
+    "pending": "Belum diproses",
+    "sent": "Terkirim",
+    "dry-run": "Uji formulir, berhenti di tinjauan",
+    "skipped": "Dilewati",
+    "failed": "Gagal",
+}
+RUN_STATUS_LABELS = {
+    "completed": "Selesai",
+    "failed": "Gagal",
+    "paused": "Dijeda di tengah proses",
+}
+SKIP_REASON_LABELS = {
+    "sudah-dilamar": "Judul dan perusahaan sudah pernah dilamar",
+    "perusahaan": "Perusahaan sudah pernah dilamar",
+    "luar-area": "Lokasi di luar area yang diterima",
+    "judul-diblokir": "Judul mengandung istilah yang diblokir",
+    "kedaluwarsa": "Lowongan berumur 30 hari atau lebih",
+    "kartu-ditolak": "Ditolak oleh daftar blokir atau batas gaji di kartu",
+    "anonim": "Pengiklan anonim dikecualikan",
+}
 
 # ---------------------------------------------------------------- util
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
@@ -88,6 +121,193 @@ def load_detail(job_id):
         except Exception:
             return {}
     return {}
+
+
+# ---------------------------------------------------------------- run records
+def load_run_records(date_str=None, include_all=False):
+    """Baca ringkasan sesi yang ditulis mesin ke ``runs/<run_id>.json``."""
+    if not RUNS_DIR.exists():
+        return []
+    records = []
+    for path in sorted(RUNS_DIR.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or data.get("kind") != RUN_RECORD_KIND:
+            continue
+        data = _normalize_run_record(data)
+        if data is None:
+            continue
+        run_date = str(data.get("date") or str(data.get("started_at", ""))[:10])
+        if date_str and not include_all and run_date != date_str:
+            continue
+        data["_path"] = str(path)
+        records.append(data)
+    records.sort(key=lambda item: (str(item.get("started_at", "")), str(item.get("run_id", ""))))
+    return records
+
+
+def _string_list(value):
+    if isinstance(value, str):
+        return [safe_text(value)] if value.strip() else []
+    if not isinstance(value, (list, tuple)):
+        return []
+    return [safe_text(item) for item in value if isinstance(item, (str, int, float)) and str(item).strip()]
+
+
+def _normalize_run_record(data):
+    """Bersihkan catatan sesi agar data rusak tidak menjatuhkan pembuat laporan."""
+    if not isinstance(data, dict):
+        return None
+    clean = {}
+    for key in ("run_id", "mode", "date", "started_at", "finished_at", "status", "error"):
+        clean[key] = safe_text(data.get(key, ""))
+    clean["error"] = clean["error"].strip()
+    for key in ("paused",):
+        clean[key] = bool(data.get(key, False))
+    for key in ("counts", "card_skips"):
+        source = data.get(key)
+        clean[key] = (
+            {str(k): _num(v) for k, v in source.items()}
+            if isinstance(source, dict) else {}
+        )
+    criteria = data.get("criteria") if isinstance(data.get("criteria"), dict) else {}
+    clean["criteria"] = {
+        "keywords": _string_list(criteria.get("keywords")),
+        "areas": _string_list(criteria.get("areas")),
+        "area_search_centers": _string_list(criteria.get("area_search_centers")),
+        "expected_salary": _num(criteria.get("expected_salary")),
+        "min_score": _num(criteria.get("min_score")),
+        "min_listed_salary": _num(criteria.get("min_listed_salary")),
+        "max_per_day": _num(criteria.get("max_per_day")),
+        "min_per_day": _num(criteria.get("min_per_day")),
+        "max_candidates": _num(criteria.get("max_candidates")),
+    }
+    clean["outside_area_samples"] = _string_list(data.get("outside_area_samples"))[:20]
+    clean["duration_seconds"] = data.get("duration_seconds", 0) if isinstance(data.get("duration_seconds"), (int, float)) else 0
+    evaluations = []
+    raw_evals = data.get("evaluations") if isinstance(data.get("evaluations"), list) else []
+    for raw in raw_evals:
+        if not isinstance(raw, dict):
+            continue
+        ev = {}
+        for key in ("job_id", "title", "company", "location", "salary", "work_type",
+                    "classification", "source", "decision", "label", "why", "note",
+                    "status", "status_note", "variant", "answers"):
+            ev[key] = safe_text(raw.get(key, ""))
+        ev["score"] = _num(raw.get("score"))
+        ev["discovery_score"] = _num(raw.get("discovery_score"))
+        for key in ("reasons", "warnings", "missing", "skill_hits"):
+            ev[key] = _string_list(raw.get(key))
+        ev["evidence"] = raw.get("evidence") if isinstance(raw.get("evidence"), list) else []
+        ev["role_hits"] = raw.get("role_hits") if isinstance(raw.get("role_hits"), dict) else {}
+        evaluations.append(ev)
+    clean["evaluations"] = evaluations
+    return clean
+
+
+def _num(value, default=0):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _rupiah(value):
+    amount = _num(value)
+    return f"Rp{amount:,.0f}".replace(",", ".") if amount else "Tidak dibatasi"
+
+
+def _date_label(date_str):
+    try:
+        value = datetime.strptime(str(date_str), "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return str(date_str or "")
+    return f"{value.day} {MONTHS_ID[value.month - 1]} {value.year}"
+
+
+def _time_only(value):
+    text = str(value or "")
+    return text[11:16] if len(text) >= 16 else (text or "-")
+
+
+def _run_status(run):
+    return RUN_STATUS_LABELS.get(str((run or {}).get("status", "")), str((run or {}).get("status") or "-"))
+
+
+def _decision_label(value):
+    return DECISION_LABELS.get(str(value or "unknown"), str(value or "Belum ada keputusan"))
+
+
+def summary_counts(run):
+    counts = (run or {}).get("counts") or {}
+    return [
+        ("Kartu dibaca dari hasil pencarian (termasuk duplikat)", _num(counts.get("cards_scanned"))),
+        ("Lowongan unik dilihat", _num(counts.get("unique_cards"))),
+        ("Halaman detail diperiksa", _num(counts.get("detail_scanned"))),
+        ("Direkomendasikan (cocok dengan kriteria)", _num(counts.get("recommended"))),
+        ("Perlu ditinjau", _num(counts.get("review"))),
+        ("Tidak memenuhi syarat", _num(counts.get("rejected"))),
+        ("Lamaran terkirim dari sesi ini", _num(counts.get("sent"))),
+        ("Uji formulir (dry-run)", _num(counts.get("dry_run"))),
+        ("Gagal", _num(counts.get("failed"))),
+        ("Direkomendasikan tetapi dilewati saat proses", _num(counts.get("recommended_skipped"))),
+        ("Direkomendasikan tetapi belum diproses", _num(counts.get("pending"))),
+    ]
+
+
+def criteria_rows(run):
+    criteria = (run or {}).get("criteria") or {}
+    return [
+        ("Kata kunci pekerjaan", ", ".join(criteria.get("keywords") or []) or "-"),
+        ("Kota awal pencarian", ", ".join(criteria.get("area_search_centers") or []) or "-"),
+        ("Lokasi yang diterima", ", ".join(criteria.get("areas") or []) or "-"),
+        ("Gaji bulanan yang diharapkan", _rupiah(criteria.get("expected_salary"))),
+        ("Gaji minimum yang tercantum", _rupiah(criteria.get("min_listed_salary"))),
+        ("Nilai kecocokan minimum", f"{_num(criteria.get('min_score'))}/10"),
+        ("Batas maksimal per hari", _num(criteria.get("max_per_day"))),
+        ("Target minimum per hari", _num(criteria.get("min_per_day"))),
+        ("Maksimal kandidat diperiksa", _num(criteria.get("max_candidates"))),
+    ]
+
+
+def skipped_card_rows(run):
+    run = run or {}
+    skips = run.get("card_skips") or {}
+    rows = []
+    for key, value in skips.items():
+        if _num(value):
+            rows.append((SKIP_REASON_LABELS.get(key, key), _num(value)))
+    dropped = _num((run.get("counts") or {}).get("queue_dropped"))
+    if dropped:
+        rows.append(("Tidak masuk antrean detail (batas kandidat)", dropped))
+    return rows
+
+
+def evaluation_groups(run):
+    groups = {key: [] for key in DECISION_ORDER}
+    for ev in (run or {}).get("evaluations") or []:
+        decision = str(ev.get("decision") or "unknown")
+        groups.setdefault(decision, []).append(ev)
+    return groups
+
+
+def _eval_status(ev):
+    return EVAL_STATUS_LABELS.get(str(ev.get("status") or ""), str(ev.get("status") or "-"))
+
+
+def _eval_reasons(ev):
+    reasons = [str(item).strip() for item in (ev.get("reasons") or []) if str(item).strip()]
+    if not reasons:
+        fallback = str(ev.get("note") or ev.get("why") or "").strip()
+        if fallback:
+            reasons = [fallback]
+    return reasons
+
+
+def _eval_warnings(ev):
+    return [str(item).strip() for item in (ev.get("warnings") or []) if str(item).strip()]
 
 
 # ---------------------------------------------------------------- fetch detail
@@ -227,7 +447,239 @@ def enrich(row):
         "job_id": str(row.get("job_id", "")),
         "url": f"{BASE}/id/job/{row.get('job_id', '')}",
         "detail_error": "" if desc else "Detail lowongan tidak tersedia (halaman tidak bisa dibaca atau lowongan sudah ditutup).",
+        "status": safe_text(row.get("status", "")),
+        "note": safe_text(row.get("note", "")),
+        "decision": "",
+        "decision_label": "",
+        "fit_reasons": [],
+        "fit_warnings": [],
+        "fit_missing": [],
     }
+
+
+def attach_evaluations(items, runs):
+    """Tempelkan keputusan penilai terbaru ke baris lamaran terkirim."""
+    by_job = {}
+    for run in runs or []:
+        for ev in run.get("evaluations") or []:
+            job_id = str(ev.get("job_id") or "")
+            if job_id:
+                current = by_job.get(job_id)
+                if current is None or current.get("status") != "sent":
+                    by_job[job_id] = ev
+    for item in items:
+        ev = by_job.get(str(item.get("job_id") or ""))
+        if not ev:
+            continue
+        item["decision"] = str(ev.get("decision") or "")
+        item["decision_label"] = _decision_label(item["decision"])
+        item["fit_reasons"] = [safe_text(x) for x in _eval_reasons(ev)]
+        item["fit_warnings"] = [safe_text(x) for x in _eval_warnings(ev)]
+        item["fit_missing"] = [safe_text(x) for x in (ev.get("missing") or []) if str(x).strip()]
+    return items
+
+
+def _md_one_line(value):
+    return safe_text(value).replace("\n", " ").replace("|", "\\|").strip()
+
+
+def _md_table(headers, rows):
+    lines = [
+        "| " + " | ".join(str(item) for item in headers) + " |",
+        "|" + "|".join("---" for _ in headers) + "|",
+    ]
+    for row in rows:
+        cells = [_md_one_line(cell) or "-" for cell in row]
+        lines.append("| " + " | ".join(cells) + " |")
+    return lines
+
+
+def _candidate_markdown(ev, number):
+    title = _md_one_line(ev.get("title")) or "(judul tidak tersedia)"
+    company = _md_one_line(ev.get("company")) or "(perusahaan tidak tersedia)"
+    lines = [f"#### {number}. {title} - {company}", ""]
+    lines.append(
+        f"- **Keputusan:** {_decision_label(ev.get('decision'))} "
+        f"(skor {_num(ev.get('score'))}/10). Status: {_eval_status(ev)}."
+    )
+    if ev.get("job_id"):
+        lines.append(f"- **ID lowongan:** {ev.get('job_id')}")
+    lines.append(f"- **Lokasi:** {_md_one_line(ev.get('location')) or 'Tidak dicantumkan'}")
+    lines.append(f"- **Gaji:** {_md_one_line(ev.get('salary')) or 'Tidak dicantumkan'}")
+    reasons = _eval_reasons(ev)
+    if reasons:
+        lines.append("- **Alasan:**")
+        for reason in reasons:
+            lines.append(f"  - {_md_one_line(reason)}")
+    warnings = _eval_warnings(ev)
+    if warnings:
+        lines.append("- **Peringatan:**")
+        for warning in warnings:
+            lines.append(f"  - {_md_one_line(warning)}")
+    missing = [str(item).strip() for item in (ev.get("missing") or []) if str(item).strip()]
+    if missing:
+        lines.append(f"- **Data yang belum diketahui:** {', '.join(missing)}")
+    lines.append("")
+    return lines
+
+
+def _sent_markdown(it, number):
+    lines = [f"### {number}. {it['title']} - {it['company']}", ""]
+    pairs = [
+        ("Posisi", it["title"]),
+        ("Perusahaan", it["company"]),
+        ("Lokasi", it["location"]),
+        ("Gaji", it["salary"]),
+        ("Tipe pekerjaan", it["work_type"]),
+        ("Klasifikasi", it["classification"]),
+        ("Pengaturan kerja", it["work_arrangement"]),
+        ("Diposting", it["posted"] or "Tidak disebutkan"),
+        ("Tanggal lamaran", it["ts"]),
+        ("Varian surat", it["variant"] or "-"),
+        ("Sumber lowongan", it["source"] or "-"),
+    ]
+    for label, value in pairs:
+        lines.append(f"- **{label}:** {_md_one_line(value) or '-'}")
+    if it.get("decision_label"):
+        lines.append(f"- **Keputusan seleksi:** {it['decision_label']} (skor {it['score'] or '-'}/10)")
+    reasons = it.get("fit_reasons") or []
+    if reasons:
+        lines.append("- **Alasan seleksi:**")
+        for reason in reasons:
+            lines.append(f"  - {_md_one_line(reason)}")
+    elif it.get("why"):
+        lines.append(f"- **Alasan seleksi:** {_md_one_line(it['why'])}")
+    warnings = it.get("fit_warnings") or []
+    if warnings:
+        lines.append("- **Peringatan:**")
+        for warning in warnings:
+            lines.append(f"  - {_md_one_line(warning)}")
+    lines.append(f"- **Tautan:** [Lihat lowongan di JobStreet]({it['url']})")
+    if it.get("note"):
+        lines.append(f"- **Catatan proses:** {_md_one_line(it['note'])}")
+    lines.append("")
+    lines += ["#### Deskripsi dan persyaratan", "", it["description"] or it["detail_error"] or "-", ""]
+    lines += ["#### Pertanyaan perusahaan", ""]
+    lines += [it["questions"] or "Tidak ada pertanyaan dari perusahaan.", ""]
+    lines += ["#### Jawaban bot", ""]
+    lines += [it["answers"] or "Belum ada jawaban tercatat.", ""]
+    lines += ["#### Profil perusahaan", ""]
+    lines += [it["company_profile"] or "Profil perusahaan tidak tersedia di halaman lowongan.", ""]
+    return lines
+
+
+def build_markdown(date_str, items, runs, include_all=False):
+    """Bangun laporan Markdown lengkap untuk sesi terakhir dan lamaran terkirim."""
+    latest = runs[-1] if runs else None
+    label = f"hingga {_date_label(datetime.now().strftime('%Y-%m-%d'))}" if include_all else _date_label(date_str)
+    now = datetime.now()
+    lines = [
+        f"# Laporan JagaLamar - {label}",
+        "",
+        f"Diperbarui {_date_label(now.strftime('%Y-%m-%d'))} pukul {now:%H:%M} WIB.",
+        "",
+        "Dokumen ini menggabungkan ringkasan pemeriksaan lowongan dengan bukti lamaran yang berhasil dikirim.",
+        "",
+        "## Ringkasan",
+        "",
+        f"- **Lamaran terkirim dalam laporan ini:** {len(items)}",
+        f"- **Sesi pemeriksaan tercatat:** {len(runs)}",
+    ]
+    if latest:
+        lines.append(
+            f"- **Sesi terakhir:** {latest.get('mode', '-')} pukul {_time_only(latest.get('started_at'))}, "
+            f"status {_run_status(latest)}."
+        )
+    else:
+        lines.append("- **Sesi terakhir:** belum ada catatan sesi untuk tanggal ini.")
+    lines.append("")
+    if latest:
+        lines += [f"### Rincian sesi terakhir ({latest.get('mode', '-')} pukul {_time_only(latest.get('started_at'))})", ""]
+        lines += _md_table(["Tahap", "Jumlah"], summary_counts(latest))
+        lines += ["", "## Kriteria yang dipakai", ""]
+        lines += _md_table(["Kriteria", "Nilai"], criteria_rows(latest))
+        skip_rows = skipped_card_rows(latest)
+        if skip_rows:
+            lines += ["", "## Alasan lowongan dilewati sebelum detail", ""]
+            lines += _md_table(["Alasan", "Jumlah"], skip_rows)
+        samples = [str(x) for x in latest.get("outside_area_samples") or [] if str(x).strip()]
+        if samples:
+            lines += ["", "Contoh lokasi kartu yang ditolak karena di luar area: " + "; ".join(samples) + "."]
+        lines += ["", "## Hasil evaluasi kandidat", ""]
+        groups = evaluation_groups(latest)
+        shown_any = False
+        for decision in DECISION_ORDER:
+            group = groups.get(decision) or []
+            if not group:
+                continue
+            shown_any = True
+            if decision == "rejected":
+                ordered = group
+            else:
+                ordered = sorted(group, key=lambda item: -_num(item.get("score")))
+            lines += [f"### {_decision_label(decision)} ({len(group)})", ""]
+            for index, ev in enumerate(ordered, 1):
+                lines += _candidate_markdown(ev, index)
+        if not shown_any:
+            lines.append("Tidak ada kandidat yang mencapai tahap evaluasi detail pada sesi ini.")
+    else:
+        lines.append("Belum ada catatan pemeriksaan lowongan untuk tanggal ini. Bagian di bawah hanya memuat lamaran terkirim yang tercatat di log lokal.")
+
+    if runs:
+        lines += ["", "## Aktivitas sesi", ""]
+        rows = []
+        for run in runs:
+            counts = run.get("counts") or {}
+            rows.append([
+                _time_only(run.get("started_at")),
+                run.get("mode", "-"),
+                _run_status(run),
+                _num(counts.get("unique_cards")),
+                _num(counts.get("detail_scanned")),
+                _num(counts.get("recommended")),
+                _num(counts.get("review")),
+                _num(counts.get("rejected")),
+                _num(counts.get("sent")),
+                _num(counts.get("dry_run")),
+                _num(counts.get("failed")),
+            ])
+        lines += _md_table(
+            ["Waktu", "Mode", "Status", "Kartu unik", "Detail", "Direkomendasikan", "Tinjau", "Ditolak", "Terkirim", "Uji", "Gagal"],
+            rows,
+        )
+
+    lines += ["", f"## Lowongan yang berhasil dilamar ({len(items)})", ""]
+    if items:
+        for index, item in enumerate(items, 1):
+            lines += _sent_markdown(item, index)
+    else:
+        lines.append("Belum ada lamaran berstatus terkirim pada cakupan laporan ini.")
+
+    issues = []
+    for run in runs:
+        if run.get("paused"):
+            issues.append(f"Sesi {run.get('mode', '-')} pukul {_time_only(run.get('started_at'))} dijeda di tengah proses.")
+        if run.get("error"):
+            issues.append(
+                f"### Gagal jalan - {run.get('mode', '-')} pukul {_time_only(run.get('started_at'))}\n\n"
+                f"```\n{safe_text(run.get('error')).strip()[:1500]}\n```"
+            )
+    if issues:
+        lines += ["", "## Kendala sesi", ""]
+        for issue in issues:
+            lines += [issue, ""]
+
+    lines += [
+        "",
+        "## Catatan",
+        "",
+        "- Lowongan unik adalah lowongan yang berbeda berdasarkan ID lowongan pada sesi tersebut; duplikat dari beberapa kata kunci tidak dihitung dua kali.",
+        "- Kandidat yang tidak masuk antrean detail karena batas kandidat belum dinilai. Laporan tidak mengklaim seluruh lowongan di pasar.",
+        "- Skor 0-10 adalah ukuran bukti kecocokan teks, bukan peluang diterima kerja atau jaminan lolos seleksi.",
+        "- Laporan Markdown diperbarui setiap kali mesin menjalankan preview, dry-run, atau apply.",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- excel
@@ -238,6 +690,129 @@ CENTER = Alignment(horizontal="center", vertical="top", wrap_text=True)
 THIN = Side(style="thin", color="C9D3E0")
 BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 ALT_FILL = PatternFill("solid", fgColor="F2F6FB")
+
+
+def _excel_block(ws, start_row, title, rows):
+    ws.cell(row=start_row, column=1, value=title).font = Font(bold=True, size=12, color="1F4E79")
+    ws.merge_cells(start_row=start_row, start_column=1, end_row=start_row, end_column=2)
+    row = start_row + 1
+    for label, value in rows:
+        left = ws.cell(row=row, column=1, value=label)
+        right = ws.cell(row=row, column=2, value=value)
+        left.font = Font(bold=True)
+        left.alignment = WRAP
+        right.alignment = WRAP
+        left.border = BORDER
+        right.border = BORDER
+        row += 1
+    return row + 1
+
+
+def _build_summary_sheet(wb, date_label, items, runs):
+    latest = runs[-1] if runs else None
+    ws = wb.active
+    ws.title = "Ringkasan"
+    ws.column_dimensions["A"].width = 62
+    ws.column_dimensions["B"].width = 96
+    ws["A1"] = f"Laporan JagaLamar - {date_label}"
+    ws["A1"].font = Font(bold=True, size=16, color="1F4E79")
+    ws["A2"] = (
+        "Dokumen ini menggabungkan jumlah lowongan yang dilihat, hasil seleksi, alasan, "
+        "dan detail lamaran yang berhasil terkirim. Gunakan sheet lain untuk data per lowongan."
+    )
+    ws["A2"].alignment = WRAP
+    ws.merge_cells("A2:B2")
+    row = 4
+    top = [("Lamaran terkirim dalam laporan ini", len(items)), ("Sesi pemeriksaan tercatat", len(runs))]
+    if latest:
+        top += summary_counts(latest)
+    row = _excel_block(ws, row, "Jumlah laporan dan sesi terakhir", top)
+    if latest:
+        row = _excel_block(ws, row, "Kriteria yang dipakai pada sesi terakhir", criteria_rows(latest))
+        skips = skipped_card_rows(latest)
+        if skips:
+            row = _excel_block(ws, row, "Alasan lowongan dilewati sebelum detail", skips)
+    else:
+        ws.cell(row=row, column=1, value="Belum ada catatan sesi pemeriksaan untuk tanggal ini.").font = Font(italic=True)
+
+
+def _build_activity_sheet(wb, runs):
+    ws = wb.create_sheet("Aktivitas Sesi")
+    headers = ["Waktu", "Mode", "Status", "Kartu unik", "Detail", "Direkomendasikan",
+               "Perlu ditinjau", "Ditolak", "Terkirim", "Uji formulir", "Gagal", "Belum diproses", "Catatan"]
+    for col, header in enumerate(headers, 1):
+        ws.cell(row=1, column=col, value=header)
+    style_header(ws, 1, len(headers))
+    set_widths(ws, [20, 11, 24, 11, 10, 16, 14, 10, 10, 12, 10, 15, 50])
+    ws.freeze_panes = "A2"
+    for row_index, run in enumerate(runs, 2):
+        counts = run.get("counts") or {}
+        note = ""
+        if run.get("paused"):
+            note = "Dijeda di tengah proses"
+        if run.get("error"):
+            note = "Gagal: " + safe_text(run.get("error")).strip().splitlines()[-1][:240]
+        values = [
+            run.get("started_at", ""), run.get("mode", ""), _run_status(run),
+            _num(counts.get("unique_cards")), _num(counts.get("detail_scanned")),
+            _num(counts.get("recommended")), _num(counts.get("review")), _num(counts.get("rejected")),
+            _num(counts.get("sent")), _num(counts.get("dry_run")), _num(counts.get("failed")),
+            _num(counts.get("pending")), note,
+        ]
+        for col, value in enumerate(values, 1):
+            cell = ws.cell(row=row_index, column=col, value=value)
+            cell.alignment = WRAP
+            cell.border = BORDER
+            if row_index % 2 == 0:
+                cell.fill = ALT_FILL
+    return ws
+
+
+def _build_evaluation_sheet(wb, latest):
+    ws = wb.create_sheet("Hasil Evaluasi")
+    headers = ["No", "Posisi", "Perusahaan", "Lokasi", "Gaji", "Keputusan", "Skor",
+               "Status", "Alasan", "Peringatan", "Data Belum Diketahui", "Tautan", "ID Lowongan", "Sumber"]
+    widths = [5, 30, 28, 24, 20, 22, 8, 20, 80, 50, 28, 42, 14, 28]
+    ws["A1"] = "Hasil evaluasi kandidat - sesi terakhir"
+    ws["A1"].font = Font(bold=True, size=16, color="1F4E79")
+    ws.merge_cells("A1:N1")
+    for col, header in enumerate(headers, 1):
+        ws.cell(row=3, column=col, value=header)
+    style_header(ws, 3, len(headers))
+    set_widths(ws, widths)
+    ws.freeze_panes = "A4"
+    evals = (latest or {}).get("evaluations") or []
+    ws.auto_filter.ref = f"A3:N{3 + max(1, len(evals))}"
+    for row_index, ev in enumerate(evals, 4):
+        job_id = str(ev.get("job_id") or "")
+        url = f"{BASE}/id/job/{job_id}" if job_id else ""
+        reasons = "\n".join(_eval_reasons(ev))
+        warnings = "\n".join(_eval_warnings(ev))
+        missing = ", ".join(str(x) for x in (ev.get("missing") or []) if str(x).strip())
+        values = [
+            row_index - 3, ev.get("title", ""), ev.get("company", ""), ev.get("location", ""),
+            ev.get("salary", "") or "Tidak dicantumkan", _decision_label(ev.get("decision")),
+            _num(ev.get("score")), _eval_status(ev), reasons or "-", warnings or "-", missing or "-",
+            url, job_id, ev.get("source", ""),
+        ]
+        for col, value in enumerate(values, 1):
+            cell = ws.cell(row=row_index, column=col, value=value)
+            cell.alignment = CENTER if col in (1, 6, 7, 8) else WRAP
+            cell.border = BORDER
+            if row_index % 2 == 0:
+                cell.fill = ALT_FILL
+        link = ws.cell(row=row_index, column=12)
+        if url:
+            link.hyperlink = url
+            link.font = Font(color="0563C1", underline="single", size=9)
+        lines = 1
+        for text, width in ((reasons, 80), (warnings, 50)):
+            for line in str(text or "").split("\n"):
+                lines = max(lines, max(1, math.ceil(len(line) / max(10, width * 1.05))))
+        ws.row_dimensions[row_index].height = min(260, max(32, lines * 13 + 8))
+    if not evals:
+        ws.cell(row=4, column=1, value="Belum ada hasil evaluasi pada sesi terakhir.").font = Font(italic=True)
+    return ws
 
 
 def style_header(ws, row_idx, ncols):
@@ -254,11 +829,14 @@ def set_widths(ws, widths):
         ws.column_dimensions[get_column_letter(i)].width = w
 
 
-def build_excel(date_label, items, path):
+def build_excel(date_label, items, path, runs=None):
+    runs = runs or []
+    latest = runs[-1] if runs else None
     wb = Workbook()
+    _build_summary_sheet(wb, date_label, items, runs)
 
     # ---------------- Daftar Lamaran
-    ws = wb.active
+    ws = wb.create_sheet("Daftar Lamaran")
     ws.title = "Daftar Lamaran"
     ws["A1"] = f"Laporan Lamaran JobStreet - {date_label}"
     ws["A1"].font = Font(bold=True, size=16, color="1F4E79")
@@ -284,8 +862,9 @@ def build_excel(date_label, items, path):
 
     for n, it in enumerate(items, 1):
         r = hdr_row + n
+        reasons = "\n".join(it.get("fit_reasons") or []) or it["why"]
         vals = [n, it["ts"], it["title"], it["company"], it["work_type"], it["classification"],
-                it["work_arrangement"], it["location"], it["salary"], it["score"], it["why"],
+                it["work_arrangement"], it["location"], it["salary"], it["score"], reasons,
                 it["source"], it["variant"], it["url"], "", ""]
         for c, v in enumerate(vals, 1):
             cell = ws.cell(row=r, column=c, value=v)
@@ -329,11 +908,12 @@ def build_excel(date_label, items, path):
     for n, it in enumerate(items, 1):
         r = drow + n
         desc = it["description"] or it["detail_error"]
+        reasons = "\n".join(it.get("fit_reasons") or []) or it["why"]
         vals = [n, it["title"], it["company"], it["work_type"], it["classification"],
                 it["work_arrangement"], it["location"], it["salary"], desc,
                 it["questions"] or "-", it["answers"] or "-",
                 it["company_profile"] or "-", it["posted"] or "-", it["ts"],
-                it["score"], it["why"], it["source"], it["variant"], it["url"]]
+                it["score"], reasons, it["source"], it["variant"], it["url"]]
         for c, v in enumerate(vals, 1):
             cell = ws2.cell(row=r, column=c, value=v)
             cell.alignment = CENTER if c in (1, 4, 15, 18) else WRAP
@@ -353,6 +933,9 @@ def build_excel(date_label, items, path):
                 lines = max(lines, nline)
         ws2.row_dimensions[r].height = min(409, max(70, lines * 13 + 10))
 
+    _build_evaluation_sheet(wb, latest)
+    _build_activity_sheet(wb, runs)
+
     # ---------------- Panduan
     ws3 = wb.create_sheet("Panduan")
     ws3.column_dimensions["A"].width = 32
@@ -364,8 +947,10 @@ def build_excel(date_label, items, path):
         ("Tipe Pekerjaan", "Jenis kontrak dari JobStreet: Full time, Kontrak/Temporer, dan lain-lain."),
         ("Klasifikasi", "Bidang dan subbidang pekerjaan menurut JobStreet."),
         ("Pengaturan Kerja", "Hibrid, remote, atau on-site jika lowongan mencantumkannya."),
-        ("Skor Seleksi", "Skor bot dihitung dari bobot kata kunci judul dan klasifikasi pada konfigurasi."),
-        ("Alasan Seleksi", "Kata kunci yang membuat lowongan lolos filter."),
+        ("Skor Seleksi", "Skor bukti 0-10 dihitung setelah halaman detail dibaca. Kata kunci peran di deskripsi adalah bukti utama; judul, kategori, keterampilan profil, dan gaji menjadi penguat."),
+        ("Alasan Seleksi", "Alasan lengkap dari penilai, termasuk kutipan deskripsi dan peringatan. Keputusan ada di sheet 'Hasil Evaluasi'."),
+        ("Hasil Evaluasi", "Sheet 'Hasil Evaluasi' memuat semua kandidat yang dibuka halaman detailnya, termasuk yang ditolak atau perlu ditinjau."),
+        ("Aktivitas Sesi", "Sheet 'Aktivitas Sesi' memuat jumlah kartu, detail, keputusan, dan hasil tiap sesi."),
         ("Sumber Lowongan", "Cara lowongan ditemukan: pencarian otomatis, job pilihan manual, atau rekomendasi email."),
         ("Varian Surat", "Varian templat surat yang dipakai untuk lamaran ini."),
         ("Kamu Suka?", "Pilih Ya atau Tidak dari daftar dropdown. Dipakai untuk evaluasi."),
@@ -429,7 +1014,102 @@ def cell_text(cell, text, size=8.5, bold=False, color=None):
     return p
 
 
-def build_docx(date_label, items, path):
+def _docx_table(doc, headers, rows, widths=None, font_size=8.5):
+    table = doc.add_table(rows=1, cols=len(headers))
+    table.style = "Table Grid"
+    for index, header in enumerate(headers):
+        cell = table.rows[0].cells[index]
+        cell_text(cell, header, size=font_size, bold=True, color="FFFFFF")
+        set_cell_shading(cell, "1F4E79")
+    for row in rows:
+        cells = table.add_row().cells
+        for index, value in enumerate(row):
+            cell_text(cells[index], str(value), size=font_size)
+            if widths and index < len(widths):
+                cells[index].width = widths[index]
+    if widths:
+        for row in table.rows:
+            for index, cell in enumerate(row.cells):
+                if index < len(widths):
+                    cell.width = widths[index]
+    return table
+
+
+def _docx_run_overview(doc, runs, items):
+    doc.add_heading("Ringkasan Pemeriksaan", level=1)
+    if not runs:
+        doc.add_paragraph("Belum ada catatan sesi pemeriksaan untuk tanggal ini.")
+        return
+    latest = runs[-1]
+    doc.add_paragraph(
+        f"Sesi terakhir: {latest.get('mode', '-')} pukul {_time_only(latest.get('started_at'))}, "
+        f"status {_run_status(latest)}. Lamaran terkirim dalam laporan ini: {len(items)}."
+    )
+    _docx_table(
+        doc, ["Tahap", "Jumlah"], [[label, value] for label, value in summary_counts(latest)],
+        widths=[Cm(11.2), Cm(4.8)],
+    )
+    doc.add_heading("Kriteria yang Dipakai", level=2)
+    _docx_table(
+        doc, ["Kriteria", "Nilai"], [[label, value] for label, value in criteria_rows(latest)],
+        widths=[Cm(6.0), Cm(10.0)],
+    )
+    skips = skipped_card_rows(latest)
+    if skips:
+        doc.add_heading("Alasan Lowongan Dilewati Sebelum Detail", level=2)
+        _docx_table(doc, ["Alasan", "Jumlah"], [[label, value] for label, value in skips], widths=[Cm(12.4), Cm(3.6)])
+    samples = [str(x) for x in latest.get("outside_area_samples") or [] if str(x).strip()]
+    if samples:
+        doc.add_paragraph("Contoh lokasi kartu di luar area: " + "; ".join(samples) + ".")
+    doc.add_heading("Hasil Evaluasi Kandidat", level=2)
+    groups = evaluation_groups(latest)
+    any_group = False
+    for decision in DECISION_ORDER:
+        group = groups.get(decision) or []
+        if not group:
+            continue
+        any_group = True
+        if decision == "rejected":
+            ordered = group
+        else:
+            ordered = sorted(group, key=lambda item: -_num(item.get("score")))
+        doc.add_heading(f"{_decision_label(decision)} ({len(group)})", level=3)
+        for index, ev in enumerate(ordered, 1):
+            title = safe_text(ev.get("title")) or "(judul tidak tersedia)"
+            company = safe_text(ev.get("company")) or "(perusahaan tidak tersedia)"
+            p = doc.add_paragraph()
+            p.add_run(f"{index}. {title} - {company}").bold = True
+            p.add_run(f" (skor {_num(ev.get('score'))}/10; {_eval_status(ev)})")
+            for reason in _eval_reasons(ev):
+                doc.add_paragraph(reason, style="List Bullet")
+            for warning in _eval_warnings(ev):
+                doc.add_paragraph(f"Peringatan: {warning}", style="List Bullet")
+            missing = [str(x).strip() for x in (ev.get("missing") or []) if str(x).strip()]
+            if missing:
+                doc.add_paragraph("Belum diketahui: " + ", ".join(missing), style="List Bullet")
+    if not any_group:
+        doc.add_paragraph("Tidak ada kandidat yang mencapai tahap evaluasi detail pada sesi ini.")
+    doc.add_heading("Aktivitas Sesi", level=2)
+    rows = []
+    for run in runs:
+        counts = run.get("counts") or {}
+        rows.append([
+            _time_only(run.get("started_at")), run.get("mode", "-"), _run_status(run),
+            _num(counts.get("unique_cards")), _num(counts.get("detail_scanned")),
+            _num(counts.get("recommended")), _num(counts.get("review")), _num(counts.get("rejected")),
+            _num(counts.get("sent")), _num(counts.get("dry_run")), _num(counts.get("failed")),
+        ])
+    _docx_table(
+        doc,
+        ["Waktu", "Mode", "Status", "Kartu unik", "Detail", "Rekomendasi", "Tinjau", "Tolak", "Terkirim", "Uji", "Gagal"],
+        rows,
+        widths=[Cm(1.3), Cm(1.6), Cm(2.2), Cm(1.4), Cm(1.2), Cm(1.8), Cm(1.3), Cm(1.2), Cm(1.5), Cm(1.0), Cm(1.2)],
+        font_size=7.5,
+    )
+
+
+def build_docx(date_label, items, path, runs=None):
+    runs = runs or []
     doc = Document()
     for sec in doc.sections:
         sec.top_margin = Cm(1.6)
@@ -442,13 +1122,18 @@ def build_docx(date_label, items, path):
     style.font.size = Pt(10)
     style.paragraph_format.space_after = Pt(4)
 
-    h = doc.add_heading(f"Laporan Lamaran JobStreet - {date_label}", level=0)
+    h = doc.add_heading(f"Laporan JagaLamar - {date_label}", level=0)
     for run in h.runs:
         run.font.color.rgb = RGBColor(0x1F, 0x4E, 0x79)
-    doc.add_paragraph(f"{len(items)} lamaran berhasil terkirim. Detail diambil dari halaman lowongan JobStreet.")
+    doc.add_paragraph(
+        f"{len(items)} lamaran berhasil terkirim. Ringkasan pemeriksaan, alasan seleksi, "
+        "dan detail lowongan diambil dari halaman JobStreet."
+    )
 
-    # tabel ringkasan
-    doc.add_heading("Ringkasan", level=1)
+    _docx_run_overview(doc, runs, items)
+
+    # tabel ringkasan lamaran terkirim
+    doc.add_heading("Lamaran Terkirim", level=1)
     t = doc.add_table(rows=1, cols=6)
     t.style = "Table Grid"
     headers = ["No", "Posisi", "Perusahaan", "Tipe", "Lokasi", "Gaji"]
@@ -470,6 +1155,7 @@ def build_docx(date_label, items, path):
     for n, it in enumerate(items, 1):
         doc.add_page_break()
         doc.add_heading(f"{n}. {it['title']} - {it['company']}", level=1)
+        reasons = "\n".join(it.get("fit_reasons") or []) or it["why"] or "-"
         fields = [
             ("Posisi", it["title"]),
             ("Perusahaan", it["company"]),
@@ -481,10 +1167,14 @@ def build_docx(date_label, items, path):
             ("Diposting", it["posted"] or "Tidak disebutkan"),
             ("Tanggal lamaran", it["ts"]),
             ("Skor seleksi", it["score"] or "-"),
-            ("Alasan seleksi", it["why"] or "-"),
+            ("Alasan seleksi", reasons),
             ("Sumber lowongan", it["source"] or "-"),
             ("Varian surat", it["variant"] or "-"),
         ]
+        if it.get("fit_warnings"):
+            fields.append(("Peringatan", "\n".join(it["fit_warnings"])))
+        if it.get("fit_missing"):
+            fields.append(("Data belum diketahui", ", ".join(it["fit_missing"])))
         ft = doc.add_table(rows=0, cols=2)
         ft.style = "Table Grid"
         for k, v in fields:
@@ -530,7 +1220,7 @@ def build_docx(date_label, items, path):
         else:
             doc.add_paragraph("Profil perusahaan tidak tersedia di halaman lowongan.")
 
-    doc.core_properties.title = f"Laporan Lamaran JobStreet {date_label}"
+    doc.core_properties.title = f"Laporan JagaLamar {date_label}"
     doc.save(path)
 
 
@@ -538,18 +1228,30 @@ def build_docx(date_label, items, path):
 def generate_daily_report(date_str=None, refresh=False, include_all=False):
     if not date_str:
         date_str = datetime.now().strftime("%Y-%m-%d")
+    runs = load_run_records(None if include_all else date_str, include_all=include_all)
     rows = sent_rows(date_str=date_str, include_all=include_all)
-    if not rows:
-        print("tidak ada lamaran terkirim untuk dilaporkan", flush=True)
+    if not rows and not runs:
+        print("tidak ada catatan pencarian atau lamaran terkirim untuk dilaporkan", flush=True)
         return None, None
-    ensure_details(rows, refresh=refresh)
-    items = [enrich(r) for r in rows]
+    try:
+        ensure_details(rows, refresh=refresh)
+    except engine_control.AutomationPaused as exc:
+        print(f"pengambilan detail tambahan dijeda: {exc}. Laporan memakai detail yang sudah tersimpan.", flush=True)
+    items = attach_evaluations([enrich(r) for r in rows], runs)
     REPORTS_DIR.mkdir(exist_ok=True)
+    markdown_path = REPORTS_DIR / (
+        f"laporan-lamaran-sd-{date_str}.md" if include_all else f"{date_str}.md"
+    )
+    markdown_path.write_text(
+        build_markdown(date_str, items, runs, include_all=include_all),
+        encoding="utf-8",
+    )
+    print(f"Markdown: {markdown_path}", flush=True)
     suffix = f"sd-{date_str}" if include_all else date_str
     xlsx = REPORTS_DIR / f"laporan-lamaran-{suffix}.xlsx"
     docx_path = REPORTS_DIR / f"laporan-lamaran-{suffix}.docx"
-    build_excel(suffix, items, xlsx)
-    build_docx(suffix, items, docx_path)
+    build_excel(suffix, items, xlsx, runs=runs)
+    build_docx(suffix, items, docx_path, runs=runs)
     return xlsx, docx_path
 
 
