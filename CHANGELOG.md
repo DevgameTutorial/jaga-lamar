@@ -2,7 +2,7 @@
 
 Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapkan, penomoran mengikuti versi rilis.
 
-## Belum dirilis setelah rilis v1.1.0 · paket tetap 1.1.0
+## 1.2.0 · 2026-12-21
 
 Laporan akhir kini disusun dari yang paling utama dan dapat dipindai. Rincian panjang dipisahkan dari ringkasan.
 
@@ -17,6 +17,7 @@ Laporan akhir kini disusun dari yang paling utama dan dapat dipindai. Rincian pa
 
 - `reports/YYYY-MM-DD.md` kini berisi ringkasan berurutan dan pendek. Rincian lama dipindahkan ke `reports/laporan-lengkap-YYYY-MM-DD.md`, sementara Excel dan Word tetap memuat rincian lengkap.
 - Tab Laporan menampilkan kartu ringkasan per tanggal, tombol untuk memilih tanggal, tautan lowongan, tombol buka berkas, dan teks Markdown terpisah. Markdown mentah tidak lagi menjadi tampilan utama.
+- README memakai tangkapan layar terbaru untuk Ringkasan, Profil & Surat, Kriteria Lowongan, dan Laporan, serta menambahkan tautan dukungan Trakteer.
 
 ## 1.1.0 · 2026-12-20
 

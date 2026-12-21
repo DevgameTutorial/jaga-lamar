@@ -1,60 +1,39 @@
-# JagaLamar v1.1.0
+# JagaLamar v1.2.0
 
-Dirilis 20 Desember 2026. Versi paket tetap 1.1.0.
+Dirilis 21 Desember 2026.
 
-Rilis ini mengubah cara JagaLamar memilih lowongan. Keputusan diambil setelah halaman detail dibaca, laporan menjelaskan alasan seleksi, dan mode penjalanan dikunci untuk jadwal maupun tombol aksi.
+Rilis ini membuat laporan akhir lebih ringkas dan terurut, menampilkan ringkasannya langsung di Ruang Kendali, serta membuka laporan Excel dan Word dari antarmuka. Versi paket naik ke 1.2.0.
 
 ## Yang baru ditambahkan
 
-### Penilaian lowongan dari halaman detail
+### Laporan ringkas berurutan
 
-- JagaLamar membuka halaman detail sebelum memilih kandidat. Deskripsi, judul, kategori, keterampilan profil, dan gaji menjadi bukti.
-- Setiap kandidat mendapat keputusan **Direkomendasikan**, **Perlu ditinjau**, atau **Tidak memenuhi syarat** beserta alasan dan kutipan bukti.
-- Deskripsi yang kosong, terlalu pendek, atau gagal dibaca masuk **Perlu ditinjau** dan tidak dikirim otomatis.
-- Bukti diambil dari isi lowongan. Baris pembuka yang hanya mengulang judul tidak dihitung.
-- Detail yang sudah dibaca disimpan di `details/<job_id>.json` untuk laporan.
+- Laporan harian kini disusun menurut prioritas: **Lolos kriteria / terkirim**, **Perlu ditinjau**, lalu **Ditolak berskor cukup tinggi**.
+- Setiap kandidat memuat judul lowongan, perusahaan, gaji, status, skor, alasan singkat, dan tautan lowongan.
+- Kandidat yang ditolak di bawah ambang `max(minScore, 3)` tidak ditampilkan agar laporan tetap fokus. Maksimal delapan kandidat berstatus ditolak berskor cukup tinggi ditampilkan.
+- Ringkasan tersedia sebagai `reports/YYYY-MM-DD.md` dan `reports/summary-YYYY-MM-DD.json`. Rincian lengkap tetap disimpan di `reports/laporan-lengkap-YYYY-MM-DD.md`, Excel, dan Word.
 
-### Laporan seleksi yang lengkap
+### Tampilan Laporan di Ruang Kendali
 
-- Setiap sesi preview, dry-run, dan apply menulis `runs/<run_id>.json`.
-- Laporan harian Markdown, Excel, dan Word kini dibuat juga ketika belum ada lamaran terkirim.
-- Laporan memuat jumlah kartu yang dibaca, lowongan unik, duplikat, halaman detail, keputusan, alasan, kriteria yang dipakai, dan sebaran lokasi di luar area.
-- Laporan lamaran terkirim memuat data posisi, perusahaan, gaji, alasan seleksi, pertanyaan, jawaban, profil perusahaan, tautan, dan deskripsi lengkap.
+- Tab **Laporan** menampilkan kartu ringkasan per tanggal, statistik sesi, dan kandidat sesuai urutan prioritas.
+- Tombol **Buka Excel** dan **Buka Word** membuka berkas laporan di aplikasi desktop default melalui layanan Host `desktopFiles.open`.
+- Tombol **Lihat teks Markdown** menampilkan versi ringkas teks tanpa menjadikan Markdown mentah sebagai tampilan utama.
 
-### Mode penjalanan terkunci
+### Ringkasan untuk agen
 
-- Kartu **Mode penjalanan** di Ringkasan memiliki tiga pilihan: **Hanya mencari**, **Minta tinjauan**, dan **Langsung apply**.
-- Memilih mode langsung menyimpan dan menguncinya di `run-mode.json`. Mode yang sama dipakai oleh jadwal otomatis dan tombol aksi.
-- Sebelum ada mode yang dipilih, proses non-login ditolak. Mode berbeda juga ditolak.
-- Peralihan ke **Langsung apply** meminta konfirmasi tambahan. Menjalankan mode terkunci tetap meminta konfirmasi sebelum Chrome dibuka.
-- Perubahan mode dari halaman lain ditolak bila mode sudah berubah lebih dulu.
-- Agen dapat memeriksa `plugin.runMode` dari `jagalamar_status` dan mengubah mode melalui `jagalamar_control action=mode` dengan `confirm: true`.
-- Prompt jadwal harian membaca mode terkunci dari status, bukan selalu memanggil `apply`.
-
-### Kriteria lebih fleksibel, tetap punya bukti
-
-- Lowongan tidak lagi wajib memuat satu frasa persis di deskripsi. Cukup dua sinyal bukti berbeda dari deskripsi, judul, kategori, dan keterampilan profil, atau dua kata kunci peran berbeda di deskripsi.
-- Frasa peran seperti `backend developer` mengenali `backend engineer`.
-- Pilihan lokasi seperti `Kabupaten Bogor` mengenali label `Bogor, Jawa Barat`. `Kelapa Nunggal` mengenali `Klapanunggal`.
-- Pencarian membaca hingga lima halaman per kata kunci selama antrean kandidat belum penuh.
-
-### Ruang Kendali yang lebih ringkas
-
-- Navigasi tab berbentuk pil, kartu lebih lapang, dan aksi utama berada di atas.
-- Panduan rinci dilipat di balik baris ringkas; petunjuk singkat tetap tampil di setiap isian.
-- Tombol dan dialog mengikuti mode yang terkunci.
+- `jagalamar_reports action=summary` mengembalikan ringkasan terstruktur yang siap disampaikan kepada pengguna.
+- Prompt jadwal harian dan panduan Job-Hunting-Agent meminta agen menyampaikan ringkasan singkat setelah proses selesai, bukan log mentah atau laporan panjang.
+- README memakai tangkapan layar terbaru untuk Ringkasan, Profil & Surat, Kriteria Lowongan, dan Laporan. Data pribadi pada contoh Profil & Surat disamarkan. Bagian akhir README memuat tautan dukungan Trakteer.
 
 ## Bug yang diperbaiki
 
-- **Login manual JobStreet diberi waktu cukup.** Jendela Chrome kini terlihat dan menunggu sampai halaman profil terdeteksi, paling lama 10 menit. Sebelumnya jendela hanya diperiksa sekali setelah 4 detik lalu ditutup.
-- **Kriteria bukti yang terlalu kaku tidak lagi menolak lowongan relevan.** Sebelumnya satu kata kunci harus muncul persis di deskripsi. Uji preview 20 Des 2026 menunjukkan 5 kandidat direkomendasikan dari 16 halaman detail, naik dari 0 dari 10 halaman detail sebelum perbaikan.
-- **Pencocokan wilayah tidak salah menahan lowongan.** Label kota untuk wilayah yang diterima dan variasi ejaan distrik kini dikenali.
-- **Pembaca gaji menangani rentang dengan satuan campuran.** Batas bawah yang dipakai, bukan satuan dari angka kedua.
-- **Kandidat tidak lagi dibuang oleh `minScore` kartu sebelum halaman detail dibuka.** Kartu hanya menjadi antrean pemeriksaan.
-- **Kegagalan login tidak lagi menulis alamat OAuth lengkap ke laporan.**
+- **Laporan terlalu panjang dan sulit dipindai.** Sebelumnya laporan Markdown memuat semua kandidat ditolak, rincian berulang, dan data proses yang tidak penting bagi pengguna. Kini laporan utama hanya menampilkan kandidat penting dalam urutan prioritas.
+- **Excel dan Word tidak dapat dibuka dari antarmuka.** Sebelumnya tab Laporan hanya menampilkan Markdown dan menyuruh pengguna membuka berkas melalui agen. Kini tombol **Buka Excel** dan **Buka Word** tersedia langsung di tab Laporan.
+- **Agen harus membaca laporan panjang untuk menyampaikan hasil.** `jagalamar_reports action=summary` menyediakan ringkasan pendek yang siap dipakai.
 
 ## Verifikasi
 
-- 56 tes Python dan 21 tes JavaScript lulus.
+- 57 tes Python dan 22 tes JavaScript lulus.
 - `npm run check` lulus.
-- Uji preview live: 1.158 kartu, 531 lowongan unik, 16 halaman detail, 5 direkomendasikan, 0 dikirim karena mode preview.
+- Tombol Buka Excel dan Buka Word sudah diuji pada laporan 21 Desember 2026 dan membuka berkas di aplikasi desktop.
+- Ringkasan uji 21 Desember 2026 menyusut dari 42.607 karakter menjadi 4.419 karakter tanpa menghilangkan tautan lowongan.

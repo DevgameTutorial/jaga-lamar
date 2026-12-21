@@ -1,6 +1,6 @@
 # Peta pengembangan JagaLamar
 
-Versi plugin saat ini **1.1.0**. Isi peta ini mengikuti keadaan yang diperiksa di repositori dan profil desktop pengembang.
+Versi plugin saat ini **1.2.0**. Isi peta ini mengikuti keadaan yang diperiksa di repositori dan profil desktop pengembang.
 
 ## Selesai pada rilis lokal mandiri
 
@@ -29,5 +29,5 @@ Versi plugin saat ini **1.1.0**. Isi peta ini mengikuti keadaan yang diperiksa d
 - [ ] Jalur UI untuk memicu pembacaan model langsung dari tombol atau unggah CV. Saat ini agen membaca CV melalui percakapan DSH lalu menyimpan draf dengan `jagalamar_setup`; halaman menyunting draf tersebut.
 - [ ] Dukungan resmi macOS/Linux dan pemilihan browser terkelola bila Chrome sistem tidak tersedia di luar Windows.
 - [ ] Filter bentuk pekerjaan, cara kerja, wilayah dikecualikan, beberapa kota, riwayat aktivitas, dan pemulihan pengaturan dari halaman.
-- [ ] Penilai lanjutan untuk bagian persyaratan, senioritas, dan jam kerja. Versi 1.1.0 sudah memakai deskripsi penuh, tetapi belum memahami negasi atau arti kalimat secara semantik.
+- [ ] Penilai lanjutan untuk bagian persyaratan, senioritas, dan jam kerja. Versi 1.2.0 sudah memakai deskripsi penuh, tetapi belum memahami negasi atau arti kalimat secara semantik.
 - [ ] Publikasi npm/GitHub dan pembaruan versi menunggu persetujuan serta instruksi eksplisit pemilik.

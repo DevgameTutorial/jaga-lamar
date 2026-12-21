@@ -36,7 +36,7 @@ npm run setup
 
 **3. Buka JagaLamar dan periksa keadaan**
 
-Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.1.0 dan status **Dijeda**.
+Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.2.0 dan status **Dijeda**.
 
 **4. Masuk ke JobStreet sekali**
 
