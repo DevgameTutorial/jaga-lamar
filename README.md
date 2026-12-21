@@ -64,7 +64,7 @@ Buka **JagaLamar** di sidebar. Panel mengikuti tema terang atau gelap DeepSeek H
 
 ![Tab Ringkasan JagaLamar menampilkan status aktif, tiga pilihan jenis penjalanan, dan pengiriman hari ini](docs/images/ringkasan.png)
 
-*Contoh tab **Ringkasan** dengan kartu **Mode penjalanan**: Hanya mencari, Minta tinjauan, dan Langsung apply.*
+*Contoh tab **Ringkasan** dengan kartu **Mode penjalanan**. Pada contoh ini mode **Langsung apply** terkunci dan kuota hari itu sudah penuh.*
 
 Ruang Kendali memiliki lima tab:
 
@@ -104,7 +104,7 @@ Anda juga dapat mengabaikan AI dan mengisi profil surat sendiri. Satu surat utam
 
 ![Tab Profil & Surat JagaLamar dengan penjelasan penggunaan AI, pemberitahuan privasi, dan isian profil](docs/images/profil-surat.png)
 
-*Contoh tab **Profil & Surat** dengan data milik pengembang. Semua isian dapat diubah sebelum disimpan.*
+*Contoh tab **Profil & Surat** dengan panduan **Dibantu AI** dilipat. Data pribadi pada gambar disamarkan; semua isian dapat diubah sebelum disimpan.*
 
 ### Mengatur kriteria dan batas
 
@@ -119,7 +119,7 @@ Mulai dari nilai kecocokan **5**. Sebelum memilih kandidat, JagaLamar membuka ha
 
 *Tab **Kriteria Lowongan** memakai bahasa sehari-hari. Panduan rinci dilipat agar formulir tetap lapang; klik barisnya untuk membuka. Contoh di atas memakai pengaturan milik pengembang.*
 
-Pratinjau kini membuka halaman detail setiap kandidat dan menampilkan keputusan **Direkomendasikan**, **Perlu ditinjau**, atau **Tidak memenuhi syarat** beserta kutipan buktinya. Halaman yang gagal dibaca atau deskripsinya terlalu pendek masuk **Perlu ditinjau** dan tidak dikirim otomatis.
+Mode **Hanya mencari** membuka halaman detail setiap kandidat dan menampilkan keputusan **Direkomendasikan**, **Perlu ditinjau**, atau **Tidak memenuhi syarat** beserta kutipan buktinya. Halaman yang gagal dibaca atau deskripsinya terlalu pendek masuk **Perlu ditinjau** dan tidak dikirim otomatis.
 
 JobStreet sering hanya menulis kota atau kabupaten induk, misalnya **Bogor, Jawa Barat**, padahal lokasi yang Anda terima berupa kecamatan. Lowongan seperti itu tetap diperiksa di halaman detail. Bila detailnya juga tidak menyebut kecamatan yang diterima, lowongan masuk **Perlu ditinjau**. Untuk menerima seluruh kota atau kabupaten, tambahkan nama kota itu ke **Lokasi yang diterima**. Pilihan seperti **Kabupaten Bogor** atau **Depok** juga mengenali label kota tanpa awalan seperti **Bogor, Jawa Barat**.
 
@@ -142,6 +142,14 @@ Tab **Laporan** di Ruang Kendali menampilkan ringkasan harian yang tersusun dari
 Setiap kandidat memuat judul, perusahaan, gaji, status, skor, alasan singkat, dan tautan lowongan. Kandidat yang ditolak jauh di bawah kriteria tidak ditampilkan. Kartu ringkasan menampilkan jumlah terkirim, lolos kriteria, perlu ditinjau, ditolak, lowongan unik, dan detail yang diperiksa.
 
 Tombol **Buka Excel** dan **Buka Word** membuka laporan di aplikasi desktop default. Tombol **Lihat teks Markdown** menampilkan versi ringkas teks. Rincian lengkap tetap tersedia di `laporan-lengkap-YYYY-MM-DD.md`, Excel, dan Word. Workbook Excel memiliki sheet **Ringkasan**, **Daftar Lamaran**, **Detail Lengkap**, **Hasil Evaluasi**, **Aktivitas Sesi**, dan **Panduan**.
+
+![Tab Laporan JagaLamar menampilkan kartu statistik dan kandidat terkirim berurutan](docs/images/laporan.png)
+
+*Contoh tab **Laporan**: ringkasan per tanggal, kartu statistik, kandidat **Lolos kriteria / terkirim** di urutan atas, dan tautan lowongan.*
+
+![Bagian bawah tab Laporan menampilkan kandidat ditolak berskor cukup tinggi serta tombol buka Excel, Word, dan teks Markdown](docs/images/laporan-berkas.png)
+
+*Bagian bawah tab **Laporan**: kandidat **Ditolak berskor cukup tinggi**, tombol **Buka Excel**, **Buka Word**, dan **Lihat teks Markdown**.*
 
 ### Mengatur jam otomatis
 
@@ -183,5 +191,9 @@ JagaLamar khusus untuk JobStreet Indonesia dan saat ini hanya diuji di Windows. 
 - **Plugin belum tampil:** periksa entri JagaLamar di halaman Plugins, lalu muat ulang atau aktifkan. Bila tetap tidak muncul, pasang kembali dari alamat GitHub dan baca pesan yang ditampilkan DeepSeek Harness.
 - **Belum dikenali JobStreet:** buka Ringkasan lalu klik **Masuk ke JobStreet**, selesaikan login di jendela Chrome yang menunggu sampai selesai (paling lama sekitar 10 menit), lalu jalankan kembali. Dari percakapan, minta agen menjalankan `jagalamar_run` mode `login`.
 - **Masih berstatus Dijeda:** itu keadaan awal. Tinjau profil, surat, kriteria, dan batas, lalu aktifkan.
+
+## Dukungan
+
+Jika Anda ingin menyampaikan terima kasih atau mendukung pengembangan JagaLamar, Anda dapat mengirim dukungan melalui [Trakteer](https://trakteer.id/devgametutorial/gift).
 
 Lisensi MIT.
