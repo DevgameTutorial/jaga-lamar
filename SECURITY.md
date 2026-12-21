@@ -23,6 +23,8 @@ Halaman memanggil `/jagalamar/api/` melalui jalur web DSH yang terautentikasi. S
 
 Route `/jagalamar/api/mode` hanya menerima mode `preview`, `dry_run`, atau `apply`, mewajibkan `confirm: true`, dan menolak perubahan bila mode sudah berubah sejak halaman membaca `expectedUpdatedAt`. Route ini tidak membuka browser. Route `/jagalamar/api/run` hanya menerima mode yang sama dengan mode terkunci, mewajibkan `confirm: true`, dan memanggil `runAutomation`; batasnya `preview` 10, `dry_run` 3, dan `apply` memakai sisa kuota. Halaman mengunci tombol selama proses dan tetap menampilkan kendali jeda.
 
+`GET /jagalamar/api/reports/summary` hanya membaca `summary-YYYY-MM-DD.json` yang dibuat pembuat laporan. `POST /jagalamar/api/reports/open` hanya menerima nama berkas yang sudah ada dalam daftar laporan `.md`, `.xlsx`, atau `.docx` di folder `reports`; nama di luar daftar ditolak, sehingga path traversal tidak diterima. Route ini meminta layanan Host `desktopFiles.open` membuka berkas dengan aplikasi default desktop. Tindakan membuka berkas tidak mengubah isi laporan.
+
 Pengaturan dan setup memakai revisi SHA-256. Halaman mengirim isian yang berbeda beserta revisi tinjauan. Bila berkas berubah setelah tinjauan, layanan menolak dengan `SETTINGS_STALE` atau `SETUP_STALE` sebelum menulis. Tool agen dapat memberi `expectedRevision` agar mendapat pemeriksaan yang sama.
 
 ## Browser dan mesin

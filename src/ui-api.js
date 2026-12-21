@@ -52,6 +52,8 @@ const STATUS_BY_CODE = {
   INVALID_RUN_MODE: 400,
   INVALID_REPORTS_ACTION: 400,
   REPORT_NOT_FOUND: 404,
+  FILE_OPEN_UNAVAILABLE: 503,
+  FILE_OPEN_FAILED: 500,
   ENGINE_NOT_FOUND: 503,
 }
 
@@ -295,6 +297,14 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
         ...(Number.isInteger(maxChars) ? { maxChars } : {}),
       })
     }),
+    route('/reports/summary', ['GET'], async ({ url }) => {
+      const date = url.searchParams.get('date') ?? undefined
+      return reports(options, { action: 'summary', ...(date === undefined ? {} : { date }) })
+    }),
+    route('/reports/open', ['POST'], async ({ body }) => reports(options, {
+      action: 'open',
+      name: typeof body.name === 'string' ? body.name : '',
+    })),
   ]
 }
 

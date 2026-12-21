@@ -14,7 +14,7 @@ JagaLamar adalah satu paket plugin DeepSeek Harness dengan mesin pelaksana sendi
 | Halaman detail | `runtime/engine/job_detail.py` | Membaca satu halaman lowongan dengan kontrak yang sama untuk preview, dry-run, apply, dan laporan. Menyimpan observasi ke `details/<job_id>.json` beserta waktu ambil dan hash isi. |
 | Penilai lowongan | `runtime/engine/job_eval.py` | Modul murni tanpa browser atau model. Menilai deskripsi lowongan, kata kunci peran, judul, kategori, keterampilan profil yang disetujui, dan gaji menjadi keputusan `recommended`, `review`, atau `rejected` beserta kutipan bukti. |
 | Surat | `runtime/engine/letters.py` | Merender `letters.json` dengan nilai `profile.json` dan nama posisi/perusahaan. Tidak memuat identitas pribadi. |
-| Laporan | `runtime/engine/report.py` | Membuat Markdown, Excel, dan Word dari catatan sesi `runs/<run_id>.json`, log terkirim, dan cache detail. Menyertakan ringkasan pemeriksaan, kriteria, alasan seleksi, dan detail lengkap lamaran terkirim. |
+| Laporan | `runtime/engine/report.py` | Membuat Markdown ringkas, Excel, Word, catatan rinci `laporan-lengkap-*.md`, dan `summary-*.json` dari catatan sesi `runs/<run_id>.json`, log terkirim, dan cache detail. Ringkasan disusun menurut prioritas pengguna. |
 | Pemeriksaan | `runtime/engine/verify.py` | Membaca riwayat situs untuk membandingkan judul terkirim hari ini tanpa mengirim. |
 | Pemasang | `scripts/setup.mjs` | Satu perintah yang membuat lingkungan Python terisolasi dan memasang kebutuhan mesin. |
 
@@ -22,7 +22,9 @@ JagaLamar adalah satu paket plugin DeepSeek Harness dengan mesin pelaksana sendi
 
 Di `stateDir` (bawaan `~/.jagalamar`): `config.json` kriteria nonidentitas, `profile.json` fakta yang disetujui pemilik, `letters.json` varian dan aturan judul, `state.json` status jeda, `run.lock`, `browser-profile/`, `applied-log.csv`, `details/`, `reports/`, `backups/`, `runs/` (log `.log` dan catatan sesi `.json`), `settings-history.jsonl`, dan `setup-history.jsonl`. Paket hanya mengirim cadangan awal umum di `runtime/engine/defaults/`; tidak ada CV, surat, laporan, cookie, atau riwayat milik pemilik sebelumnya.
 
-Setiap sesi preview, dry-run, atau apply menulis `runs/<run_id>.json`. Laporan harian membaca catatan sesi dan log `sent`, lalu menulis ulang `reports/YYYY-MM-DD.md`, `laporan-lamaran-YYYY-MM-DD.xlsx`, dan `.docx`. Laporan tetap dibuat saat belum ada lamaran terkirim. `applied-log.csv` tidak diubah strukturnya.
+Setiap sesi preview, dry-run, atau apply menulis `runs/<run_id>.json`. Laporan harian membaca catatan sesi dan log `sent`, lalu menulis ulang `reports/YYYY-MM-DD.md` (ringkasan), `summary-YYYY-MM-DD.json`, `laporan-lamaran-YYYY-MM-DD.xlsx`, `.docx`, dan `laporan-lengkap-YYYY-MM-DD.md` (rincian). Ringkasan memuat **Lolos kriteria / terkirim**, **Perlu ditinjau**, dan **Ditolak berskor cukup tinggi** (ambang minimal `max(minScore, 3)`), dengan judul, perusahaan, gaji, alasan, status, skor, serta tautan lowongan di setiap kandidat. Laporan tetap dibuat saat belum ada lamaran terkirim. `applied-log.csv` tidak diubah strukturnya.
+
+Tab **Laporan** mengambil `reports/summary-YYYY-MM-DD.json` lewat `GET /jagalamar/api/reports/summary` dan menampilkannya sebagai kartu, bukan Markdown mentah. Tombol **Buka Excel** dan **Buka Word** memakai `POST /jagalamar/api/reports/open`; route itu memvalidasi nama berkas dari daftar laporan lalu memanggil layanan Host `desktopFiles.open`. Teks Markdown ringkas tetap tersedia lewat tombol terpisah.
 
 ## Pemisahan AI dan mesin
 

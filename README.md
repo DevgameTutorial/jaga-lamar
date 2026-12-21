@@ -133,12 +133,15 @@ Pada batas harian, **batas maksimal** adalah batas keras. Bila diisi 0, tidak ad
 
 Setiap sesi preview, dry-run, atau apply memperbarui laporan harian. Laporan tetap dibuat meskipun belum ada lamaran terkirim, sehingga hasil pratinjau bisa dipakai untuk menyesuaikan kriteria.
 
-- **Ringkasan** menampilkan jumlah kartu yang dibaca, lowongan unik yang dilihat, halaman detail yang diperiksa, kandidat yang direkomendasikan, perlu ditinjau, tidak memenuhi syarat, serta lamaran terkirim.
-- **Kriteria yang dipakai**, **alasan lowongan dilewati sebelum detail**, dan **lokasi kartu di luar area** membantu melihat apakah masalahnya ada di kata kunci, lokasi, gaji, atau nilai kecocokan minimum.
-- **Hasil evaluasi kandidat** memuat setiap kandidat yang dibuka halaman detailnya, keputusan, skor, alasan, kutipan deskripsi, dan peringatan.
-- **Lowongan yang berhasil dilamar** memuat judul, perusahaan, lokasi, gaji, tipe pekerjaan, klasifikasi, pengaturan kerja, alasan seleksi, pertanyaan perusahaan, jawaban bot, profil perusahaan, tautan, dan deskripsi lengkap.
+Tab **Laporan** di Ruang Kendali menampilkan ringkasan harian yang tersusun dari yang paling utama:
 
-Berkas laporan ada di folder `reports` milik plugin: Markdown dapat dibaca di tab **Laporan**, sedangkan Excel dan Word dapat dibuka melalui agen. Workbook Excel memiliki sheet **Ringkasan**, **Daftar Lamaran**, **Detail Lengkap**, **Hasil Evaluasi**, **Aktivitas Sesi**, dan **Panduan**.
+1. **Lolos kriteria / terkirim** — kandidat yang direkomendasikan atau berhasil dikirim.
+2. **Perlu ditinjau** — kandidat yang lolos sebagian pemeriksaan dan perlu dibaca manusia.
+3. **Ditolak berskor cukup tinggi** — kandidat yang ditolak tetapi skornya masih dekat dengan ambang.
+
+Setiap kandidat memuat judul, perusahaan, gaji, status, skor, alasan singkat, dan tautan lowongan. Kandidat yang ditolak jauh di bawah kriteria tidak ditampilkan. Kartu ringkasan menampilkan jumlah terkirim, lolos kriteria, perlu ditinjau, ditolak, lowongan unik, dan detail yang diperiksa.
+
+Tombol **Buka Excel** dan **Buka Word** membuka laporan di aplikasi desktop default. Tombol **Lihat teks Markdown** menampilkan versi ringkas teks. Rincian lengkap tetap tersedia di `laporan-lengkap-YYYY-MM-DD.md`, Excel, dan Word. Workbook Excel memiliki sheet **Ringkasan**, **Daftar Lamaran**, **Detail Lengkap**, **Hasil Evaluasi**, **Aktivitas Sesi**, dan **Panduan**.
 
 ### Mengatur jam otomatis
 
@@ -155,7 +158,7 @@ Untuk berhenti, tekan **Jeda sekarang**. Proses yang sedang berjalan berhenti di
 - **Profil dari CV.** Nama, ringkasan, pendidikan, pengalaman, keterampilan, sertifikasi, portofolio, ketersediaan, kota, email, dan telepon masuk sebagai draf yang dapat disunting.
 - **Surat sesuai pengalaman Anda.** Isi surat disusun dari profil milik Anda dan dapat disunting kapan pun. Saat melamar, nama posisi dan perusahaan diisi otomatis. AI tidak dipanggil lagi per lamaran.
 - **Pencarian dan penyaringan berbasis deskripsi.** Mesin membuka halaman detail sebelum memilih kandidat. Kata kunci peran di deskripsi, judul, kategori, keterampilan profil, dan gaji menjadi bukti. Keterampilan berasal dari profil yang disetujui. Lowongan tanpa deskripsi terbaca masuk **Perlu ditinjau**. Lowongan atau perusahaan yang sudah pernah dilamar dilewati.
-- **Kendali dan bukti.** Setiap sesi mencatat ringkasan Markdown, laporan Excel, laporan Word, catatan sesi, dan log lokal. Laporan menjelaskan jumlah yang dilihat, alasan diterima atau ditolak, dan detail lengkap lamaran terkirim. Pemeriksaan bukti mencocokkan lamaran terkirim hari ini dengan riwayat JobStreet tanpa mengirim lagi.
+- **Kendali dan bukti.** Setiap sesi mencatat ringkasan Markdown, laporan Excel, laporan Word, catatan sesi, dan log lokal. Ringkasan akhir disusun berurutan dan setiap kandidat memuat tautan lowongan; rincian lengkap tetap tersedia di Excel, Word, dan `laporan-lengkap-*.md`. Pemeriksaan bukti mencocokkan lamaran terkirim hari ini dengan riwayat JobStreet tanpa mengirim lagi.
 
 ## Keamanan data
 

@@ -33,7 +33,7 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
   - `dry_run`: mencoba formulir hanya untuk lowongan yang direkomendasikan sampai halaman tinjauan; tidak menekan kirim.
   - `apply`: dapat mengirim lamaran nyata hanya untuk lowongan yang direkomendasikan setelah deskripsi di halaman detail dinilai. Hanya dengan perintah pemilik yang jelas dan batasnya, atau dari tugas terjadwal yang sudah diberi mandat oleh pemilik. Pelamaran otomatis harus aktif. Profil dan surat utama harus terisi.
 - Menyimpan pengaturan tidak mengaktifkan pelamaran otomatis maupun jadwal. `jagalamar_settings action=apply` memerlukan `confirm: true`. Perubahan sebaiknya diperiksa sebagai draf `plan` lebih dulu.
-- `jagalamar_reports` hanya membaca berkas lokal. `action=list` menampilkan daftar laporan; `action=read_markdown` membaca laporan Markdown: ringkasan jumlah yang dilihat, hasil seleksi, alasan diterima/ditolak, kriteria yang dipakai, dan detail lamaran terkirim. Naikkan `maxChars` bila laporan terpotong. Berkas Excel dan Word ditampilkan dengan tool present, bukan diurai di sini.
+- `jagalamar_reports` hanya membaca berkas lokal. `action=list` menampilkan daftar laporan. `action=summary` mengembalikan ringkasan singkat terstruktur untuk tanggal tertentu atau tanggal terbaru: kelompok **Lolos kriteria / terkirim**, **Perlu ditinjau**, dan **Ditolak berskor cukup tinggi**; setiap kandidat memuat judul, perusahaan, gaji, alasan, status, dan tautan. `action=read_markdown` hanya membaca teks Markdown ringkas bila diperlukan. Berkas Excel dan Word dibuka dari **JagaLamar → Laporan**.
 - `jagalamar_verify` menjalankan pemeriksaan situs hanya-baca, membuka browser nyata tanpa mengirim, dan memerlukan `confirm: true` serta pelamaran otomatis aktif.
 
 ## Alur kerja
@@ -57,6 +57,12 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
    - Cocokkan bukti pengiriman dengan situs → `jagalamar_verify`, `confirm: true`.
 4. Jangan memanggil `resume`, `apply`, atau tindakan berisiko lain tanpa permintaan atau izin yang jelas.
 
+## Menyampaikan hasil
+
+Setelah `jagalamar_run` selesai untuk mode preview, dry_run, atau apply, panggil `jagalamar_reports` dengan `action=summary` untuk tanggal hari ini sebelum menjawab. Sampaikan ringkasannya dalam urutan yang sama: lolos kriteria atau terkirim, perlu ditinjau, lalu ditolak berskor cukup tinggi. Untuk setiap kandidat, tampilkan judul lowongan, perusahaan, gaji, alasan, dan tautan lowongan.
+
+Jangan menyalin `outputTail`, log, tabel kriteria, atau laporan Markdown lengkap ke pesan akhir. Jangan menampilkan kandidat ditolak berskor rendah. Jika mode preview atau dry_run, jangan menyebut lamaran sebagai terkirim. Sebutkan bahwa laporan Excel dan Word dapat dibuka dari **JagaLamar → Laporan**. Bila `summary` gagal, gunakan `read_markdown` sebagai cadangan dan sampaikan versi ringkasnya.
+
 ## Jawaban yang benar
 
 - **Dijeda:** katakan pelamaran otomatis sedang dijeda, sejak kapan, dan alasannya. Mode yang terkunci tetap tersimpan, tetapi jangan menjalankan mode `preview`, `dry_run`, atau `apply`. Mode `login` boleh dijalankan untuk masuk akun karena tidak mengirim lamaran. Mengganti mode saat dijeda boleh, asalkan ada permintaan pemilik. Jangan menyimpulkan “dijeda” dari jam atau obrolan sebelumnya.
@@ -67,7 +73,7 @@ Halaman **Ruang Kendali** dibuka dari entri **JagaLamar** di sidebar DSH. Halama
 - **Login:** mode `login` hanya membuka jendela masuk dan menunggu. Laporkan `loggedIn` dan `exitCode` apa adanya. Bila berhasil, sesi tersimpan di profil browser plugin dan belum ada lamaran yang dikirim oleh mode itu. Bila gagal, sebut apakah jendela ditutup atau waktu tunggu habis.
 - **Belum masuk akun saat menjalankan mode lain:** laporkan pesan yang menyebut mode login, lalu tawarkan menjalankan `jagalamar_run` mode `login` dengan `confirm: true`. Jangan mengulang `apply` berkali-kali tanpa login.
 - **Proses yang dijeda di tengah:** bila `stoppedByPause: true` dan `forcedStop: false`, laporkan bahwa program berhenti di titik aman. Bila `forcedStop: true`, nyatakan penghentian paksa, minta bukti diperiksa, dan jangan menyimpulkan tidak ada lamaran yang selesai.
-- **Laporan:** sebut tanggal, jenis berkas, ukuran, dan sumber lokalnya. Laporan Markdown memuat jumlah yang dilihat, hasil seleksi, alasan, kriteria, dan detail lamaran terkirim; Excel/Word memuat ringkasan, hasil evaluasi, dan detail yang sama. Jangan menyebut nol laporan sebagai nol lamaran. `read_markdown` boleh terpotong; laporkan `truncated` bila benar atau minta ulang dengan `maxChars` lebih besar.
+- **Laporan:** untuk hasil akhir gunakan `jagalamar_reports action=summary` dan sampaikan ringkasannya sesuai urutan di atas. Sebut tanggal dan angka utama secara singkat. Laporan Markdown adalah ringkasan; Excel/Word memuat rincian lengkap dan dibuka dari **JagaLamar → Laporan**. Jangan menyebut nol laporan sebagai nol lamaran. `read_markdown` boleh terpotong; laporkan `truncated` bila benar atau minta ulang dengan `maxChars` lebih besar.
 - **Pemeriksaan situs:** laporkan keluaran `jagalamar_verify` apa adanya, termasuk bila sebagian lamaran tidak cocok. Pemeriksaan ini tidak membuktikan wawancara atau tawaran.
 - **Target tidak tercapai:** sampaikan kekurangan apa adanya. Jangan menaikkan batas maksimal, melonggarkan nilai kecocokan, melamar lowongan di luar kriteria, atau mengubah pengaturan tanpa permintaan pemilik.
 - **Error `SETUP_REQUIRED`:** profil nama atau surat utama belum lengkap. Pandu pemilik mengisi tab Profil & Surat atau ajukan draf melalui `jagalamar_setup`; jangan mengisi identitas palsu.

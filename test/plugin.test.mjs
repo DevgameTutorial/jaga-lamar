@@ -67,7 +67,7 @@ test('registers eight unique Host tools and the kebab-case runtime skill', async
     assert.match(skills[0].content, /jagalamar_run/)
     assert.match(skills[0].content, /jagalamar_reports/)
     assert.equal(skills[0].invocation.modelInvocable, true)
-    assert.equal(routes.length, 16)
+    assert.equal(routes.length, 18)
     assert.ok(routes.every(route => route.auth === 'required' && route.kind === 'exact'))
     assert.ok(routes.some(route => route.path === `${UI_API_PREFIX}/status`))
     const status = await tools.get('jagalamar_status').execute({}, {})
@@ -495,6 +495,37 @@ test('reports list and read the all-applied Markdown summary', async () => {
   }
 })
 
+test('reports summary and desktop file opening', async () => {
+  const env = workspace()
+  try {
+    const folder = path.join(env.engineDir, 'reports')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(path.join(folder, '2026-12-18.md'), '# Laporan ringkas\n', 'utf8')
+    writeFileSync(path.join(folder, 'laporan-lamaran-2026-12-18.xlsx'), 'fake xlsx', 'utf8')
+    writeFileSync(path.join(folder, 'laporan-lamaran-2026-12-18.docx'), 'fake docx', 'utf8')
+    writeFileSync(path.join(folder, 'summary-2026-12-18.json'), JSON.stringify({
+      date: '2026-12-18', sections: [], counts: { sent: 0, recommended: 0, review: 0, rejected: 0 }, markdown: '# Laporan ringkas\n',
+    }), 'utf8')
+    const summary = await reports(env.options, { action: 'summary', date: '2026-12-18' })
+    assert.equal(summary.ok, true)
+    assert.equal(summary.summary.date, '2026-12-18')
+    assert.equal(summary.text, '# Laporan ringkas\n')
+    assert.equal(summary.report.name, '2026-12-18.md')
+    await expectCode(reports(env.options, { action: 'summary', date: '2026-12-17' }), 'REPORT_NOT_FOUND')
+
+    let opened = null
+    env.options.openFile = async filePath => { opened = filePath }
+    const openedResult = await reports(env.options, { action: 'open', name: 'laporan-lamaran-2026-12-18.xlsx' })
+    assert.equal(openedResult.opened, true)
+    assert.equal(opened, path.join(folder, 'laporan-lamaran-2026-12-18.xlsx'))
+    await expectCode(reports(env.options, { action: 'open', name: '../secret.xlsx' }), 'REPORT_NOT_FOUND')
+    delete env.options.openFile
+    await expectCode(reports(env.options, { action: 'open', name: 'laporan-lamaran-2026-12-18.xlsx' }), 'FILE_OPEN_UNAVAILABLE')
+  } finally {
+    cleanup(env)
+  }
+})
+
 test('Ruang Kendali API enforces owner, client header, origin, confirmation, and shares Host operations', async () => {
   const env = workspace()
   let server
@@ -502,6 +533,13 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     const folder = path.join(env.engineDir, 'reports')
     mkdirSync(folder, { recursive: true })
     writeFileSync(path.join(folder, '2026-12-18.md'), '# Ringkasan\nTerkirim: 2 lamaran.\n' + 'x'.repeat(15000), 'utf8')
+    writeFileSync(path.join(folder, 'laporan-lamaran-2026-12-18.xlsx'), 'fake xlsx', 'utf8')
+    writeFileSync(path.join(folder, 'laporan-lamaran-2026-12-18.docx'), 'fake docx', 'utf8')
+    writeFileSync(path.join(folder, 'summary-2026-12-18.json'), JSON.stringify({
+      date: '2026-12-18', sections: [], counts: { sent: 0, recommended: 0, review: 0, rejected: 0 }, markdown: '# Ringkasan\n',
+    }), 'utf8')
+    const openedByDesktop = []
+    env.options.openFile = async filePath => { openedByDesktop.push(filePath) }
     const routes = []
     server = createServer((req, res) => {
       const pathname = new URL(req.url, 'http://test.invalid').pathname
@@ -664,6 +702,16 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     assert.equal(markdown.data.truncated, false)
     assert.ok(markdown.data.text.length > 15000)
     assert.equal((await getJson('/reports/markdown?date=2026-01-01')).status, 404)
+    const summary = await getJson('/reports/summary?date=2026-12-18')
+    assert.equal(summary.status, 200)
+    assert.equal(summary.data.summary.date, '2026-12-18')
+    assert.equal(summary.data.text, '# Ringkasan\n')
+    const opened = await postJson('/reports/open', { name: 'laporan-lamaran-2026-12-18.xlsx' })
+    assert.equal(opened.status, 200)
+    assert.equal(opened.data.opened, true)
+    assert.equal(openedByDesktop.length, 1)
+    assert.match(openedByDesktop[0], /laporan-lamaran-2026-12-18\.xlsx$/)
+    assert.equal((await postJson('/reports/open', { name: '../secret.xlsx' })).status, 404)
 
     const wrongMethod = await getJson('/control')
     assert.equal(wrongMethod.status, 405)
@@ -839,6 +887,7 @@ test('jadwal harian fleksibel: validasi jam, perlindungan revisi, dan jadwal bar
     assert.equal(calls.create[0].timing.daily.time_zone, 'Asia/Jakarta')
     assert.equal(calls.create[0].target.kind, 'new')
     assert.match(calls.create[0].prompt, /plugin\.runMode\.mode/)
+    assert.match(calls.create[0].prompt, /jagalamar_reports action=summary/)
     assert.match(calls.create[0].prompt, /dijeda/)
     assert.doesNotMatch(calls.create[0].prompt, /jagalamar_run mode apply/)
     entry.prompt = 'prompt layanan lama yang selalu memakai apply'

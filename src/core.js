@@ -1168,7 +1168,7 @@ export async function reports(options, args = {}) {
       returned: Math.min(selected.length, limit),
       total: selected.length,
       dates: [...new Set(all.map(item => item.date))],
-      note: 'Laporan adalah berkas lokal di folder reports aplikasi. Gunakan tool present untuk menampilkan berkas Word atau Excel; read_markdown hanya membaca ringkasan Markdown.',
+      note: 'Laporan adalah berkas lokal di folder reports aplikasi. action=summary mengembalikan ringkasan singkat berurutan; action=open membuka berkas Excel atau Word di aplikasi desktop.',
     }
   }
   if (action === 'read_markdown') {
@@ -1191,10 +1191,57 @@ export async function reports(options, args = {}) {
       text: full.slice(0, maxChars),
       truncated: full.length > maxChars,
       totalChars: full.length,
-      note: 'Laporan Markdown memuat ringkasan sesi terakhir, alasan seleksi, dan detail lamaran terkirim. Laporan dapat memuat 0 lamaran terkirim; bedakan nol laporan dari nol lamaran. Nilai maxChars dapat dinaikkan sampai 250000.',
+      note: 'Laporan Markdown adalah ringkasan singkat: lolos kriteria/terkirim, perlu ditinjau, lalu ditolak berskor cukup tinggi. Laporan dapat memuat 0 lamaran terkirim; bedakan nol laporan dari nol lamaran. Nilai maxChars dapat dinaikkan sampai 250000.',
     }
   }
-  throw new JagaLamarError('INVALID_REPORTS_ACTION', 'Gunakan action "list" atau "read_markdown".')
+  if (action === 'summary') {
+    let date = args.date
+    if (date !== undefined && (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+      throw new JagaLamarError('INVALID_DATE', 'date harus berbentuk YYYY-MM-DD.')
+    }
+    if (date === undefined) {
+      const dates = [...new Set(all.filter(item => item.type === 'summary').map(item => item.date))].sort().reverse()
+      if (!dates.length) throw new JagaLamarError('REPORT_NOT_FOUND', 'Belum ada ringkasan laporan di folder reports.')
+      date = dates[0]
+    }
+    const file = path.join(engineDir, 'reports', `summary-${date}.json`)
+    if (!existsSync(file)) {
+      throw new JagaLamarError('REPORT_NOT_FOUND', `Ringkasan terstruktur untuk ${date} belum tersedia. Jalankan ulang laporan agar berkas ringkasan dibuat.`)
+    }
+    let summary
+    try {
+      summary = JSON.parse(readText(file))
+    } catch (error) {
+      throw new JagaLamarError('REPORT_NOT_FOUND', `Ringkasan terstruktur untuk ${date} tidak dapat dibaca: ${error.message}`)
+    }
+    if (!summary || typeof summary !== 'object' || !Array.isArray(summary.sections)) {
+      throw new JagaLamarError('REPORT_NOT_FOUND', `Ringkasan terstruktur untuk ${date} tidak valid.`)
+    }
+    return {
+      ok: true,
+      action: 'summary',
+      date,
+      summary,
+      text: typeof summary.markdown === 'string' ? summary.markdown : '',
+      report: all.find(item => item.type === 'summary' && item.date === date) ?? null,
+    }
+  }
+  if (action === 'open') {
+    const name = typeof args.name === 'string' ? args.name : ''
+    const chosen = all.find(item => item.name === name)
+    if (!chosen) throw new JagaLamarError('REPORT_NOT_FOUND', 'Berkas laporan tidak ditemukan atau namanya tidak dikenali.')
+    if (typeof options.openFile !== 'function') {
+      throw new JagaLamarError('FILE_OPEN_UNAVAILABLE', 'Pembukaan berkas di aplikasi desktop tidak tersedia pada pemasangan ini.')
+    }
+    try {
+      await options.openFile(path.join(engineDir, 'reports', chosen.name))
+    } catch (error) {
+      if (error instanceof JagaLamarError) throw error
+      throw new JagaLamarError('FILE_OPEN_FAILED', `Berkas ${chosen.name} tidak dapat dibuka: ${error?.message ?? error}`)
+    }
+    return { ok: true, action: 'open', report: chosen, opened: true }
+  }
+  throw new JagaLamarError('INVALID_REPORTS_ACTION', 'Gunakan action "list", "read_markdown", "summary", atau "open".')
 }
 
 export async function verifySite(options, args = {}, signal) {

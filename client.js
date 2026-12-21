@@ -239,7 +239,7 @@
     emptyList: 'Tidak ada',
     applyLimitations: 'Belum tersedia pada versi ini: pilihan bentuk pekerjaan (penuh waktu, kontrak, magang), cara kerja (di kantor, campuran, atau dari rumah), wilayah yang dikecualikan, beberapa kota pencarian sekaligus, dan halaman pengaturan lanjutan.',
     backupNote: 'Salinan pengaturan lama dan riwayat perubahan disimpan di folder data plugin, bukan di dalam kode program.',
-    reportsDesc: 'Jumlah lowongan yang dilihat, alasan seleksi, dan detail lamaran terkirim. Berkas Excel dan Word dibuka melalui agen.',
+    reportsDesc: 'Ringkasan seleksi yang mudah dipindai. Setiap kandidat memuat gaji, alasan, dan tautan lowongan; laporan Excel dan Word dapat dibuka langsung dari sini.',
     loadingReports: 'Memuat laporan…',
     reportsFailed: 'Laporan tidak dapat dimuat.',
     readSummary: 'Baca ringkasan',
@@ -252,6 +252,29 @@
     reportTypeExcel: 'Berkas Excel',
     reportTypeWord: 'Dokumen Word',
     reportNoPreview: 'Buka melalui agen sebagai berkas.',
+    reportSummaryLoading: 'Memuat ringkasan…',
+    reportSummaryUnavailable: 'Ringkasan terstruktur belum tersedia untuk tanggal ini. Gunakan teks Markdown atau berkas Excel/Word.',
+    reportLatestRun: 'Sesi terakhir: {mode} pukul {time} · {status}',
+    reportOpenExcel: 'Buka Excel',
+    reportOpenWord: 'Buka Word',
+    reportOpening: 'Membuka…',
+    reportOpened: 'Berkas dibuka di aplikasi desktop.',
+    reportStatSent: 'terkirim',
+    reportStatRecommended: 'lolos kriteria',
+    reportStatReview: 'perlu ditinjau',
+    reportStatRejected: 'ditolak',
+    reportStatUnique: '{count} lowongan unik',
+    reportStatDetail: '{count} detail diperiksa',
+    reportLabelSalary: 'Gaji',
+    reportLabelReason: 'Alasan',
+    reportLabelScore: 'Skor',
+    reportViewJob: 'Lihat lowongan',
+    reportNearMissHidden: 'Masih ada {count} kandidat lain di atas ambang skor yang tidak ditampilkan.',
+    reportPlainMarkdown: 'Lihat teks Markdown',
+    reportCloseMarkdown: 'Tutup teks Markdown',
+    reportDateLabel: 'Tanggal laporan',
+    reportFilesLabel: 'Berkas laporan',
+    reportDetailHint: 'Rincian lengkap tersedia di berkas Excel dan Word.',
     previewTitle: 'Pratinjau laporan',
     modePreview: 'Hanya mencari',
     modeDryRun: 'Minta tinjauan',
@@ -468,6 +491,51 @@
 .jlm-report-size { color:var(--dsw-alias-label-tertiary); font-size:12px; }
 .jlm-report-action { text-align:right; }
 .jlm-report-note { color:var(--dsw-alias-label-tertiary); font-size:12px; }
+.jlm-report-toolbar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px; margin-bottom:16px; }
+.jlm-report-date { min-width:190px; }
+.jlm-report-date .jlm-label { display:block; margin-bottom:5px; }
+.jlm-report-date .jlm-input { height:36px; padding:0 10px; border:1px solid var(--dsw-alias-border-l3); border-radius:10px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; }
+.jlm-report-summary { display:grid; gap:16px; }
+.jlm-report-updated { margin:0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.jlm-report-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.jlm-report-stat { min-width:0; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:11px; background:var(--dsw-alias-bg-layer-1); }
+.jlm-report-stat strong { display:block; color:var(--dsw-alias-label-primary); font-size:20px; line-height:25px; font-weight:600; font-variant-numeric:tabular-nums; }
+.jlm-report-stat span { display:block; margin-top:2px; color:var(--dsw-alias-label-secondary); font-size:11px; line-height:16px; }
+.jlm-report-stat--sent { border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 32%,var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 7%,var(--dsw-alias-bg-layer-1)); }
+.jlm-report-meta-line { display:flex; flex-wrap:wrap; gap:4px 12px; margin:-6px 0 0; color:var(--dsw-alias-label-tertiary); font-size:11.5px; line-height:17px; }
+.jlm-report-groups { display:grid; gap:18px; }
+.jlm-report-group { min-width:0; }
+.jlm-report-group-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+.jlm-report-group-head h3 { margin:0; color:var(--dsw-alias-label-primary); font-size:13px; line-height:18px; font-weight:600; }
+.jlm-report-group-count { display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font-size:11px; font-weight:600; }
+.jlm-report-items { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.jlm-report-item { min-width:0; padding:12px 14px; border:1px solid var(--dsw-alias-border-l2); border-radius:12px; background:var(--dsw-alias-bg-layer-1); }
+.jlm-report-item--sent { border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 30%,var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 5%,var(--dsw-alias-bg-layer-1)); }
+.jlm-report-item-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.jlm-report-item-title { margin:0; color:var(--dsw-alias-label-primary); font-size:13px; line-height:18px; font-weight:600; overflow-wrap:anywhere; }
+.jlm-report-item-company { margin:2px 0 0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:17px; overflow-wrap:anywhere; }
+.jlm-report-badge { display:inline-flex; align-items:center; flex:none; min-height:22px; padding:0 8px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); font-size:11px; line-height:16px; font-weight:600; white-space:nowrap; }
+.jlm-report-badge--sent { border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 34%,var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 9%,var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-state-success-primary); }
+.jlm-report-badge--failed { border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 34%,var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-state-error-primary); }
+.jlm-report-badge--skipped { border-color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 34%,var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-state-warn-primary); }
+.jlm-report-facts { display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:7px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:17px; }
+.jlm-report-facts strong { color:var(--dsw-alias-label-primary); font-weight:600; }
+.jlm-report-reason { margin:6px 0 0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; overflow-wrap:anywhere; }
+.jlm-report-reason strong { color:var(--dsw-alias-label-primary); font-weight:600; }
+.jlm-report-link { display:inline-flex; align-items:center; gap:4px; margin-top:7px; color:var(--dsw-alias-link); font-size:12px; font-weight:600; text-decoration:none; }
+.jlm-report-link:hover { text-decoration:underline; }
+.jlm-report-link:focus-visible { outline:2px solid var(--dsw-alias-link); outline-offset:2px; border-radius:4px; }
+.jlm-report-empty { margin:0; padding:10px 12px; border:1px dashed var(--dsw-alias-border-l2); border-radius:10px; color:var(--dsw-alias-label-tertiary); font-size:12px; line-height:18px; }
+.jlm-report-near-more { margin:6px 0 0; color:var(--dsw-alias-label-tertiary); font-size:11.5px; line-height:17px; }
+.jlm-report-files { margin-top:16px; padding-top:14px; border-top:1px solid var(--dsw-alias-border-l2); }
+.jlm-report-files-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:2px; }
+.jlm-report-files-head h3 { margin:0; color:var(--dsw-alias-label-primary); font-size:12px; line-height:18px; font-weight:600; }
+.jlm-report-file-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--dsw-alias-border-l1); }
+.jlm-report-file-row:last-child { border-bottom:0; padding-bottom:0; }
+.jlm-report-file-name { color:var(--dsw-alias-label-primary); font-size:12px; line-height:17px; overflow-wrap:anywhere; }
+.jlm-report-file-meta { display:block; margin-top:2px; color:var(--dsw-alias-label-tertiary); font-size:11px; line-height:16px; }
+.jlm-report-actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+@media (max-width:760px) { .jlm-report-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .jlm-report-file-row { grid-template-columns:minmax(0,1fr); } .jlm-report-actions { justify-content:flex-start; } }
 .jlm-preview { margin-top:18px; padding:16px; border:1px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-md,12px); background:var(--dsw-alias-bg-layer-2); }
 .jlm-preview-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:10px; }
 .jlm-preview h3 { margin:0; font-size:13px; font-weight:600; }
@@ -1249,57 +1317,158 @@
           React.createElement('div', { style: { marginTop: '14px' } }, React.createElement(Button, { variant: 'secondary', icon: 'file', onClick: onViewReports }, t('viewReports')))) : React.createElement('p', { className: 'jlm-card-desc' }, t('reportsNone'))))
   }
 
+  function reportBadgeModifier(status) {
+    if (status === 'sent') return ' jlm-report-badge--sent'
+    if (status === 'failed') return ' jlm-report-badge--failed'
+    if (status === 'skipped') return ' jlm-report-badge--skipped'
+    return ''
+  }
+
+  function ReportSummaryView({ t, summary }) {
+    const h = React.createElement
+    const counts = summary?.counts || {}
+    const stats = [
+      ['sent', 'reportStatSent', ' jlm-report-stat--sent'],
+      ['recommended', 'reportStatRecommended', ''],
+      ['review', 'reportStatReview', ''],
+      ['rejected', 'reportStatRejected', ''],
+    ]
+    const sections = Array.isArray(summary?.sections) ? summary.sections : []
+    return h('div', { className: 'jlm-report-summary' },
+      h('div', null,
+        h('p', { className: 'jlm-report-updated' }, summary?.generated_label || ''),
+        summary?.latest_run ? h('p', { className: 'jlm-report-updated' }, fill(t('reportLatestRun'), { mode: summary.latest_run.mode_label, time: summary.latest_run.time, status: summary.latest_run.status_label })) : null),
+      h('div', { className: 'jlm-report-stats' }, stats.map(([key, labelKey, modifier]) => h('div', { className: `jlm-report-stat${modifier}`, key },
+        h('strong', null, formatNumber(counts[key] ?? 0)),
+        h('span', null, t(labelKey))))),
+      h('div', { className: 'jlm-report-meta-line' },
+        h('span', null, fill(t('reportStatUnique'), { count: formatNumber(counts.unique_cards ?? 0) })),
+        h('span', null, fill(t('reportStatDetail'), { count: formatNumber(counts.detail_scanned ?? 0) }))),
+      h('div', { className: 'jlm-report-groups' }, sections.map(section => {
+        const items = Array.isArray(section.items) ? section.items : []
+        return h('section', { className: 'jlm-report-group', key: section.key },
+          h('div', { className: 'jlm-report-group-head' },
+            h('h3', null, section.title),
+            h('span', { className: 'jlm-report-group-count' }, formatNumber(items.length))),
+          items.length ? h('ol', { className: 'jlm-report-items' }, items.map(item => h('li', {
+            className: `jlm-report-item${item.status === 'sent' ? ' jlm-report-item--sent' : ''}`,
+            key: `${section.key}-${item.job_id || item.url || item.title}`,
+          },
+            h('div', { className: 'jlm-report-item-head' },
+              h('div', { style: { minWidth: 0 } },
+                h('h4', { className: 'jlm-report-item-title' }, item.title || '(judul tidak tersedia)'),
+                h('p', { className: 'jlm-report-item-company' }, item.company || '(perusahaan tidak tersedia)')),
+              h('span', { className: `jlm-report-badge${reportBadgeModifier(item.status)}` }, item.status_label || '-')),
+            h('div', { className: 'jlm-report-facts' },
+              h('span', null, h('strong', null, `${t('reportLabelSalary')}: `), item.salary || 'Tidak dicantumkan'),
+              h('span', null, h('strong', null, `${t('reportLabelScore')}: `), item.score_display || `${item.score ?? 0}/10`)),
+            h('p', { className: 'jlm-report-reason' }, h('strong', null, `${t('reportLabelReason')}: `), item.reason || '-'),
+            item.url ? h('a', { className: 'jlm-report-link', href: item.url, target: '_blank', rel: 'noopener noreferrer' }, t('reportViewJob')) : null
+          ))) : h('p', { className: 'jlm-report-empty' }, section.empty || ''),
+          section.key === 'near_miss' && summary.near_miss_total > items.length
+            ? h('p', { className: 'jlm-report-near-more' }, fill(t('reportNearMissHidden'), { count: formatNumber(summary.near_miss_total - items.length) })) : null)
+      })))
+  }
+
   function ReportsTab({ t }) {
+    const h = React.createElement
     const [data, setData] = React.useState(null)
     const [loading, setLoading] = React.useState(true)
     const [error, setError] = React.useState(null)
+    const [selectedDate, setSelectedDate] = React.useState(null)
+    const [summary, setSummary] = React.useState(null)
+    const [summaryLoading, setSummaryLoading] = React.useState(false)
+    const [summaryError, setSummaryError] = React.useState(null)
     const [preview, setPreview] = React.useState(null)
-    const [previewLoading, setPreviewLoading] = React.useState(null)
+    const [previewLoading, setPreviewLoading] = React.useState(false)
+    const [openBusy, setOpenBusy] = React.useState(null)
+    const [openNotice, setOpenNotice] = React.useState(null)
     const alive = React.useRef(true)
     const load = React.useCallback(async () => {
       setLoading(true); setError(null)
       try {
         const result = await apiRequest('/reports?limit=50')
-        if (alive.current) setData(result)
+        if (!alive.current) return
+        setData(result)
+        setSelectedDate(previous => previous && result.dates?.includes(previous) ? previous : (result.dates?.[0] ?? null))
       } catch (cause) {
         if (alive.current) setError(translateError(cause, t))
       } finally {
         if (alive.current) setLoading(false)
       }
-    }, [])
+    }, [t])
     React.useEffect(() => { alive.current = true; load(); return () => { alive.current = false } }, [load])
-    const openPreview = async date => {
-      setPreviewLoading(date); setError(null)
+    React.useEffect(() => {
+      if (!selectedDate) { setSummary(null); setSummaryError(null); setSummaryLoading(false); return undefined }
+      let cancelled = false
+      setSummary(null); setSummaryError(null); setSummaryLoading(true); setPreview(null); setOpenNotice(null)
+      apiRequest(`/reports/summary?date=${encodeURIComponent(selectedDate)}`)
+        .then(result => { if (!cancelled) setSummary(result.summary) })
+        .catch(cause => { if (!cancelled) setSummaryError(translateError(cause, t)) })
+        .finally(() => { if (!cancelled) setSummaryLoading(false) })
+      return () => { cancelled = true }
+    }, [selectedDate, t])
+    const openMarkdown = async () => {
+      if (!selectedDate) return
+      if (preview) { setPreview(null); return }
+      setPreviewLoading(true); setError(null)
       try {
-        const result = await apiRequest(`/reports/markdown?date=${encodeURIComponent(date)}&maxChars=60000`)
-        setPreview(result)
+        setPreview(await apiRequest(`/reports/markdown?date=${encodeURIComponent(selectedDate)}&maxChars=60000`))
       } catch (cause) {
         setError(translateError(cause, t))
       } finally {
-        setPreviewLoading(null)
+        setPreviewLoading(false)
       }
     }
-    if (loading && !data) return React.createElement('div', { className: 'jlm-card' }, React.createElement('div', { className: 'jlm-loading', role: 'status' }, React.createElement(Spinner), t('loadingReports')))
-    return React.createElement('div', { role: 'tabpanel', id: 'jlm-panel-reports', 'aria-labelledby': 'jlm-tab-reports' },
-      error ? React.createElement(Alert, { kind: 'error' }, error) : null,
-      React.createElement('section', { className: 'jlm-card' },
-        React.createElement('div', { className: 'jlm-card-head' },
-          React.createElement('div', null, React.createElement('h2', { className: 'jlm-card-title' }, t('reports')), React.createElement('p', { className: 'jlm-card-desc' }, t('reportsDesc'))),
-          React.createElement(Button, { variant: 'secondary', className: 'jlm-btn--icon', icon: 'refresh', 'aria-label': t('refresh'), busy: loading, onClick: load })),
-        !data?.reports?.length ? React.createElement('p', { className: 'jlm-card-desc' }, t('reportsEmpty')) : React.createElement('ul', { className: 'jlm-report-list' }, data.reports.map(report => React.createElement('li', { className: 'jlm-report-row', key: report.name },
-          React.createElement('span', { className: 'jlm-report-date' }, report.date),
-          React.createElement('span', { className: 'jlm-report-name' }, report.name,
-            React.createElement('span', { className: 'jlm-report-type' }, report.type === 'summary' ? t('reportTypeSummary') : report.type === 'excel' ? t('reportTypeExcel') : t('reportTypeWord')),
-            React.createElement('span', { className: 'jlm-report-size' }, formatBytes(report.bytes))),
-          React.createElement('span', { className: 'jlm-report-action' }, report.type === 'summary'
-            ? React.createElement(Button, { variant: 'secondary', className: 'jlm-btn--small', icon: 'file', busy: previewLoading === report.date, onClick: () => preview?.report?.date === report.date ? setPreview(null) : openPreview(report.date) }, preview?.report?.date === report.date ? t('closePreview') : t('readSummary'))
-            : React.createElement('span', { className: 'jlm-report-note' }, t('reportNoPreview'))))))),
-      preview ? React.createElement('section', { className: 'jlm-preview', 'aria-label': t('previewTitle') },
-        React.createElement('div', { className: 'jlm-preview-head' },
-          React.createElement('h3', null, fill(t('summaryFor'), { date: preview.report.date })),
-          React.createElement(Button, { variant: 'ghost', className: 'jlm-btn--small', icon: 'close', onClick: () => setPreview(null) }, t('closePreview'))),
-        preview.truncated ? React.createElement(Alert, { kind: 'warn' }, fill(t('previewTruncated'), { count: preview.text.length })) : null,
-        React.createElement('pre', null, preview.text)) : null)
+    const openReport = async report => {
+      if (openBusy) return
+      setOpenBusy(report.name); setOpenNotice(null); setError(null)
+      try {
+        await apiRequest('/reports/open', { method: 'POST', body: { name: report.name } })
+        setOpenNotice({ kind: 'success', message: t('reportOpened') })
+      } catch (cause) {
+        setOpenNotice({ kind: 'error', message: translateError(cause, t) })
+      } finally {
+        setOpenBusy(null)
+      }
+    }
+    if (loading && !data) return h('div', { className: 'jlm-card' }, h('div', { className: 'jlm-loading', role: 'status' }, h(Spinner), t('loadingReports')))
+    const dates = data?.dates || []
+    const reportsForDate = (data?.reports || []).filter(item => item.date === selectedDate)
+    const typeLabel = report => report.type === 'summary' ? t('reportTypeSummary') : report.type === 'excel' ? t('reportTypeExcel') : t('reportTypeWord')
+    return h('div', { role: 'tabpanel', id: 'jlm-panel-reports', 'aria-labelledby': 'jlm-tab-reports' },
+      error ? h(Alert, { kind: 'error' }, error) : null,
+      openNotice ? h(Alert, { kind: openNotice.kind }, openNotice.message) : null,
+      h('section', { className: 'jlm-card' },
+        h('div', { className: 'jlm-card-head' },
+          h('div', null, h('h2', { className: 'jlm-card-title' }, t('reports')), h('p', { className: 'jlm-card-desc' }, t('reportsDesc'))),
+          h(Button, { variant: 'secondary', className: 'jlm-btn--icon', icon: 'refresh', 'aria-label': t('refresh'), busy: loading, onClick: load })),
+        !data?.reports?.length ? h('p', { className: 'jlm-card-desc' }, t('reportsEmpty')) : h(React.Fragment, null,
+          h('div', { className: 'jlm-report-toolbar' },
+            h('label', { className: 'jlm-report-date', htmlFor: 'jlm-report-date' },
+              h('span', { className: 'jlm-label' }, t('reportDateLabel')),
+              h('select', { id: 'jlm-report-date', className: 'jlm-input', value: selectedDate ?? '', onChange: event => { setOpenNotice(null); setPreview(null); setSelectedDate(event.target.value) } },
+                dates.map(date => h('option', { key: date, value: date }, date))))),
+          summaryLoading ? h('div', { className: 'jlm-loading', role: 'status' }, h(Spinner), t('reportSummaryLoading'))
+            : summary ? h(ReportSummaryView, { t, summary })
+              : h('p', { className: 'jlm-report-empty' }, summaryError || t('reportSummaryUnavailable')),
+          h('div', { className: 'jlm-report-files' },
+            h('div', { className: 'jlm-report-files-head' },
+              h('h3', null, t('reportFilesLabel')),
+              h('span', { className: 'jlm-report-note' }, t('reportDetailHint'))),
+            reportsForDate.map(report => h('div', { key: report.name, className: 'jlm-report-file-row' },
+              h('span', { className: 'jlm-report-file-name' }, report.name,
+                h('span', { className: 'jlm-report-file-meta' }, `${typeLabel(report)} · ${formatBytes(report.bytes)}`)),
+              h('span', { className: 'jlm-report-actions' },
+                report.type === 'summary'
+                  ? h(Button, { variant: 'secondary', className: 'jlm-btn--small', icon: 'file', busy: previewLoading, onClick: openMarkdown }, preview ? t('reportCloseMarkdown') : t('reportPlainMarkdown'))
+                  : h(Button, { variant: 'secondary', className: 'jlm-btn--small', icon: 'file', busy: openBusy === report.name, disabled: Boolean(openBusy) && openBusy !== report.name, onClick: () => openReport(report) }, report.type === 'excel' ? t('reportOpenExcel') : t('reportOpenWord')))))))),
+      preview ? h('section', { className: 'jlm-preview', 'aria-label': t('previewTitle') },
+        h('div', { className: 'jlm-preview-head' },
+          h('h3', null, fill(t('summaryFor'), { date: selectedDate })),
+          h(Button, { variant: 'ghost', className: 'jlm-btn--small', icon: 'close', onClick: () => setPreview(null) }, t('reportCloseMarkdown'))),
+        preview.truncated ? h(Alert, { kind: 'warn' }, fill(t('previewTruncated'), { count: preview.text.length })) : null,
+        h('pre', null, preview.text)) : null)
   }
 
   function SetupTab({ t }) {

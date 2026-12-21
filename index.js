@@ -146,11 +146,11 @@ export function createTools(options, logger) {
 
   const reportsTool = {
     name: 'jagalamar_reports',
-    description: 'Akses baca saja ke laporan lokal JagaLamar. action=list (bawaan) menampilkan daftar ringkasan Markdown, laporan Excel, dan dokumen Word yang dikenali di folder reports aplikasi, beserta tanggal, jenis, ukuran berkas, dan waktu perubahan. action=read_markdown mengembalikan laporan Markdown terbaru atau untuk tanggal tertentu: jumlah lowongan yang dilihat, halaman detail diperiksa, kandidat yang direkomendasikan/perlu ditinjau/ditolak, alasan dan bukti, kriteria yang dipakai, serta detail lengkap lamaran terkirim. Gunakan maxChars (sampai 250000) bila laporan panjang. Berkas biner Excel dan Word ditampilkan dengan tool present/document, bukan diurai di sini.',
+    description: 'Akses baca saja ke laporan lokal JagaLamar. action=list (bawaan) menampilkan daftar ringkasan Markdown, laporan Excel, dan dokumen Word yang dikenali di folder reports aplikasi. action=summary mengembalikan ringkasan singkat terstruktur untuk tanggal tertentu atau tanggal terbaru: lolos kriteria/terkirim, perlu ditinjau, lalu ditolak berskor cukup tinggi; setiap kandidat memuat judul, perusahaan, gaji, alasan, dan tautan. Sampaikan ringkasan ini kepada pengguna setelah proses selesai; action=read_markdown hanya membaca teks Markdown jika diperlukan. Berkas Excel dan Word dibuka dari Ruang Kendali atau ditampilkan sebagai kartu berkas.',
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'read_markdown'], default: 'list' },
+        action: { type: 'string', enum: ['list', 'read_markdown', 'summary'], default: 'list' },
         date: { type: 'string', description: 'Tanggal opsional dengan format YYYY-MM-DD.' },
         limit: { type: 'integer', description: 'Khusus list: jumlah laporan maksimal yang dikembalikan, 1 sampai 100, bawaan 20.' },
         maxChars: { type: 'integer', description: 'Khusus read_markdown: batas jumlah karakter teks. Bawaannya mengikuti batas keluaran yang diatur.' },
@@ -205,7 +205,25 @@ export function createTools(options, logger) {
 
 export function apply(ctx, rawConfig = {}) {
   const scheduleProvider = () => ctx.get?.('schedule')
-  const options = { ...normalizeConfig(rawConfig), scheduleProvider }
+  const openFile = async absolutePath => {
+    const desktopFiles = ctx.get?.('desktopFiles')
+    if (!desktopFiles || typeof desktopFiles.open !== 'function') {
+      throw new JagaLamarError('FILE_OPEN_UNAVAILABLE', 'Layanan pembuka berkas desktop tidak tersedia pada pemasangan ini.')
+    }
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 20000)
+    try {
+      const opened = await desktopFiles.open({ path: absolutePath }, controller.signal)
+      if (!opened?.opened) throw new Error('Aplikasi desktop tidak mengonfirmasi berkas terbuka.')
+      return opened
+    } catch (error) {
+      if (error instanceof JagaLamarError) throw error
+      throw new JagaLamarError('FILE_OPEN_FAILED', `Berkas tidak dapat dibuka di aplikasi desktop: ${error?.message ?? error}`)
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  const options = { ...normalizeConfig(rawConfig), scheduleProvider, openFile }
   const tools = createTools(options, ctx.logger)
   for (const tool of tools) ctx.tools.register(tool)
 

@@ -618,11 +618,16 @@ class EngineRunTests(unittest.TestCase):
         self.assertEqual(context.kwargs.get("headless"), False)
 
         summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
-        self.assertIn("## Ringkasan", summary)
-        self.assertIn("Lowongan unik dilihat | 3", summary)
-        self.assertIn("Direkomendasikan (cocok dengan kriteria) | 3", summary)
-        self.assertIn("Uji formulir (dry-run) | 2", summary)
-        self.assertIn("Status: Uji formulir, berhenti di tinjauan", summary)
+        self.assertIn("3 lolos kriteria", summary)
+        self.assertIn("3 lowongan unik · 3 detail diperiksa", summary)
+        self.assertIn("Status: Uji formulir", summary)
+        self.assertIn("[Lihat lowongan](https://id.jobstreet.com/id/job/J101)", summary)
+        detail = (DATA_DIR / "reports" / f"laporan-lengkap-{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("## Ringkasan", detail)
+        self.assertIn("Lowongan unik dilihat | 3", detail)
+        self.assertIn("Direkomendasikan (cocok dengan kriteria) | 3", detail)
+        self.assertIn("Uji formulir (dry-run) | 2", detail)
+        self.assertIn("Status: Uji formulir, berhenti di tinjauan", detail)
         self.assertTrue((DATA_DIR / "reports" / f"laporan-lamaran-{datetime.now():%Y-%m-%d}.xlsx").exists())
         self.assertTrue((DATA_DIR / "reports" / f"laporan-lamaran-{datetime.now():%Y-%m-%d}.docx").exists())
 
@@ -676,7 +681,7 @@ class EngineRunTests(unittest.TestCase):
                 rc = bot.main(["--limit", "1"])
 
         self.assertEqual(rc, 1)
-        report = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        report = (DATA_DIR / "reports" / f"laporan-lengkap-{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
         self.assertIn("mode login", report)
         self.assertNotIn("rahasia-uji", report)
 
@@ -703,8 +708,10 @@ class EngineRunTests(unittest.TestCase):
         self.assertNotEqual(rc, 0)
         self.assertEqual(rc, 1)
         summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
-        self.assertIn("Gagal jalan", summary)
-        self.assertIn("kegagalan fatal buatan", summary)
+        self.assertIn("status Gagal", summary)
+        detail = (DATA_DIR / "reports" / f"laporan-lengkap-{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("Gagal jalan", detail)
+        self.assertIn("kegagalan fatal buatan", detail)
         self.assertEqual(bot.load_log(), [])
 
     def test_apply_success_writes_sent_log_and_office_reports_without_refetch(self):
@@ -740,14 +747,18 @@ class EngineRunTests(unittest.TestCase):
         self.assertGreater(xlsx.stat().st_size, 1000)
         self.assertGreater(docx.stat().st_size, 1000)
         markdown = (DATA_DIR / "reports" / f"{today}.md").read_text(encoding="utf-8")
-        self.assertIn("## Ringkasan", markdown)
-        self.assertIn("Direkomendasikan (cocok dengan kriteria) | 1", markdown)
-        self.assertIn("### 1. Developer Uji 1 - PT Uji 1", markdown)
-        self.assertIn("- **Gaji:** Rp 8 juta", markdown)
-        self.assertIn("#### Deskripsi dan persyaratan", markdown)
-        self.assertIn("mengembangkan aplikasi internal", markdown)
-        self.assertIn("- **Alasan seleksi:**", markdown)
-        self.assertIn("Deskripsi menyebut", markdown)
+        self.assertIn("**1 terkirim**", markdown)
+        self.assertIn("## Lolos kriteria / terkirim (1)", markdown)
+        self.assertIn("1. **Developer Uji 1** - PT Uji 1", markdown)
+        self.assertIn("Gaji: Rp 8 juta", markdown)
+        self.assertIn("Status: Terkirim", markdown)
+        self.assertIn("Alasan: Deskripsi menyebut", markdown)
+        self.assertIn("[Lihat lowongan](https://id.jobstreet.com/id/job/J101)", markdown)
+        detail = (DATA_DIR / "reports" / f"laporan-lengkap-{today}.md").read_text(encoding="utf-8")
+        self.assertIn("## Ringkasan", detail)
+        self.assertIn("Direkomendasikan (cocok dengan kriteria) | 1", detail)
+        self.assertIn("#### Deskripsi dan persyaratan", detail)
+        self.assertIn("mengembangkan aplikasi internal", detail)
         run_files = list((DATA_DIR / "runs").glob("*.json"))
         self.assertEqual(len(run_files), 1)
         record = json.loads(run_files[0].read_text(encoding="utf-8"))
@@ -788,12 +799,17 @@ class EngineRunTests(unittest.TestCase):
         for jid in ("J101", "J102", "J103"):
             self.assertTrue((DATA_DIR / "details" / f"{jid}.json").exists())
         summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
-        self.assertIn("Lowongan unik dilihat | 3", summary)
-        self.assertIn("Halaman detail diperiksa | 3", summary)
-        self.assertIn("Direkomendasikan (cocok dengan kriteria) | 3", summary)
-        self.assertIn("### Direkomendasikan (3)", summary)
-        self.assertIn("Status: Pratinjau, tidak dikirim", summary)
-        self.assertIn("Belum ada lamaran berstatus terkirim", summary)
+        self.assertIn("3 lolos kriteria", summary)
+        self.assertIn("3 lowongan unik · 3 detail diperiksa", summary)
+        self.assertIn("## Lolos kriteria / terkirim (3)", summary)
+        self.assertIn("Status: Pratinjau", summary)
+        self.assertIn("[Lihat lowongan](https://id.jobstreet.com/id/job/J101)", summary)
+        detail = (DATA_DIR / "reports" / f"laporan-lengkap-{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("Lowongan unik dilihat | 3", detail)
+        self.assertIn("Direkomendasikan (cocok dengan kriteria) | 3", detail)
+        self.assertIn("### Direkomendasikan (3)", detail)
+        self.assertIn("Status: Pratinjau, tidak dikirim", detail)
+        self.assertIn("Belum ada lamaran berstatus terkirim", detail)
         run_files = list((DATA_DIR / "runs").glob("*.json"))
         self.assertEqual(len(run_files), 1)
         record = json.loads(run_files[0].read_text(encoding="utf-8"))
@@ -830,16 +846,18 @@ class EngineRunTests(unittest.TestCase):
             rc = bot.main(["--preview", "3"])
         self.assertEqual(rc, 0)
         summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
-        self.assertIn("Lowongan unik dilihat | 2", summary)
-        self.assertIn("Halaman detail diperiksa | 1", summary)
-        self.assertIn("Lokasi di luar area yang diterima | 1", summary)
+        self.assertIn("2 lowongan unik · 1 detail diperiksa", summary)
+        detail = (DATA_DIR / "reports" / f"laporan-lengkap-{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("Lowongan unik dilihat | 2", detail)
+        self.assertIn("Halaman detail diperiksa | 1", detail)
+        self.assertIn("Lokasi di luar area yang diterima | 1", detail)
         record = json.loads(next((DATA_DIR / "runs").glob("*.json")).read_text(encoding="utf-8"))
         self.assertEqual(record["counts"]["unique_cards"], 2)
         self.assertEqual(record["counts"]["detail_scanned"], 1)
         self.assertEqual(record["card_skips"], {"luar-area": 1})
         self.assertEqual(record["outside_area_counts"], {"Jakarta Selatan": 1})
-        self.assertIn("## Lokasi kartu di luar area", summary)
-        self.assertIn("Jakarta Selatan | 1", summary)
+        self.assertIn("## Lokasi kartu di luar area", detail)
+        self.assertIn("Jakarta Selatan | 1", detail)
 
     def test_preview_turns_detail_fetch_failure_into_review(self):
         page = FakePage(_fake_cards()[:1])
@@ -881,9 +899,12 @@ class EngineRunTests(unittest.TestCase):
         self.assertEqual([row["status"] for row in rows], ["skipped"])
         self.assertIn("Bukti lowongan belum cukup", rows[0]["note"])
         summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
-        self.assertIn("Tidak memenuhi syarat (1)", summary)
+        self.assertIn("1 ditolak", summary)
+        self.assertIn("Ditolak berskor cukup tinggi", summary)
         self.assertIn("Bukti lowongan belum cukup", summary)
-        self.assertIn("Tidak memenuhi syarat | 1", summary)
+        detail = (DATA_DIR / "reports" / f"laporan-lengkap-{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("Tidak memenuhi syarat (1)", detail)
+        self.assertIn("Tidak memenuhi syarat | 1", detail)
         record = json.loads(next((DATA_DIR / "runs").glob("*.json")).read_text(encoding="utf-8"))
         self.assertEqual(record["counts"]["rejected"], 1)
         self.assertEqual(record["evaluations"][0]["status"], "skipped")
@@ -964,8 +985,10 @@ class EngineRunTests(unittest.TestCase):
         self.assertEqual(record["counts"]["sent"], 0)
         self.assertEqual(record["evaluations"][0]["status"], "skipped")
         summary = (DATA_DIR / "reports" / f"{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
-        self.assertIn("Direkomendasikan tetapi dilewati saat proses | 1", summary)
+        self.assertIn("0 terkirim", summary)
         self.assertIn("Status: Dilewati", summary)
+        detail = (DATA_DIR / "reports" / f"laporan-lengkap-{datetime.now():%Y-%m-%d}.md").read_text(encoding="utf-8")
+        self.assertIn("Direkomendasikan tetapi dilewati saat proses | 1", detail)
 
 
 class ReportAndVerifyTests(unittest.TestCase):
@@ -1053,7 +1076,10 @@ class ReportAndVerifyTests(unittest.TestCase):
         self.assertTrue(xlsx.exists() and docx.exists())
         text = (DATA_DIR / "reports" / f"{today}.md").read_text(encoding="utf-8")
         self.assertNotIn("\x0b", text)
-        self.assertIn("alasanjelek", text)
+        detail = (DATA_DIR / "reports" / f"laporan-lengkap-{today}.md").read_text(encoding="utf-8")
+        self.assertIn("alasanjelek", detail)
+        summary_data = json.loads((DATA_DIR / "reports" / f"summary-{today}.json").read_text(encoding="utf-8"))
+        self.assertEqual(summary_data["sections"][2]["items"], [])
         from openpyxl import load_workbook
         workbook = load_workbook(xlsx, read_only=True)
         self.assertIn("Hasil Evaluasi", workbook.sheetnames)
@@ -1069,6 +1095,35 @@ class ReportAndVerifyTests(unittest.TestCase):
         items = report.attach_evaluations([{"job_id": "J1"}], runs)
         self.assertEqual(items[0]["decision"], "recommended")
         self.assertEqual(items[0]["fit_reasons"], ["cocok"])
+
+    def test_summary_ordered_priority_groups_and_links(self):
+        today = datetime.now().strftime("%Y-%m-%d")
+        runs = [{
+            "criteria": {"min_score": 5},
+            "counts": {"unique_cards": 12, "detail_scanned": 6, "recommended": 2, "review": 1, "rejected": 3, "sent": 1, "failed": 1},
+            "evaluations": [
+                {"job_id": "J1", "title": "Recommended Pending", "company": "PT A", "salary": "Rp 7 juta", "decision": "recommended", "score": 7, "status": "pending", "reasons": ['Deskripsi menyebut "x": "kutipan panjang"']},
+                {"job_id": "J2", "title": "Recommended Sent", "company": "PT B", "salary": "", "decision": "recommended", "score": 9, "status": "pending", "reasons": ['Keterampilan profil "PHP" disebut di lowongan.']},
+                {"job_id": "J3", "title": "Review One", "company": "PT C", "salary": "Rp 5 juta", "decision": "review", "score": 6, "status": "skipped", "reasons": ["Lokasi hanya kota induk."]},
+                {"job_id": "J4", "title": "Near Miss", "company": "PT D", "salary": "Rp 4 juta", "decision": "rejected", "score": 5, "status": "skipped", "reasons": ['Judul memuat "x": "kutipan panjang"']},
+                {"job_id": "J5", "title": "Low Reject", "company": "PT E", "salary": "", "decision": "rejected", "score": 4, "status": "skipped", "reasons": ["Skor bukti 4/10 masih di bawah nilai kecocokan minimum 5."]},
+            ],
+        }]
+        items = [{"job_id": "J2", "title": "Recommended Sent", "company": "PT B", "salary": "", "score": 9, "fit_reasons": ["Keterampilan profil PHP cocok."], "url": "https://id.jobstreet.com/id/job/J2"}]
+        summary = report.build_report_summary(today, items, runs)
+        self.assertEqual([section["key"] for section in summary["sections"]], ["recommended", "review", "near_miss"])
+        recommended = summary["sections"][0]["items"]
+        self.assertEqual(recommended[0]["job_id"], "J2")
+        self.assertEqual(recommended[0]["status_label"], "Terkirim")
+        self.assertEqual(recommended[1]["job_id"], "J1")
+        self.assertTrue(all(item["url"].startswith("https://id.jobstreet.com/id/job/") for item in recommended))
+        self.assertEqual([item["job_id"] for item in summary["sections"][1]["items"]], ["J3"])
+        self.assertEqual([item["job_id"] for item in summary["sections"][2]["items"]], ["J4"])
+        self.assertEqual(summary["near_miss_threshold"], 5)
+        self.assertNotIn("Low Reject", summary["markdown"])
+        self.assertIn("Recommended Sent", summary["markdown"])
+        self.assertIn("https://id.jobstreet.com/id/job/J4", summary["markdown"])
+        self.assertNotIn("kutipan panjang", summary["markdown"])
 
     def test_verify_loads_today_sent_and_compares_titles(self):
         today = datetime.now().strftime("%Y-%m-%d")

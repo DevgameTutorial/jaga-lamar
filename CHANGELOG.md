@@ -2,6 +2,22 @@
 
 Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapkan, penomoran mengikuti versi rilis.
 
+## Belum dirilis setelah rilis v1.1.0 · paket tetap 1.1.0
+
+Laporan akhir kini disusun dari yang paling utama dan dapat dipindai. Rincian panjang dipisahkan dari ringkasan.
+
+### Ditambahkan
+
+- Ringkasan laporan terstruktur `reports/summary-YYYY-MM-DD.json` untuk tampilan **Laporan** dan `jagalamar_reports action=summary`. Isinya berurutan: **Lolos kriteria / terkirim**, **Perlu ditinjau**, lalu **Ditolak berskor cukup tinggi**.
+- Setiap kandidat dalam ringkasan memuat judul, perusahaan, gaji, skor, status, alasan singkat, dan tautan lowongan. Kandidat yang ditolak di bawah ambang `max(minScore, 3)` tidak ditampilkan.
+- Tombol **Buka Excel** dan **Buka Word** di tab Laporan membuka berkas dengan aplikasi desktop default melalui layanan Host `desktopFiles.open`. Nama berkas divalidasi terhadap daftar laporan agar tidak menerima path sembarang.
+- `jagalamar_reports action=summary` untuk agen; prompt jadwal dan panduan Job-Hunting-Agent meminta agen menyampaikan ringkasan ini, bukan log mentah atau laporan panjang.
+
+### Diubah
+
+- `reports/YYYY-MM-DD.md` kini berisi ringkasan berurutan dan pendek. Rincian lama dipindahkan ke `reports/laporan-lengkap-YYYY-MM-DD.md`, sementara Excel dan Word tetap memuat rincian lengkap.
+- Tab Laporan menampilkan kartu ringkasan per tanggal, tombol untuk memilih tanggal, tautan lowongan, tombol buka berkas, dan teks Markdown terpisah. Markdown mentah tidak lagi menjadi tampilan utama.
+
 ## 1.1.0 · 2026-12-20
 
 Laporan kini menjelaskan proses seleksi dan hasil akhir. Aturan bukti juga dilonggarkan secara terukur agar lowongan yang relevan tidak habis karena satu frasa persis. Mode penjalanan menjadi pilihan terkunci yang dipakai bersama oleh jadwal dan tombol aksi.

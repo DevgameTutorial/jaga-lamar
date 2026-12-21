@@ -701,6 +701,239 @@ def build_markdown(date_str, items, runs, include_all=False):
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------- ringkasan
+SUMMARY_NEAR_MISS_FLOOR = 3
+SUMMARY_NEAR_MISS_LIMIT = 8
+SUMMARY_STATUS_LABELS = {
+    "sent": "Terkirim",
+    "failed": "Gagal",
+    "skipped": "Dilewati",
+    "pending": "Belum diproses",
+    "preview": "Pratinjau",
+    "dry-run": "Uji formulir",
+}
+RUN_MODE_LABELS = {
+    "preview": "Hanya mencari",
+    "dry_run": "Minta tinjauan",
+    "apply": "Langsung apply",
+}
+
+
+def job_url(job_id):
+    value = safe_text(job_id).strip()
+    return f"{BASE}/id/job/{value}" if value else ""
+
+
+def _summary_reason(ev):
+    """Alasan singkat untuk laporan yang dibaca pengguna."""
+    reasons = [safe_text(item).strip() for item in _eval_reasons(ev) if str(item).strip()]
+    if not reasons:
+        return "Alasan tidak dicatat."
+    chosen = None
+    for reason in reasons:
+        if reason.startswith("Deskripsi tidak menyebut kata kunci peran"):
+            continue
+        chosen = re.sub(r"\s+", " ", reason).strip()
+        if chosen:
+            break
+    if not chosen:
+        chosen = re.sub(r"\s+", " ", reasons[0]).strip()
+    if (chosen.startswith("Deskripsi menyebut") or chosen.startswith("Judul memuat")) and ': "' in chosen:
+        chosen = chosen.split(': "', 1)[0]
+    chosen = chosen.split(" Diperlukan sedikitnya", 1)[0].strip()
+    if len(chosen) > 180:
+        chosen = chosen[:177].rsplit(" ", 1)[0].rstrip(",.;") + "…"
+    return chosen or "Alasan tidak dicatat."
+
+
+def _summary_item(ev, decision_key, *, status=None):
+    job_id = safe_text(ev.get("job_id")).strip()
+    raw_status = safe_text(status if status is not None else ev.get("status")).strip()
+    url = safe_text(ev.get("url")).strip() or job_url(job_id)
+    score = _num(ev.get("score"))
+    return {
+        "job_id": job_id,
+        "title": _md_one_line(ev.get("title")) or "(judul tidak tersedia)",
+        "company": _md_one_line(ev.get("company")) or "(perusahaan tidak tersedia)",
+        "salary": _md_one_line(ev.get("salary")) or "Tidak dicantumkan",
+        "score": score,
+        "score_display": f"{score}/10",
+        "decision": decision_key,
+        "status": raw_status,
+        "status_label": SUMMARY_STATUS_LABELS.get(raw_status, raw_status or "-"),
+        "reason": _summary_reason(ev),
+        "url": url,
+    }
+
+
+def _summary_item_from_sent(item):
+    synthetic = {
+        "job_id": item.get("job_id", ""),
+        "title": item.get("title", ""),
+        "company": item.get("company", ""),
+        "salary": item.get("salary", ""),
+        "score": item.get("score", 0),
+        "reasons": item.get("fit_reasons") or [item.get("why") or "Lamaran terkirim."],
+        "status": "sent",
+        "url": item.get("url", ""),
+    }
+    return _summary_item(synthetic, "recommended", status="sent")
+
+
+def build_report_summary(date_str, items, runs, include_all=False):
+    """Ringkasan berurutan untuk pengguna: lolos, tinjau, lalu nyaris lolos."""
+    latest = runs[-1] if runs else None
+    evaluations = list((latest or {}).get("evaluations") or [])
+    min_score = _num(((latest or {}).get("criteria") or {}).get("min_score"))
+    near_miss_threshold = min(10, max(SUMMARY_NEAR_MISS_FLOOR, min_score))
+    sent_ids = {str(item.get("job_id") or "") for item in items}
+
+    recommended = []
+    review_items = []
+    rejected_high = []
+    rejected_count = 0
+    for ev in evaluations:
+        decision = str(ev.get("decision") or "unknown")
+        if decision == "recommended":
+            status = "sent" if str(ev.get("job_id") or "") in sent_ids else ev.get("status")
+            recommended.append(_summary_item(ev, "recommended", status=status))
+        elif decision == "review":
+            review_items.append(_summary_item(ev, "review"))
+        elif decision == "rejected":
+            rejected_count += 1
+            if _num(ev.get("score")) >= near_miss_threshold:
+                rejected_high.append(_summary_item(ev, "rejected"))
+
+    recommended_ids = {item.get("job_id") for item in recommended if item.get("job_id")}
+    for item in items:
+        job_id = str(item.get("job_id") or "")
+        if job_id and job_id in recommended_ids:
+            continue
+        recommended.append(_summary_item_from_sent(item))
+
+    status_order = {"sent": 0, "failed": 1, "skipped": 2, "pending": 3, "preview": 4, "dry-run": 5}
+    recommended.sort(key=lambda item: (
+        status_order.get(item.get("status"), 9),
+        -_num(item.get("score")),
+        str(item.get("title", "")).lower(),
+    ))
+    review_items.sort(key=lambda item: (-_num(item.get("score")), str(item.get("title", "")).lower()))
+    rejected_high.sort(key=lambda item: (-_num(item.get("score")), str(item.get("title", "")).lower()))
+    near_miss_total = len(rejected_high)
+    rejected_high = rejected_high[:SUMMARY_NEAR_MISS_LIMIT]
+
+    counts = (latest or {}).get("counts") or {}
+    summary_counts_data = {
+        "sent": len(items),
+        "recommended": len(recommended),
+        "review": len(review_items),
+        "rejected": rejected_count if evaluations else _num(counts.get("rejected")),
+        "near_miss": near_miss_total,
+        "unique_cards": _num(counts.get("unique_cards")),
+        "detail_scanned": _num(counts.get("detail_scanned")),
+        "failed": _num(counts.get("failed")),
+        "pending": _num(counts.get("pending")),
+    }
+    latest_run = None
+    if latest:
+        latest_run = {
+            "run_id": safe_text(latest.get("run_id")),
+            "mode": safe_text(latest.get("mode")),
+            "mode_label": RUN_MODE_LABELS.get(str(latest.get("mode")), safe_text(latest.get("mode"))),
+            "time": _time_only(latest.get("started_at")),
+            "status": safe_text(latest.get("status")),
+            "status_label": _run_status(latest),
+        }
+    now = datetime.now()
+    suffix = f"sd-{date_str}" if include_all else date_str
+    summary = {
+        "date": date_str,
+        "date_label": _date_label(date_str),
+        "generated_at": now.isoformat(timespec="seconds"),
+        "generated_label": f"{_date_label(now.strftime('%Y-%m-%d'))} pukul {now:%H:%M} WIB",
+        "latest_run": latest_run,
+        "counts": summary_counts_data,
+        "min_score": min_score,
+        "near_miss_threshold": near_miss_threshold,
+        "near_miss_limit": SUMMARY_NEAR_MISS_LIMIT,
+        "near_miss_total": near_miss_total,
+        "sections": [
+            {
+                "key": "recommended",
+                "title": "Lolos kriteria / terkirim",
+                "items": recommended,
+                "empty": "Belum ada kandidat yang lolos kriteria atau terkirim.",
+            },
+            {
+                "key": "review",
+                "title": "Perlu ditinjau",
+                "items": review_items,
+                "empty": "Tidak ada kandidat yang perlu ditinjau.",
+            },
+            {
+                "key": "near_miss",
+                "title": f"Ditolak berskor cukup tinggi (≥{near_miss_threshold}/10)",
+                "items": rejected_high,
+                "empty": "Tidak ada kandidat ditolak dengan skor cukup tinggi.",
+            },
+        ],
+        "files": {
+            "markdown": f"laporan-lamaran-{suffix}.md" if include_all else f"{date_str}.md",
+            "excel": f"laporan-lamaran-{suffix}.xlsx",
+            "word": f"laporan-lamaran-{suffix}.docx",
+            "detail": f"laporan-lengkap-{suffix}.md",
+        },
+    }
+    summary["markdown"] = build_summary_markdown(summary)
+    return summary
+
+
+def build_summary_markdown(summary):
+    """Markdown ringkas yang siap disampaikan setelah proses selesai."""
+    counts = summary.get("counts") or {}
+    latest = summary.get("latest_run")
+    lines = [f"# Laporan JagaLamar - {summary.get('date_label', '')}", ""]
+    detail = f"Mode {latest.get('mode_label')} pukul {latest.get('time')}, status {latest.get('status_label')}." if latest else "Belum ada sesi pemeriksaan."
+    lines += [
+        f"Diperbarui {summary.get('generated_label', '')} · {detail}",
+        "",
+        f"**{_num(counts.get('sent'))} terkirim** · {_num(counts.get('recommended'))} lolos kriteria · "
+        f"{_num(counts.get('review'))} perlu ditinjau · {_num(counts.get('rejected'))} ditolak · "
+        f"{_num(counts.get('unique_cards'))} lowongan unik · {_num(counts.get('detail_scanned'))} detail diperiksa",
+        "",
+    ]
+    for section in summary.get("sections") or []:
+        items = section.get("items") or []
+        lines.append(f"## {section.get('title')} ({len(items)})")
+        lines.append("")
+        if not items:
+            lines.append(section.get("empty") or "Tidak ada kandidat pada kelompok ini.")
+            lines.append("")
+            continue
+        for number, item in enumerate(items, 1):
+            title = _md_one_line(item.get("title")) or "(judul tidak tersedia)"
+            company = _md_one_line(item.get("company")) or "(perusahaan tidak tersedia)"
+            salary = _md_one_line(item.get("salary")) or "Tidak dicantumkan"
+            reason = _md_one_line(item.get("reason")) or "Alasan tidak dicatat."
+            lines.append(f"{number}. **{title}** - {company}  ")
+            lines.append(
+                f"   Gaji: {salary} · Skor: {_num(item.get('score'))}/10 · "
+                f"Status: {_md_one_line(item.get('status_label')) or '-'}  "
+            )
+            lines.append(f"   Alasan: {reason}  ")
+            if item.get("url"):
+                lines.append(f"   [Lihat lowongan]({item.get('url')})")
+            lines.append("")
+        if section.get("key") == "near_miss" and _num(summary.get("near_miss_total")) > len(items):
+            lines.append(f"Masih ada {_num(summary.get('near_miss_total')) - len(items)} kandidat lain di atas ambang skor yang tidak ditampilkan agar laporan tetap ringkas.")
+            lines.append("")
+    lines += [
+        "Buka **JagaLamar → Laporan** untuk membuka laporan Excel atau Word dan melihat rincian lengkap.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------- excel
 HDR_FILL = PatternFill("solid", fgColor="1F4E79")
 HDR_FONT = Font(color="FFFFFF", bold=True, size=10)
@@ -1265,15 +1498,20 @@ def generate_daily_report(date_str=None, refresh=False, include_all=False):
         print(f"pengambilan detail tambahan dijeda: {exc}. Laporan memakai detail yang sudah tersimpan.", flush=True)
     items = attach_evaluations([enrich(r) for r in rows], runs)
     REPORTS_DIR.mkdir(exist_ok=True)
+    summary = build_report_summary(date_str, items, runs, include_all=include_all)
     markdown_path = REPORTS_DIR / (
         f"laporan-lamaran-sd-{date_str}.md" if include_all else f"{date_str}.md"
     )
-    markdown_path.write_text(
+    markdown_path.write_text(summary["markdown"], encoding="utf-8")
+    print(f"Markdown: {markdown_path}", flush=True)
+    suffix = f"sd-{date_str}" if include_all else date_str
+    detail_path = REPORTS_DIR / f"laporan-lengkap-{suffix}.md"
+    detail_path.write_text(
         build_markdown(date_str, items, runs, include_all=include_all),
         encoding="utf-8",
     )
-    print(f"Markdown: {markdown_path}", flush=True)
-    suffix = f"sd-{date_str}" if include_all else date_str
+    summary_path = REPORTS_DIR / f"summary-{suffix}.json"
+    summary_path.write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     xlsx = REPORTS_DIR / f"laporan-lamaran-{suffix}.xlsx"
     docx_path = REPORTS_DIR / f"laporan-lamaran-{suffix}.docx"
     build_excel(suffix, items, xlsx, runs=runs)
