@@ -1536,5 +1536,152 @@ class JobDescriptionEvaluationTests(unittest.TestCase):
         self.assertNotIn("lokasi-kota-induk", result["why"])
 
 
+class AiSelectionTests(unittest.TestCase):
+    """Jalur AI tidak boleh kembali ke pencocokan kata kunci saat AI aktif."""
+
+    def setUp(self):
+        for name in ("applied-log.csv", "state.json"):
+            (DATA_DIR / name).unlink(missing_ok=True)
+        for name in ("reports", "details", "runs"):
+            shutil.rmtree(DATA_DIR / name, ignore_errors=True)
+        _write_fixtures()
+        os.environ["JAGALAMAR_DATA_DIR"] = str(DATA_DIR)
+        os.environ["JAGALAMAR_STATE_FILE"] = str(DATA_DIR / "state.json")
+        _write_json(DATA_DIR / "state.json", {"paused": False, "reason": "uji AI"})
+
+    def test_ai_preview_uses_plan_queries_and_ai_description_evaluation(self):
+        page = FakePage(_fake_cards())
+        playback = {}
+        plan = {
+            "intent": "Mencari developer yang sesuai profil.",
+            "search_queries": ["Developer Uji"],
+            "role_families": ["developer"],
+            "must_have": ["Lokasi Kota Uji"],
+            "nice_to_have": ["Python"],
+            "avoid": [],
+            "provider": "provider-uji",
+            "model": "model-uji",
+        }
+
+        def fake_rank(cards):
+            playback["ids"] = [card["job_id"] for card in cards]
+            return {
+                card["job_id"]: {
+                    "job_id": card["job_id"],
+                    "score": 9,
+                    "shortlist": True,
+                    "reason": "Judul searah dengan rencana.",
+                }
+                for card in cards
+            }
+
+        def fake_evaluate(job):
+            playback["job"] = job
+            return {
+                "decision": "recommended",
+                "score": 9,
+                "reasons": ["Tugas dan profil cocok.", "Pemahaman Python relevan."],
+                "warnings": [],
+                "missing": [],
+                "evidence": [],
+            }
+
+        output = io.StringIO()
+        with patch.object(bot.ai_client, "load_plan", return_value=plan), \
+                patch.object(bot.ai_client, "rank_cards", side_effect=fake_rank), \
+                patch.object(bot.ai_client, "evaluate_job", side_effect=fake_evaluate), \
+                patch.object(bot, "sync_playwright", return_value=FakePlaywright(page)), \
+                patch.object(bot, "nap", lambda *_: None), redirect_stdout(output):
+            rc = bot.main(["--preview", "3"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(playback["ids"], ["J101", "J102", "J103"])
+        self.assertIn("developer", playback["job"]["description"].lower())
+        self.assertTrue(any("keywords=Developer+Uji" in url for url in page.visited))
+        self.assertIn("Tugas dan profil cocok.", output.getvalue())
+        record = json.loads(next((DATA_DIR / "runs").glob("*.json")).read_text(encoding="utf-8"))
+        self.assertEqual(record["ai"]["active"], True)
+        self.assertEqual(record["ai"]["search_queries"], ["Developer Uji"])
+        self.assertEqual(record["evaluations"][0]["evaluator"], "ai")
+        self.assertEqual(record["evaluations"][0]["score"], 9)
+        self.assertEqual(record["counts"]["recommended"], 3)
+        self.assertEqual(record["counts"]["sent"], 0)
+        self.assertFalse(page.submitted)
+
+    def test_ai_shortlist_false_cards_never_open_detail(self):
+        page = FakePage(_fake_cards())
+        with patch.object(bot.ai_client, "load_plan", return_value={
+            "intent": "uji", "search_queries": ["Developer Uji"],
+            "role_families": [], "must_have": [], "nice_to_have": [], "avoid": [],
+        }), patch.object(bot.ai_client, "rank_cards", return_value={
+            "J101": {"job_id": "J101", "score": 9, "shortlist": True, "reason": "cocok"},
+            "J102": {"job_id": "J102", "score": 1, "shortlist": False, "reason": "tidak searah"},
+            "J103": {"job_id": "J103", "score": 0, "shortlist": False, "reason": "tidak searah"},
+        }), patch.object(bot.ai_client, "evaluate_job", return_value={
+            "decision": "recommended", "score": 9,
+            "reasons": ["cocok"], "warnings": [], "missing": [], "evidence": [],
+        }), patch.object(bot, "sync_playwright", return_value=FakePlaywright(page)), \
+                patch.object(bot, "nap", lambda *_: None), redirect_stdout(io.StringIO()):
+            rc = bot.main(["--preview", "3"])
+        self.assertEqual(rc, 0)
+        detail_visits = [url for url in page.visited if re.search(r"/id/job/J\d+$", url)]
+        self.assertEqual(len(detail_visits), 1)
+        record = json.loads(next((DATA_DIR / "runs").glob("*.json")).read_text(encoding="utf-8"))
+        self.assertEqual(record["card_skips"].get("ai-card-skip"), 2)
+        self.assertEqual(record["counts"]["detail_scanned"], 1)
+
+
+class AiGuardTests(unittest.TestCase):
+    def _fit(self, **overrides):
+        observation = {
+            "title": "Web Developer",
+            "company": "PT Uji",
+            "location": "Kota Uji",
+            "salary": "Rp 6.000.000",
+            "description": "Membangun aplikasi Laravel.",
+        }
+        observation.update(overrides.pop("observation", {}))
+        config = {
+            "expected_salary": 5_500_000,
+            "areas": ["Kota Uji"],
+            "selection": {"min_score": 3, "min_listed_salary": 4_500_000},
+        }
+        config.update(overrides.pop("config", {}))
+        raw = {
+            "decision": "recommended",
+            "score": 8,
+            "reasons": ["Profil dan tugas cocok."],
+            "warnings": [],
+            "missing": [],
+            "evidence": [
+                {"requirement": "Laravel", "job_quote": "Membangun aplikasi Laravel.", "profile_fact": "Menguasai Laravel."}
+            ],
+        }
+        raw.update(overrides.pop("raw", {}))
+        from ai_client import build_fit
+        return build_fit(observation, raw, config)
+
+    def test_ai_fit_is_preserved_when_explicit_limits_pass(self):
+        result = self._fit()
+        self.assertEqual(result["decision"], "recommended")
+        self.assertEqual(result["score"], 8)
+        self.assertEqual(result["evaluator"], "ai")
+        self.assertEqual(result["evidence"][0]["requirement"], "Laravel")
+
+    def test_ai_cannot_override_salary_floor_and_area(self):
+        low_salary = self._fit(observation={"salary": "Rp 4.000.000"})
+        self.assertEqual(low_salary["decision"], "rejected")
+        self.assertTrue(any("batas minimum" in reason for reason in low_salary["reasons"]))
+        outside = self._fit(observation={"location": "Jakarta Selatan"})
+        self.assertEqual(outside["decision"], "rejected")
+        self.assertTrue(any("tidak termasuk area" in reason for reason in outside["reasons"]))
+        parent = self._fit(observation={"location": "Kota Uji"})
+        self.assertEqual(parent["decision"], "recommended")
+
+    def test_ai_score_below_threshold_is_not_recommended(self):
+        result = self._fit(raw={"score": 2})
+        self.assertEqual(result["decision"], "rejected")
+        self.assertTrue(any("di bawah nilai kecocokan minimum" in reason for reason in result["reasons"]))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

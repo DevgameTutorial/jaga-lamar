@@ -13,9 +13,11 @@ JagaLamar dapat mengirim lamaran nyata di JobStreet. Perlakukan `jagalamar_run` 
 
 ## Data pribadi dan CV
 
-CV, profil, dan surat adalah data pribadi. Isinya berada di folder data lokal pengguna dan tidak dikirim ke server milik plugin. Ketika pengguna meminta agen membaca CV, isinya diproses oleh penyedia model melalui koneksi DeepSeek Harness yang sudah aktif. Plugin tidak meminta kunci API tambahan dan tidak boleh mengirim CV tanpa permintaan tersebut. Jangan menaruh identitas, CV, surat, cookie, atau laporan nyata di repositori atau tes; gunakan data sintetis.
+CV, profil, dan surat adalah data pribadi. Isinya berada di folder data lokal pengguna dan tidak dikirim ke server milik plugin. Ketika pengguna meminta agen membaca CV, isinya diproses oleh penyedia model melalui koneksi DeepSeek Harness yang sudah aktif. Saat mencari lowongan, ringkasan, pendidikan, pengalaman, keterampilan, sertifikasi, portofolio, ketersediaan, dan kota dikirim ke penyedia model yang sama untuk menilai kecocokan. Nama, email, telepon, dan alamat tidak ikut dikirim. Plugin tidak meminta kunci API tambahan. Jangan menaruh identitas, CV, surat, cookie, atau laporan nyata di repositori atau tes; gunakan data sintetis.
 
-AI hanya membuat draf awal atau revisi. Fakta yang tidak ada di sumber harus kosong, bukan dikarang. Draf AI belum berlaku sampai disimpan melalui `jagalamar_setup apply` dengan `confirm: true` atau disunting pengguna di Ruang Kendali. Suntingan pengguna tidak ditimpa tanpa persetujuan. Isi surat tidak dieksekusi dan tidak boleh memuat script; hanya tempat isian yang dikenali yang diganti saat mengirim.
+AI membuat draf awal atau revisi profil dan surat, serta menilai kecocokan lowongan saat mencari. Fakta yang tidak ada di sumber harus kosong atau ditandai belum diketahui, bukan dikarang. Draf profil/surat belum berlaku sampai disimpan melalui `jagalamar_setup apply` dengan `confirm: true` atau disunting pengguna di Ruang Kendali. Suntingan pengguna tidak ditimpa tanpa persetujuan. Isi surat tidak dieksekusi dan tidak boleh memuat script; hanya tempat isian yang dikenali yang diganti saat mengirim.
+
+Mesin Python berbicara dengan layanan `llm` Host melalui server HTTP `127.0.0.1` sementara yang memerlukan token acak per sesi. Token dan kredensial penyedia tidak ditulis ke berkas data, laporan, atau log. Bila model tidak tersedia, run non-login gagal dengan `AI_UNAVAILABLE` sebelum browser dibuka.
 
 ## Route halaman
 

@@ -2,6 +2,25 @@
 
 Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapkan, penomoran mengikuti versi rilis.
 
+## 1.3.0 · 2026-12-27
+
+Pencarian dan seleksi kini memakai AI dari model DeepSeek Harness yang sedang dipilih, bukan skor kemunculan kata kunci.
+
+### Ditambahkan
+
+- Lapisan `src/ai.js`: menyusun rencana pencarian (4–8 kueri), menilai kartu berdasarkan judul/kategori/cuplikan, lalu menilai deskripsi lengkap dan pertanyaan perusahaan.
+- Jembatan HTTP loopback ber-token yang menghubungkan mesin Python ke layanan `llm` Host. Kredensial penyedia tidak masuk ke mesin atau berkas data.
+- `runs/<run_id>.ai-plan.json` menyimpan maksud, kueri, model, dan kriteria yang dibaca AI.
+- Galat `AI_UNAVAILABLE`: run non-login gagal sebelum Chrome dibuka bila model tidak tersedia. Tidak ada fallback diam-diam ke penilai kata kunci.
+
+### Diubah
+
+- Profil untuk AI hanya memuat fakta karier: ringkasan, pendidikan, pengalaman, keterampilan, sertifikasi, portofolio, ketersediaan, dan kota. Nama, email, telepon, dan alamat tidak dikirim.
+- `keywords` dibaca sebagai arah peran; AI menyusun kueri pencarian dan memahami padanan peran. `minScore` menjadi ambang skor kecocokan AI 0–10.
+- Batas lokasi, gaji tercantum minimum, pengiklan anonim, dan riwayat lamaran tetap diperiksa di luar AI. Batas yang dilanggar tidak dapat diloloskan oleh skor AI.
+- UI, panduan Job-Hunting-Agent, README, dan arsitektur menjelaskan peran AI serta pengiriman data profil karier ke penyedia model.
+- Kompatibel dengan DeepSeek Harness 0.4.0. Deklarasi `engines.dsh` diperbarui ke `^0.4.0-rc.1` dan skrip verifikasi rilis diselaraskan ke baris 0.4.
+
 ## 1.2.0 · 2026-12-21
 
 Laporan akhir kini disusun dari yang paling utama dan dapat dipindai. Rincian panjang dipisahkan dari ringkasan.

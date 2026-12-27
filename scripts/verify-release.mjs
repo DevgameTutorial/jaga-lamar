@@ -20,7 +20,7 @@ check(pkg.version === PLUGIN_VERSION, `package version ${pkg.version} must match
 check(pkg.type === 'module', 'package must be ESM')
 check(pkg.license === 'MIT', 'license must be MIT')
 check(Array.isArray(pkg.dsh?.client?.inject) && pkg.dsh.client.platform === 'web' && pkg.dsh.client.immediately === true, 'web client manifest must be immediate')
-check(typeof pkg.engines?.dsh === 'string' && pkg.engines.dsh.startsWith('^0.3.0-'), 'engines.dsh must target the installed 0.3 release line')
+check(typeof pkg.engines?.dsh === 'string' && pkg.engines.dsh.startsWith('^0.4.0-'), 'engines.dsh must target the installed 0.4 release line')
 
 const required = [
   'index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/en.json', 'locale/id.json',

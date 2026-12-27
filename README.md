@@ -4,7 +4,7 @@
 
 JagaLamar membantu Anda melamar kerja di JobStreet melalui DeepSeek Harness. Ia membaca CV, menyiapkan profil dan surat lamaran, mencari lowongan sesuai kriteria, lalu mengirim dalam batas harian yang Anda tentukan.
 
-Semua data tersimpan di komputer Anda. Pelamaran mulai dalam keadaan dijeda dan baru berjalan setelah Anda mengaktifkannya.
+Data disimpan di komputer Anda. Saat mencari, profil karier dan teks lowongan diproses model DeepSeek Harness yang Anda pilih; rinciannya ada di bagian **Keamanan data**. Pelamaran mulai dalam keadaan dijeda dan baru berjalan setelah Anda mengaktifkannya.
 
 ## Pasang
 
@@ -36,7 +36,7 @@ npm run setup
 
 **3. Buka JagaLamar dan periksa keadaan**
 
-Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.2.0 dan status **Dijeda**.
+Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.3.0 dan status **Dijeda**.
 
 **4. Masuk ke JobStreet sekali**
 
@@ -51,7 +51,7 @@ Jadi, plugin dipasang dari halaman Plugins. Terminal hanya dipakai untuk menyiap
 ## Yang perlu tersedia
 
 - Windows. Rilis ini diuji di Windows; macOS dan Linux belum diuji.
-- DeepSeek Harness desktop versi `0.3.0-rc.4` atau yang kompatibel, dengan koneksi model aktif.
+- DeepSeek Harness desktop versi `0.4.0` atau yang kompatibel, dengan koneksi model aktif.
 - Git, Node.js 20 atau lebih baru, dan Python 3.11 atau lebih baru. Periksa dengan `git --version`, `node --version`, dan `python --version`.
 - Chrome. Bila tidak terpasang, browser cadangan diunduh otomatis saat setup.
 - Koneksi internet dan akun JobStreet Indonesia.
@@ -108,18 +108,20 @@ Anda juga dapat mengabaikan AI dan mengisi profil surat sendiri. Satu surat utam
 
 ### Mengatur kriteria dan batas
 
-Mulai dari nilai kecocokan **5**. Sebelum memilih kandidat, JagaLamar membuka halaman detail dan membaca deskripsi lowongan. Lowongan membutuhkan sedikitnya **dua sinyal bukti berbeda** dari deskripsi, judul, kategori, atau keterampilan profil; alternatifnya, dua kata kunci peran berbeda muncul di deskripsi. Judul saja tidak cukup. Frasa peran seperti `backend developer` juga mengenali `backend engineer`.
+Pencarian memakai model AI dari koneksi DeepSeek Harness yang sedang dipilih, bukan aturan poin kata kunci. AI membaca arah karier dari daftar kata kunci bersama profil, lalu menyusun **4–8 kueri pencarian** yang saling melengkapi. Kartu hasil pencarian dinilai dari judul, lokasi, gaji, kategori, dan cuplikan sebelum antrean detail dipilih. Deskripsi lengkap dan pertanyaan perusahaan kemudian dinilai terhadap tugas, senioritas, keterampilan, pengalaman, dan harapan gaji.
 
-- Skor bukti 0–10 memberi 5 poin untuk kata kunci peran di deskripsi (6 bila dua kata kunci berbeda), 2 untuk judul (3 bila dua), 1 untuk kategori, maksimal 2 untuk keterampilan profil yang disebut lowongan, dan 1 untuk gaji yang memenuhi harapan.
-- Nilai **0** mematikan ambang angka, tetapi lowongan tetap harus melewati syarat wajib dan syarat bukti di atas.
-- Nilai **10** paling ketat. Hanya lowongan dengan bukti kuat di beberapa tanda yang lolos. Banyak lowongan layak bisa tersaring.
-- Nilai kecocokan bukan peluang diterima kerja.
+- Kata kunci dipahami sebagai maksud: padanan peran seperti *Web Developer* dan *Software Engineer* dapat dinilai cocok bila tugasnya sejalan. AI tidak wajib menemukan tulisan yang sama.
+- Profil adalah sumber fakta. AI tidak boleh mengarang pengalaman, pendidikan, atau sertifikat.
+- Batas **lokasi**, **gaji tercantum minimum**, dan **pengiklan anonim** tetap diperiksa oleh aturan terpisah. AI tidak dapat meloloskan lowongan yang melanggar batas itu.
+- Nilai **0** mematikan ambang angka. Nilai **10** paling ketat. Nilai kecocokan adalah penilaian bukti, bukan peluang diterima kerja.
+
+Pada menu **Kriteria Lowongan**, `minScore` sekarang berarti ambang skor AI 0–10. Seluruh 24 kata kunci tidak lagi dijalankan sebagai 24 kueri terpisah. Pengaturan lain seperti batas harian, profil, dan surat tetap sama.
 
 ![Tab Kriteria Lowongan berisi pilihan kata kunci pekerjaan, kota awal Bogor, dan lokasi yang diterima](docs/images/kriteria-lowongan.png)
 
 *Tab **Kriteria Lowongan** memakai bahasa sehari-hari. Panduan rinci dilipat agar formulir tetap lapang; klik barisnya untuk membuka. Contoh di atas memakai pengaturan milik pengembang.*
 
-Mode **Hanya mencari** membuka halaman detail setiap kandidat dan menampilkan keputusan **Direkomendasikan**, **Perlu ditinjau**, atau **Tidak memenuhi syarat** beserta kutipan buktinya. Halaman yang gagal dibaca atau deskripsinya terlalu pendek masuk **Perlu ditinjau** dan tidak dikirim otomatis.
+Mode **Hanya mencari** membuka halaman detail kandidat yang dipilih AI dan menampilkan keputusan **Direkomendasikan**, **Perlu ditinjau**, atau **Tidak memenuhi syarat** beserta alasannya. Halaman yang gagal dibaca atau deskripsinya kosong masuk **Perlu ditinjau** dan tidak dikirim otomatis. Bila model AI tidak tersedia, mode non-login berhenti sebelum Chrome dibuka.
 
 JobStreet sering hanya menulis kota atau kabupaten induk, misalnya **Bogor, Jawa Barat**, padahal lokasi yang Anda terima berupa kecamatan. Lowongan seperti itu tetap diperiksa di halaman detail. Bila detailnya juga tidak menyebut kecamatan yang diterima, lowongan masuk **Perlu ditinjau**. Untuk menerima seluruh kota atau kabupaten, tambahkan nama kota itu ke **Lokasi yang diterima**. Pilihan seperti **Kabupaten Bogor** atau **Depok** juga mengenali label kota tanpa awalan seperti **Bogor, Jawa Barat**.
 
@@ -164,15 +166,15 @@ Untuk berhenti, tekan **Jeda sekarang**. Proses yang sedang berjalan berhenti di
 ## Yang bisa dikerjakan
 
 - **Profil dari CV.** Nama, ringkasan, pendidikan, pengalaman, keterampilan, sertifikasi, portofolio, ketersediaan, kota, email, dan telepon masuk sebagai draf yang dapat disunting.
-- **Surat sesuai pengalaman Anda.** Isi surat disusun dari profil milik Anda dan dapat disunting kapan pun. Saat melamar, nama posisi dan perusahaan diisi otomatis. AI tidak dipanggil lagi per lamaran.
-- **Pencarian dan penyaringan berbasis deskripsi.** Mesin membuka halaman detail sebelum memilih kandidat. Kata kunci peran di deskripsi, judul, kategori, keterampilan profil, dan gaji menjadi bukti. Keterampilan berasal dari profil yang disetujui. Lowongan tanpa deskripsi terbaca masuk **Perlu ditinjau**. Lowongan atau perusahaan yang sudah pernah dilamar dilewati.
+- **Surat sesuai pengalaman Anda.** Isi surat disusun dari profil milik Anda dan dapat disunting kapan pun. Saat melamar, nama posisi dan perusahaan diisi otomatis. Surat tetap dirender dari templat tersimpan.
+- **Pencarian dan penyaringan dengan AI.** AI memahami kriteria bersama profil, menyusun kueri, menilai judul dan kartu, lalu membaca deskripsi lengkap sebelum memilih kandidat. Batas lokasi, gaji, dan riwayat lamaran tetap diperiksa terpisah. Lowongan atau perusahaan yang sudah pernah dilamar dilewati.
 - **Kendali dan bukti.** Setiap sesi mencatat ringkasan Markdown, laporan Excel, laporan Word, catatan sesi, dan log lokal. Ringkasan akhir disusun berurutan dan setiap kandidat memuat tautan lowongan; rincian lengkap tetap tersedia di Excel, Word, dan `laporan-lengkap-*.md`. Pemeriksaan bukti mencocokkan lamaran terkirim hari ini dengan riwayat JobStreet tanpa mengirim lagi.
 
 ## Keamanan data
 
 - Profil, surat, pengaturan, riwayat, laporan, cadangan, dan sesi browser berada di `~\.jagalamar`.
 - Repositori hanya memuat kode dan contoh kosong. CV, identitas, surat pribadi, log nyata, dan cookie tidak ikut disimpan di GitHub.
-- Ketika Anda meminta agen membaca CV, isinya diproses penyedia model melalui koneksi DeepSeek Harness yang Anda pakai. Tidak ada server atau telemetri milik JagaLamar.
+- Ketika Anda meminta agen membaca CV, isinya diproses penyedia model melalui koneksi DeepSeek Harness yang Anda pakai. Saat mencari lowongan, ringkasan, pendidikan, pengalaman, keterampilan, sertifikasi, portofolio, ketersediaan, dan kota dikirim ke penyedia model yang sama untuk menilai kecocokan. Nama, email, telepon, dan alamat tidak ikut dikirim. Tidak ada server atau telemetri milik JagaLamar.
 - Semua mode browser, pengaktifan, dan penyimpanan pengaturan memerlukan persetujuan. Memilih mode di Ruang Kendali langsung menguncinya untuk jadwal dan tombol aksi; peralihan ke **Langsung apply** meminta konfirmasi tambahan. Menjalankan mode terkunci tetap meminta konfirmasi sebelum Chrome dibuka. Hanya **Langsung apply** yang mengirim lamaran, dibatasi sisa kuota harian. Tombol **Masuk ke JobStreet** hanya membuka jendela login.
 - JagaLamar tidak menjamin wawancara atau tawaran kerja. Hasilnya tetap dibaca dari log dan situs.
 

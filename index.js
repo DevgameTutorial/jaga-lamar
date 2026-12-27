@@ -2,7 +2,7 @@
  * JagaLamar — DeepSeek Harness Host half.
  *
  * Registers one runtime skill (canonical kebab-case id `job-hunting-agent`,
- * displayed as Job-Hunting-Agent), six explicit-confirmation tools, and the
+ * displayed as Job-Hunting-Agent), eight explicit-confirmation tools, and the
  * authenticated HTTP surface used by the native Ruang Kendali client panel.
  * The browser half lives in client.js and imports no Harness Client package.
  */
@@ -15,6 +15,7 @@ import {
 } from './src/core.js'
 import { registerUiRoutes } from './src/ui-api.js'
 import { applySchedule, ensureSchedulePrompt, getSchedule, planSchedule } from './src/schedule.js'
+import { createAiService } from './src/ai.js'
 
 export const name = 'jagalamar'
 export const inject = ['tools', 'skills', 'webServer']
@@ -84,20 +85,20 @@ export function createTools(options, logger) {
 
   const settingsTool = {
     name: 'jagalamar_settings',
-    description: 'Membaca, meninjau, atau menyimpan pengaturan JagaLamar yang didukung secara atomik. get mengembalikan pengaturan yang sudah dibersihkan dari data identitas dan kontak beserta revisi konfigurasi. plan memeriksa satu usulan perubahan, menampilkan nilai sebelum dan sesudah tanpa menulis, lalu mengembalikan revisi itu. apply menulis perubahan yang sama hanya dengan confirm:true, membuat cadangan, dan tidak pernah mengaktifkan pelamaran otomatis atau mengirim lamaran. Sertakan expectedRevision dari hasil tinjauan agar penyimpanan ditolak bila konfigurasi berubah setelah ditinjau. Isian yang didukung: keywords[] (kata kunci pekerjaan; dipakai mencari dan menjadi bukti peran), areas[] (lokasi yang diterima; nama kabupaten juga mengenali label kota), areaSearchCenters[] (satu kota awal pencarian), expectedSalary (gaji bulanan yang diharapkan dalam rupiah), maxPerDay (batas maksimal 0 sampai batas yang diizinkan), minPerDay (target minimum 0 sampai maxPerDay, hanya untuk laporan), minScore (nilai kecocokan minimum 0 sampai 10 dari bukti di halaman detail), minListedSalary (gaji minimum yang tercantum di lowongan).',
+    description: 'Membaca, meninjau, atau menyimpan pengaturan JagaLamar yang didukung secara atomik. get mengembalikan pengaturan yang sudah dibersihkan dari data identitas dan kontak beserta revisi konfigurasi. plan memeriksa satu usulan perubahan, menampilkan nilai sebelum dan sesudah tanpa menulis, lalu mengembalikan revisi itu. apply menulis perubahan yang sama hanya dengan confirm:true, membuat cadangan, dan tidak pernah mengaktifkan pelamaran otomatis atau mengirim lamaran. Sertakan expectedRevision dari hasil tinjauan agar penyimpanan ditolak bila konfigurasi berubah setelah ditinjau. Isian yang didukung: keywords[] (arah peran yang dipahami AI bersama profil untuk menyusun kueri pencarian), areas[] (lokasi yang diterima), areaSearchCenters[] (satu kota awal pencarian), expectedSalary (gaji bulanan yang diharapkan dalam rupiah), maxPerDay (batas maksimal 0 sampai batas yang diizinkan), minPerDay (target minimum 0 sampai maxPerDay, hanya untuk laporan), minScore (nilai kecocokan minimum 0 sampai 10 dari penilaian AI setelah membaca deskripsi), minListedSalary (gaji minimum yang tercantum di lowongan).',
     parameters: {
       type: 'object',
       properties: {
         action: { type: 'string', enum: ['get', 'plan', 'apply'], description: 'get = baca; plan = periksa draf; apply = simpan setelah konfirmasi eksplisit.' },
         confirm: { type: 'boolean', description: 'Wajib true hanya untuk action=apply.' },
         expectedRevision: { type: 'string', description: 'Revisi konfigurasi dari hasil tinjauan. Bila diisi, apply menolak penyimpanan saat konfigurasi sudah berubah.' },
-        keywords: { type: 'array', items: { type: 'string' }, description: 'Kata kunci atau nama posisi yang dicari. Frasa peran seperti backend developer mengenali backend engineer. Kandidat butuh sedikitnya dua sinyal bukti berbeda atau dua kata kunci peran di deskripsi.' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Kata kunci, peran, atau keahlian yang dicari. AI memahami maksudnya bersama profil untuk menyusun kueri dan menilai lowongan; tidak harus cocok harfiah.' },
         areas: { type: 'array', items: { type: 'string' }, description: 'Kota atau kecamatan yang diterima sebagai lokasi lowongan.' },
         areaSearchCenters: { type: 'array', items: { type: 'string' }, description: 'Satu kota awal pencarian yang didukung versi ini.' },
         expectedSalary: { type: 'integer', description: 'Gaji bulanan yang diharapkan dalam rupiah.' },
         maxPerDay: { type: 'integer', description: 'Batas maksimal lamaran per hari. Tidak boleh melebihi batas yang diizinkan plugin.' },
         minPerDay: { type: 'integer', description: 'Target minimum lamaran per hari untuk laporan. Tidak pernah menjadi alasan melonggarkan kriteria.' },
-        minScore: { type: 'integer', description: 'Nilai kecocokan lowongan minimum dari 0 sampai 10, dihitung setelah halaman detail dibuka. Nilai 0 mematikan ambang angka, tetapi syarat sedikitnya dua sinyal bukti berbeda atau dua kata kunci peran di deskripsi tetap berlaku.' },
+        minScore: { type: 'integer', description: 'Nilai kecocokan minimum 0 sampai 10 dari penilaian AI atas deskripsi lowongan. Nilai 0 mematikan ambang angka; batas lokasi dan gaji tetap diperiksa terpisah.' },
         minListedSalary: { type: 'integer', description: 'Gaji bulanan terendah yang harus tercantum di lowongan. Di bawah angka ini lowongan dilewati.' },
       },
       required: ['action'],
@@ -128,7 +129,7 @@ export function createTools(options, logger) {
 
   const runTool = {
     name: 'jagalamar_run',
-    description: 'Menjalankan mesin mandiri di dalam plugin JagaLamar. Semua mode membuka browser nyata dan memerlukan confirm:true. mode=login membuka jendela Chrome yang terlihat dan menunggu Anda masuk ke JobStreet secara manual sampai sekitar 10 menit; mode ini boleh dipakai saat pelamaran dijeda, tidak memakai kuota, dan tidak mengirim lamaran. Mode preview, dry_run, dan apply memerlukan pelamaran otomatis aktif dan harus sama dengan mode yang terkunci di plugin.runMode.mode. Bila belum ada mode terkunci atau mode berbeda, minta pemilik memilih mode melalui Ruang Kendali atau panggil jagalamar_control action="mode" dengan confirm:true. Ketiga mode membuka halaman detail lowongan dan menilai deskripsi, judul, kategori, keterampilan profil, dan gaji sebelum memilih kandidat; preview hanya menampilkan bukti tanpa mengirim, dry_run mencoba formulir nyata sampai halaman tinjauan tanpa menekan kirim dan wajib memiliki profil serta surat, apply hanya mengirim lowongan yang direkomendasikan memakai profil dan templat surat tersimpan, dibatasi ketat oleh sisa batas harian. Lowongan yang perlu ditinjau atau tidak memenuhi syarat tidak dikirim otomatis. Hasil apply mencakup lokasi log proses serta jumlah terkirim sebelum dan sesudah. Bila apply gagal karena belum login, jalankan mode login lalu ulangi.',
+    description: 'Menjalankan mesin mandiri di dalam plugin JagaLamar. Semua mode membuka browser nyata dan memerlukan confirm:true. mode=login membuka jendela Chrome dan menunggu Anda masuk ke JobStreet secara manual; mode ini boleh saat dijeda, tidak memakai kuota, dan tidak mengirim lamaran. Mode preview, dry_run, dan apply memerlukan pelamaran aktif dan harus sama dengan mode terkunci. Ketiga mode memakai AI untuk memahami kriteria dan profil, menyusun kueri, menilai judul/kartu, lalu menilai deskripsi lengkap sebelum memilih kandidat. Bila model tidak tersedia, proses gagal tanpa membuka browser; tidak ada fallback ke pencocokan kata kunci. preview tidak mengirim, dry_run mencoba formulir sampai halaman tinjauan tanpa menekan kirim, apply hanya mengirim lowongan yang direkomendasikan AI dan lolos batas objektif, dibatasi sisa kuota harian. Hasil apply mencakup lokasi log serta jumlah terkirim sebelum dan sesudah.',
     parameters: {
       type: 'object',
       properties: {
@@ -223,7 +224,7 @@ export function apply(ctx, rawConfig = {}) {
       clearTimeout(timer)
     }
   }
-  const options = { ...normalizeConfig(rawConfig), scheduleProvider, openFile }
+  const options = { ...normalizeConfig(rawConfig), scheduleProvider, openFile, ai: createAiService(ctx) }
   const tools = createTools(options, ctx.logger)
   for (const tool of tools) ctx.tools.register(tool)
 

@@ -16,9 +16,12 @@ import {
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  AiServiceError, createAiService, criteriaForPrompt, profileForPrompt, startAiBridgeServer,
+} from './ai.js'
 
 export const PLUGIN_NAME = 'JagaLamar'
-export const PLUGIN_VERSION = '1.2.0'
+export const PLUGIN_VERSION = '1.3.0'
 export const SKILL_ID = 'job-hunting-agent'
 export const SKILL_DISPLAY_NAME = 'Job-Hunting-Agent'
 export const RUN_MODES = ['preview', 'dry_run', 'apply']
@@ -528,6 +531,7 @@ export async function getStatus(options) {
     },
     policy: { maxPerDay: options.policyMaxPerDay },
     engine: raw,
+    ai: options.ai?.describe?.() ?? null,
     effectiveQuota: {
       sentToday,
       maxPerDay: effectiveMax,
@@ -739,7 +743,7 @@ export async function settings(options, args = {}) {
       editableFields: EDITABLE_FIELDS,
       policy: { maxPerDay: options.policyMaxPerDay },
       limitations: [
-        'Nilai kecocokan kini dinilai setelah halaman detail lowongan dibuka: kata kunci peran di deskripsi menjadi bukti utama, judul hanya penguat, dan keterampilan profil dapat menambah bukti. Lowongan tanpa deskripsi yang terbaca perlu ditinjau dan tidak dikirim otomatis.',
+        'AI memahami maksud kriteria bersama profil, menyusun kueri pencarian, menilai judul/kartu, lalu menilai deskripsi lengkap. Skor 0–10 adalah kecocokan, bukan peluang diterima kerja.',
         'Kota awal pencarian hanya menerima satu kota karena aplikasi masih memakai kota pertama.',
         'Target minimum disimpan untuk laporan kekurangan. Aplikasi tetap hanya mengirim lowongan yang memenuhi kriteria dan berhenti di batas maksimal.',
         'Bentuk pekerjaan, cara kerja, area larangan, dan keyword pencarian terstruktur belum diterapkan mesin; lihat docs/ROADMAP.md.',
@@ -909,7 +913,7 @@ export async function setup(options, args = {}) {
       aiGuide: 'Agen dapat membaca CV melalui koneksi DeepSeek Harness yang sedang aktif, lalu memanggil jagalamar_setup action=plan dengan profile dan letters. Tunjukkan hasil kepada pemilik. Simpan hanya setelah persetujuan eksplisit dengan action=apply, confirm=true, dan expectedRevision.',
       limitations: [
         'Profil hanya menyimpan fakta yang disetujui pemilik. Jangan mengarang pendidikan, pengalaman, sertifikat, atau keterampilan.',
-        'AI hanya membuat draf saat pengisian awal atau penyuntingan. Pengiriman memakai templat tetap yang sudah disimpan, tanpa memanggil model per lowongan.',
+        'Saat mencari, AI memakai fakta karier dari profil untuk menilai kecocokan lowongan. Nama, email, telepon, dan alamat tidak dikirim ke model. Surat tetap lahir dari templat tersimpan.',
         'Satu surat utama dapat ditambah beberapa varian dengan aturan kata kunci judul. Teks yang ditulis pengguna tidak ditimpa tanpa persetujuan.',
       ],
     }
@@ -1007,6 +1011,7 @@ export async function runAutomation(options, args = {}, signal) {
     }
   }
   const lock = acquireRunLock(options, mode)
+  let aiBridge = null
   try {
     const before = await bridgeStatus(options)
     if (!before.legacy.quiescent) {
@@ -1036,6 +1041,49 @@ export async function runAutomation(options, args = {}, signal) {
     const runsDir = path.join(options.stateDir, 'runs')
     mkdirSync(runsDir, { recursive: true })
     const logFile = path.join(runsDir, `${runId}.log`)
+    let aiPlan = null
+    let aiPlanFile = null
+    let aiInfo = null
+    if (mode !== 'login' && options.ai) {
+      aiInfo = typeof options.ai.describe === 'function' ? options.ai.describe() : { available: false, reason: 'Layanan AI tidak tersedia.' }
+      if (!aiInfo?.available) {
+        throw new JagaLamarError(
+          'AI_UNAVAILABLE',
+          `JagaLamar belum dapat memakai AI: ${aiInfo?.reason ?? 'layanan model tidak tersedia'}. Pilih model di pengaturan DeepSeek Harness lalu ulangi. Tidak ada browser yang dibuka.`,
+        )
+      }
+      const { raw: aiRawConfig } = readRawConfig(options)
+      const storedProfile = readJsonFile(path.join(options.stateDir, 'profile.json'), {})
+      const aiCriteria = criteriaForPrompt(aiRawConfig)
+      const aiProfile = profileForPrompt(storedProfile)
+      try {
+        aiPlan = await options.ai.planSearch({ criteria: aiCriteria, profile: aiProfile, signal })
+      } catch (error) {
+        if (signal?.aborted) throw error
+        if (readPluginState(options).paused) {
+          throw new JagaLamarError('PLUGIN_PAUSED', 'Pelamaran otomatis dijeda saat AI menyiapkan rencana pencarian. Tidak ada browser yang dibuka.')
+        }
+        const code = error instanceof AiServiceError && error.code === 'AI_UNAVAILABLE' ? 'AI_UNAVAILABLE' : 'AI_PLAN_FAILED'
+        throw new JagaLamarError(code, `AI gagal menyiapkan rencana pencarian: ${error?.message ?? error}`, {
+          cause: error?.code ?? 'AI_PLAN_FAILED',
+        })
+      }
+      aiPlanFile = path.join(runsDir, `${runId}.ai-plan.json`)
+      writeJsonAtomic(aiPlanFile, {
+        record_version: 1,
+        generated_at: new Date().toISOString(),
+        provider: aiInfo.provider,
+        model: aiInfo.model,
+        criteria: aiCriteria,
+        plan: aiPlan,
+      })
+      try {
+        aiBridge = await startAiBridgeServer({ ai: options.ai, criteria: aiCriteria, profile: aiProfile, plan: aiPlan, signal })
+      } catch (error) {
+        const code = error instanceof AiServiceError && error.code === 'AI_UNAVAILABLE' ? 'AI_UNAVAILABLE' : 'AI_BRIDGE_FAILED'
+        throw new JagaLamarError(code, `Jembatan AI lokal gagal disiapkan: ${error?.message ?? error}`)
+      }
+    }
     let result
     let spawnError = null
     let stdoutText = ''
@@ -1056,6 +1104,11 @@ export async function runAutomation(options, args = {}, signal) {
           ...engineEnvironment(options),
           JAGALAMAR_RUN_ID: runId,
           JAGALAMAR_RUN_MODE: mode,
+          ...(aiBridge ? {
+            JAGALAMAR_AI_URL: aiBridge.url,
+            JAGALAMAR_AI_TOKEN: aiBridge.token,
+            JAGALAMAR_AI_PLAN: aiPlanFile,
+          } : {}),
         } : undefined,
         onSpawn: child => {
           lock.childPid = child.pid ?? null
@@ -1074,6 +1127,7 @@ export async function runAutomation(options, args = {}, signal) {
       `runId=${runId}`,
       `mode=${mode}`,
       `effectiveLimit=${effectiveLimit ?? '-'}`,
+      ...(aiInfo?.available ? [`ai=${aiInfo.provider}/${aiInfo.model}`] : []),
       `engineDir=${engineDir}`,
       `startedAt=${lock.startedAt}`,
       '',
@@ -1112,9 +1166,17 @@ export async function runAutomation(options, args = {}, signal) {
         reached: after.quota.sentToday >= (after.config.minPerDay ?? 0),
         shortfall: Math.max(0, (after.config.minPerDay ?? 0) - after.quota.sentToday),
       } : null,
+      ai: aiPlan ? {
+        provider: aiInfo.provider,
+        model: aiInfo.model,
+        intent: aiPlan.intent,
+        searchQueries: aiPlan.search_queries,
+        planFile: aiPlanFile,
+      } : null,
       outputTail: tail,
     }
   } finally {
+    if (aiBridge) await aiBridge.close().catch(() => {})
     const active = ACTIVE_RUNS.get(options.stateDir)
     if (active?.graceTimer) clearTimeout(active.graceTimer)
     ACTIVE_RUNS.delete(options.stateDir)

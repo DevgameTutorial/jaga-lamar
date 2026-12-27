@@ -27,9 +27,10 @@ from urllib.parse import quote_plus, urlparse
 from playwright.sync_api import sync_playwright
 
 if __package__:
-    from . import engine_control, job_detail, job_eval, runtime_paths
+    from . import ai_client, engine_control, job_detail, job_eval, runtime_paths
     from .letters import build_letter, load_profile, pick_variant as pick_letter_variant
 else:
+    import ai_client
     import engine_control
     import job_detail
     import job_eval
@@ -853,13 +854,33 @@ def write_report(sent_rows, skipped_rows, started, fatal="", paused_note=""):
     return path
 
 
-def _apply_detail_to_candidate(cand, detail, profile):
+def _apply_detail_to_candidate(cand, detail, profile, ai_plan=None):
     """Nilai satu kandidat dengan deskripsi halaman detail yang sudah dibaca."""
     observation = job_eval.merge_observation(cand, detail or {})
     for field in ("title", "company", "location", "salary", "work_type", "classification"):
         if observation.get(field):
             cand[field] = observation[field]
-    result = job_eval.evaluate_job(observation, CONFIG, profile)
+    if ai_plan is not None:
+        if (detail or {}).get("unavailable"):
+            result = job_eval.rejected_result(
+                "Lowongan sudah tidak tersedia menurut halaman detail.",
+                tag="lowongan-tutup",
+            )
+            result["evaluator"] = "ai"
+        else:
+            ai_job = dict(observation)
+            ai_job["questions"] = list((detail or {}).get("questions") or [])
+            ai_job["company_profile"] = (detail or {}).get("company_profile", "")
+            try:
+                raw = ai_client.evaluate_job(ai_job)
+                result = ai_client.build_fit(observation, raw, CONFIG)
+            except ai_client.AiClientError as exc:
+                result = job_eval.review_result(f"AI gagal menilai lowongan ini: {exc}")
+                result["why"] = "tinjau:ai-gagal"
+                result["evaluator"] = "ai-error"
+                log(f"  tinjau: AI gagal menilai {cand.get('job_id', '')}: {exc}")
+    else:
+        result = job_eval.evaluate_job(observation, CONFIG, profile)
     cand["score"] = result["score"]
     cand["why"] = result["why"]
     cand["fit"] = result
@@ -906,6 +927,7 @@ def _evaluation_record(cand):
         "classification": cand.get("classification", ""),
         "source": cand.get("source", ""),
         "discovery_score": cand.get("discovery_score", ""),
+        "evaluator": fit.get("evaluator", "deterministik"),
         "decision": fit.get("decision", ""),
         "label": fit.get("label", ""),
         "score": fit.get("score", 0),
@@ -928,7 +950,7 @@ def _sync_evaluation_record(rec, cand):
     fresh = _evaluation_record(cand)
     for key in (
         "title", "company", "location", "salary", "work_type", "classification",
-        "discovery_score", "decision", "label", "score", "why", "note", "reasons",
+        "discovery_score", "evaluator", "decision", "label", "score", "why", "note", "reasons",
         "warnings", "missing", "evidence", "skill_hits", "role_hits",
     ):
         rec[key] = fresh[key]
@@ -964,6 +986,11 @@ def main(argv=None):
     started = datetime.now()
     rows = load_log()
     run_mode = "preview" if args.preview else "dry_run" if args.dry_run else "apply"
+    try:
+        ai_plan = ai_client.load_plan()
+    except ai_client.AiClientError as exc:
+        log(f"AI gagal disiapkan: {exc}")
+        return 1
     env_run_id = os.environ.get("JAGALAMAR_RUN_ID", "").strip()
     run_id = re.sub(r"[^A-Za-z0-9._-]+", "-", env_run_id or f"local-{started:%Y%m%d-%H%M%S}-{run_mode}")
     budget = args.limit if args.limit is not None else CONFIG["max_per_day"] - today_count(rows)
@@ -980,13 +1007,15 @@ def main(argv=None):
     skipped_company = 0
     candidate_cap = max(1, int(CONFIG["selection"].get("max_candidates", 20) or 20))
     max_search_pages = max(1, int(CONFIG["selection"].get("max_pages", 5) or 5))
+    discovery_pool_cap = max(candidate_cap, int(CONFIG["selection"].get("max_discovery_candidates", 120) or 120))
     cards_scanned = 0
     unique_cards = 0
     duplicate_cards = 0
     queue_dropped = 0
     card_skips = {
         "sudah-dilamar": 0, "perusahaan": 0, "luar-area": 0,
-        "judul-diblokir": 0, "kedaluwarsa": 0, "kartu-ditolak": 0, "anonim": 0,
+        "judul-diblokir": 0, "kedaluwarsa": 0, "kartu-ditolak": 0,
+        "anonim": 0, "ai-card-skip": 0,
     }
     outside_area_samples = []
     outside_area_counts = {}
@@ -994,6 +1023,15 @@ def main(argv=None):
     review = []
     rejected_count = 0
     log(f"target {budget} lamaran, profil {PROFILE}")
+    if ai_plan is not None:
+        log(
+            "AI models: "
+            f"{ai_plan.get('provider', '-')}/{ai_plan.get('model', '-')}; "
+            f"arah: {ai_plan.get('intent', '')}"
+        )
+        log("AI search queries: " + " | ".join(ai_plan.get("search_queries") or []))
+    else:
+        log("AI tidak aktif di proses ini; memakai penilai lama (hanya untuk pengujian/CLI langsung).")
 
     def emit_reports():
         """Tulis catatan sesi terstruktur lalu bangun ulang laporan harian."""
@@ -1045,6 +1083,14 @@ def main(argv=None):
                 "min_per_day": int(CONFIG.get("min_per_day", 0) or 0),
                 "max_candidates": candidate_cap,
                 "max_search_pages": max_search_pages,
+                "max_discovery_candidates": discovery_pool_cap,
+            },
+            "ai": {
+                "active": ai_plan is not None,
+                "provider": ai_plan.get("provider", "") if ai_plan else "",
+                "model": ai_plan.get("model", "") if ai_plan else "",
+                "intent": ai_plan.get("intent", "") if ai_plan else "",
+                "search_queries": list(ai_plan.get("search_queries") or []) if ai_plan else [],
             },
             "counts": counts,
             "card_skips": {key: value for key, value in card_skips.items() if value},
@@ -1171,21 +1217,29 @@ def main(argv=None):
                                 if len(outside_area_samples) < 8 and c["location"] not in outside_area_samples:
                                     outside_area_samples.append(c["location"])
                                 continue
-                            if title_blocked(c["title"]):
+                            if ai_plan is None and title_blocked(c["title"]):
                                 card_skips["judul-diblokir"] += 1
                                 continue
                             if listing_stale(c):
                                 card_skips["kedaluwarsa"] += 1
                                 continue
-                            score, why = score_job(c)
-                            if score < 0:
-                                card_skips["kartu-ditolak"] += 1
-                                continue
+                            if ai_plan is None:
+                                score, why = score_job(c)
+                                if score < 0:
+                                    card_skips["kartu-ditolak"] += 1
+                                    continue
                             if CONFIG["selection"].get("skip_anonymous") and (
                                 ck == ANON or job_eval.ANON_COMPANY in norm(c["company"])
                             ):
                                 card_skips["anonim"] += 1
                                 continue
+                            if ai_plan is not None:
+                                sal = salary_value(c.get("salary"))
+                                floor = int(CONFIG["selection"].get("min_listed_salary", 0) or 0)
+                                if sal and floor and sal < floor:
+                                    card_skips["kartu-ditolak"] += 1
+                                    continue
+                                score, why = 0, ""
                             c["discovery_score"] = score
                             c["discovery_why"] = why
                             c["source"] = source
@@ -1195,8 +1249,16 @@ def main(argv=None):
 
                     centers = CONFIG.get("area_search_centers") or []
                     where = str(centers[0]).strip() if centers else ""
-                    keywords = list(CONFIG.get("keywords") or []) if where else []
+                    search_keywords = (
+                        list(ai_plan.get("search_queries") or [])
+                        if ai_plan is not None
+                        else list(CONFIG.get("keywords") or [])
+                    )
+                    keywords = search_keywords if where else []
+                    search_goal = discovery_pool_cap if ai_plan is not None else candidate_cap
                     for kw in keywords:
+                        if ai_plan is not None and len(cands) >= search_goal:
+                            break
                         checkpoint()
                         try:
                             cards = search(page, kw, where, 1)
@@ -1208,10 +1270,10 @@ def main(argv=None):
                         nap(1.5, 3.0)
 
                     for next_page in range(2, max_search_pages + 1):
-                        if len(cands) >= candidate_cap:
+                        if len(cands) >= search_goal:
                             break
                         for kw in keywords:
-                            if len(cands) >= candidate_cap:
+                            if len(cands) >= search_goal:
                                 break
                             checkpoint()
                             try:
@@ -1231,6 +1293,29 @@ def main(argv=None):
                 )
                 if outside_area_samples:
                     log(f"contoh lokasi kartu di luar area: {' | '.join(outside_area_samples)}")
+                if ai_plan is not None and cands and not args.job:
+                    log(f"AI menilai {len(cands)} judul/kartu untuk memilih antrean detail")
+                    try:
+                        ranked = ai_client.rank_cards(cands)
+                    except ai_client.AiClientError as exc:
+                        raise RuntimeError(f"AI gagal menilai kartu lowongan: {exc}") from exc
+                    shortlisted = []
+                    for c in cands:
+                        row = ranked.get(str(c.get("job_id", "")), {})
+                        try:
+                            c["discovery_score"] = int(row.get("score", 0) or 0)
+                        except (TypeError, ValueError):
+                            c["discovery_score"] = 0
+                        c["discovery_why"] = str(row.get("reason") or "")
+                        if row.get("shortlist") is True:
+                            shortlisted.append(c)
+                        else:
+                            card_skips["ai-card-skip"] += 1
+                    log(
+                        f"AI kartu: {len(shortlisted)} lolos triase, "
+                        f"{len(cands) - len(shortlisted)} tidak diprioritaskan"
+                    )
+                    cands = shortlisted
                 cands.sort(key=lambda c: (-int(c.get("discovery_score", 0) or 0), -salary_value(c.get("salary"))))
                 queue_dropped = max(0, len(cands) - candidate_cap)
                 if len(cands) > candidate_cap:
@@ -1264,7 +1349,7 @@ def main(argv=None):
                         job_detail.save_detail(detail)
                     except Exception as exc:
                         log(f"  gagal menyimpan detail {c['job_id']}: {exc}")
-                    fit = _apply_detail_to_candidate(c, detail, profile)
+                    fit = _apply_detail_to_candidate(c, detail, profile, ai_plan)
                     if (key_of(c.get("title", ""), c.get("company", "")) in done
                             or is_blocked_company(company_key(c.get("company", "")), blocked)):
                         fit = job_eval.rejected_result(

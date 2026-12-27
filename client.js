@@ -83,7 +83,7 @@
     runNoModeNote: 'Pilih mode untuk mengaktifkannya. Pilihan langsung terkunci.',
     runModeSaving: 'Mengunci mode…',
     runOnlySearchTitle: 'Hanya mencari',
-    runOnlySearchDesc: 'Temukan lowongan, buka detailnya, dan nilai kecocokan. Tidak mengisi formulir, tidak mengirim.',
+    runOnlySearchDesc: 'AI membaca kriteria dan profil, mencari lowongan, lalu menilai judul dan deskripsi. Tidak mengisi formulir, tidak mengirim.',
     runReviewTitle: 'Minta tinjauan',
     runReviewDesc: 'Isi formulir untuk maksimal 3 kandidat unggulan sampai halaman tinjauan. Tidak menekan kirim.',
     runApplyTitle: 'Langsung apply',
@@ -100,12 +100,12 @@
     modeDialogApplyDesc: 'Mode langsung aktif untuk jadwal otomatis berikutnya dan tombol aksi. Lamaran nyata dapat terkirim hingga sisa kuota {remaining} hari ini. Mode tetap terkunci sampai Anda menggantinya.',
     modeConfirmApply: 'Kunci Langsung apply',
     modeFailed: 'Mode tidak dapat dikunci.',
-    runProgressSearch: 'Sedang mencari dan menilai lowongan…',
+    runProgressSearch: 'AI sedang mencari dan menilai lowongan…',
     runProgressReview: 'Sedang menyiapkan halaman tinjauan…',
     runProgressApply: 'Sedang mengirim lamaran…',
     runProgressHint: 'Biarkan jendela ini terbuka. Proses dapat memakan beberapa menit.',
     runDialogSearchTitle: 'Mulai pencarian saja?',
-    runDialogSearchDesc: 'JagaLamar akan membuka Chrome, mencari lowongan, lalu menilai halaman detailnya. Tidak ada formulir yang diisi dan tidak ada lamaran yang dikirim.',
+    runDialogSearchDesc: 'JagaLamar memakai AI untuk memahami kriteria dan profil, membuka Chrome, mencari lowongan, lalu menilai halaman detailnya. Tidak ada formulir yang diisi dan tidak ada lamaran yang dikirim.',
     runDialogReviewTitle: 'Siapkan tinjauan lamaran?',
     runDialogReviewDesc: 'JagaLamar akan mencari, menilai, lalu mencoba formulir untuk hingga 3 kandidat yang direkomendasikan sampai halaman tinjauan. Program tidak menekan tombol kirim.',
     runDialogApplyTitle: 'Kirim lamaran sekarang?',
@@ -154,9 +154,9 @@
     groupSalaryTitle: 'Gaji',
     groupSalaryDesc: 'Harapan gaji dan batas bawah gaji yang tercantum.',
     groupScoreTitle: 'Nilai kecocokan',
-    groupScoreDesc: 'Makin tinggi nilainya, makin banyak bukti yang diminta setelah lowongan dinilai.',
+    groupScoreDesc: 'AI memberi skor 0–10 setelah memahami maksud kriteria, profil, dan isi lowongan.',
     fieldKeywords: 'Kata kunci pekerjaan',
-    hintKeywords: 'Nama posisi atau keahlian yang dicari. Frasa seperti “backend developer” juga mengenali “backend engineer”.',
+    hintKeywords: 'Nama posisi, peran, atau keahlian yang dicari. AI menafsirkan maksudnya bersama profil, bukan hanya mencocokkan tulisan yang sama.',
     fieldAreas: 'Lokasi yang diterima',
     hintAreas: 'Kota atau kecamatan yang boleh. Nama seperti “Kabupaten Bogor” juga mengenali label “Bogor, Jawa Barat”.',
     fieldCenter: 'Kota awal pencarian',
@@ -164,15 +164,15 @@
     fieldExpected: 'Gaji bulanan yang diharapkan (Rp)',
     hintExpected: 'Angka rupiah per bulan, contoh 6000000. Gaji yang tercantum menjadi bukti pendukung.',
     fieldMinScore: 'Nilai kecocokan minimum',
-    hintMinScore: 'Ambang 0–10; 5 seimbang. Isi 0 untuk mematikan ambang angka. Syarat sedikitnya dua sinyal bukti tetap berlaku.',
-    scoreGuideTitle: 'Memilih nilai kecocokan: makin tinggi, makin ketat',
+    hintMinScore: 'Ambang skor AI 0–10; 5 seimbang. Isi 0 untuk mematikan ambang angka. Batas lokasi dan gaji tetap berlaku.',
+    scoreGuideTitle: 'Memilih nilai kecocokan minimum',
     scoreGuideZeroTitle: '0 · Tanpa ambang angka',
-    scoreGuideZeroBody: 'Semua lowongan yang lolos syarat wajib dan syarat bukti (dua sinyal berbeda atau dua kata kunci peran di deskripsi) boleh diproses.',
+    scoreGuideZeroBody: 'Skor AI tetap ditampilkan, tetapi lowongan yang direkomendasikan AI boleh diproses selama lolos batas lokasi dan gaji.',
     scoreGuideFiveTitle: '5 · Seimbang dan disarankan',
-    scoreGuideFiveBody: 'Lowongan yang deskripsinya menyebut kata kunci atau didukung keterampilan profil bisa lolos meski judulnya kurang tepat. Judul, kategori, keterampilan profil, dan gaji menambah bukti.',
+    scoreGuideFiveBody: 'Minta AI merekomendasikan lowongan dengan bukti kecocokan yang cukup kuat. Judul boleh berbeda dari kata kunci bila peran dan tugasnya sepadan.',
     scoreGuideTenTitle: '10 · Paling ketat',
-    scoreGuideTenBody: 'Butuh bukti kuat di beberapa tanda: dua kata kunci di deskripsi, dukungan judul, dan bukti tambahan dari kategori, profil, atau gaji. Banyak lowongan layak tetap tersaring; nilai 10 bukan jaminan diterima.',
-    scoreGuideNote: 'Skor 0–10 memakai bukti halaman detail. Deskripsi menyebut kata kunci peran: 5 poin, menjadi 6 bila dua kata kunci berbeda. Judul: 2, menjadi 3 bila dua. Kategori: 1. Keterampilan profil yang disebut lowongan: maksimal 2. Gaji sesuai harapan: 1. Lowongan juga wajib punya sedikitnya dua sinyal bukti berbeda (deskripsi, judul, kategori, keterampilan profil) atau dua kata kunci peran di deskripsi. Lowongan tanpa deskripsi yang terbaca ditandai perlu ditinjau.',
+    scoreGuideTenBody: 'Hanya lowongan yang sangat dekat dengan kriteria dan profil yang mendapat skor 10. Banyak lowongan layak bisa tersaring. Nilai ini bukan peluang diterima kerja.',
+    scoreGuideNote: 'AI membaca maksud seluruh kriteria bersama profil, lalu menilai peran, tugas, keterampilan, pengalaman, dan gaji. Skor bukan hitungan jumlah kata kunci. Batas lokasi, gaji tercantum minimum, nilai minimum, dan larangan pengiklan anonim tetap diperiksa terpisah. Lowongan tanpa deskripsi yang terbaca ditandai perlu ditinjau.',
     fieldMinListed: 'Gaji minimum yang tercantum di lowongan (Rp)',
     hintMinListed: 'Gaji di bawah angka ini dilewati. Rentang dinilai dari batas bawah. Isi 0 tanpa batas.',
     fieldMax: 'Batas maksimal lamaran per hari',
@@ -213,6 +213,7 @@
     errRunInProgress: 'Masih ada proses yang berjalan. Tunggu sampai selesai sebelum mengubah status atau pengaturan.',
     errPluginPaused: 'Pelamaran otomatis sedang dijeda. Aktifkan kembali terlebih dahulu.',
     errQuotaFull: 'Batas pengiriman lamaran hari ini sudah penuh. Tidak ada proses yang dijalankan.',
+    errAiUnavailable: 'AI belum siap. Pastikan model DeepSeek Harness sudah dipilih dan koneksi aktif, lalu coba lagi. Tidak ada browser yang dibuka.',
     errPolicyCeiling: 'Batas maksimal yang diminta melebihi batas yang diizinkan, yaitu {policy} lamaran per hari.',
     errSettingsInvalid: 'Ada isian pengaturan yang ditolak oleh sistem.',
     errReportNotFound: 'Laporan tersebut tidak ditemukan di folder laporan aplikasi.',
@@ -294,8 +295,8 @@
     setupTitle: 'Profil dan surat lamaran Anda',
     setupDesc: 'Isi fakta yang benar dan surat yang dipakai saat melamar. Anda dapat meminta agen membaca CV untuk mengisi draf.',
     setupAiTitle: 'Dibantu AI, tetap Anda yang memutuskan',
-    setupAiBody: 'Minta agen membaca CV Anda di percakapan untuk membuat draf profil dan surat. Periksa dan sunting hasilnya di sini sebelum menyimpan. Saat melamar, plugin memakai teks tersimpan tanpa memanggil AI lagi.',
-    setupPrivacy: 'CV dan profil hanya disimpan di folder data lokal plugin, lalu diproses model saat Anda meminta agen membacanya. Jangan masukkan password, OTP, cookie, atau data orang lain.',
+    setupAiBody: 'Minta agen membaca CV Anda di percakapan untuk membuat draf profil dan surat. Periksa dan sunting hasilnya di sini sebelum menyimpan. Saat mencari lowongan, AI memakai profil karier untuk menilai kecocokan; surat tetap dirender dari templat tersimpan.',
+    setupPrivacy: 'CV, profil, dan surat disimpan di folder data lokal plugin. Saat mencari, ringkasan, pendidikan, pengalaman, keterampilan, portofolio, ketersediaan, kota, dan data lowongan dikirim ke penyedia model melalui koneksi DeepSeek Harness. Nama dan kontak tidak ikut. Jangan masukkan password, OTP, cookie, atau data orang lain.',
     profileSection: 'Profil untuk surat',
     profileSectionDesc: 'Teks di bawah mengisi tempat isian pada surat. Kosongkan bagian yang tidak Anda miliki; jangan menambah pengalaman atau sertifikat yang tidak benar.',
     profileFieldName: 'Nama lengkap',
@@ -763,6 +764,10 @@
       case 'MODE_STALE': return t('errModeStale')
       case 'MODE_LOCKED': return t('errModeLocked')
       case 'MODE_REQUIRED': return t('errModeRequired')
+      case 'AI_UNAVAILABLE':
+      case 'AI_PLAN_FAILED':
+      case 'AI_BRIDGE_FAILED':
+        return safeMessage(error, t('errAiUnavailable'))
       case 'POLICY_CEILING': return fill(t('errPolicyCeiling'), { policy })
       case 'SETTINGS_INVALID': return t('errSettingsInvalid')
       case 'SETTINGS_STALE': return t('settingsStale')

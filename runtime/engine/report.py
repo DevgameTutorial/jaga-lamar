@@ -76,6 +76,7 @@ SKIP_REASON_LABELS = {
     "kedaluwarsa": "Lowongan berumur 30 hari atau lebih",
     "kartu-ditolak": "Ditolak oleh daftar blokir atau batas gaji di kartu",
     "anonim": "Pengiklan anonim dikecualikan",
+    "ai-card-skip": "Tidak diprioritaskan AI setelah membaca judul/kartu",
 }
 
 # ---------------------------------------------------------------- util

@@ -7,12 +7,14 @@ JagaLamar adalah satu paket plugin DeepSeek Harness dengan mesin pelaksana sendi
 | Plugin Host | `index.js` | Mendaftarkan delapan tool, panduan runtime, jadwal DSH bila tersedia, dan route halaman terautentikasi. |
 | Jadwal | `src/schedule.js` | Membaca, meninjau, dan mengubah jam jadwal harian JagaLamar melalui layanan jadwal DSH. Jam disimpan WIB; perubahan tidak mengubah status jeda. |
 | Layanan inti | `src/core.js` | Status jeda, pengaturan atomik, profil dan surat, batas pengiriman, kunci proses, log, laporan, pemeriksaan, dan pemanggilan mesin. |
+| Lapisan AI | `src/ai.js` | Memanggil layanan model DeepSeek Harness, memahami kriteria + profil, menyusun kueri, menilai kartu dan deskripsi, lalu menyajikan jembatan loopback lokal untuk mesin Python. |
 | Route halaman | `src/ui-api.js` | GET/POST terbatas untuk Ruang Kendali; memanggil fungsi yang sama dengan tool. |
 | Halaman | `client.js` | Lima tab: Ringkasan, Profil & Surat, Kriteria Lowongan, Batas Harian, Laporan. |
 | Panduan | `skills/job-hunting-agent/SKILL.md` | Mengatur alur agen, termasuk membaca CV menjadi draf terverifikasi. |
-| Mesin Python | `runtime/engine/bot.py` | Mencari lowongan, mengurutkan antrean kartu, memanggil pembacaan halaman detail, memakai keputusan penilai, mengisi formulir, mengirim sesuai batas, mencatat log dan ringkasan; mode `--login` membuka jendela Chrome terlihat dan menunggu pengguna masuk sendiri tanpa mengirim. |
+| Mesin Python | `runtime/engine/bot.py` | Mencari dengan kueri dari rencana AI, meminta triase kartu, memanggil pembacaan halaman detail, memakai penilaian AI, mengisi formulir, mengirim sesuai batas, mencatat log dan ringkasan; mode `--login` membuka jendela Chrome terlihat dan menunggu pengguna masuk sendiri tanpa mengirim. |
 | Halaman detail | `runtime/engine/job_detail.py` | Membaca satu halaman lowongan dengan kontrak yang sama untuk preview, dry-run, apply, dan laporan. Menyimpan observasi ke `details/<job_id>.json` beserta waktu ambil dan hash isi. |
-| Penilai lowongan | `runtime/engine/job_eval.py` | Modul murni tanpa browser atau model. Menilai deskripsi lowongan, kata kunci peran, judul, kategori, keterampilan profil yang disetujui, dan gaji menjadi keputusan `recommended`, `review`, atau `rejected` beserta kutipan bukti. |
+| Penilai lowongan | `runtime/engine/job_eval.py` | Utilitas murni untuk lokasi, gaji, normalisasi teks, dan penilai cadangan CLI/tes. Jalur plugin biasa memakai AI; penilai kata kunci tidak lagi menjadi keputusan akhir. |
+| Klien AI mesin | `runtime/engine/ai_client.py` | Mengirim data kartu/lowongan ke jembatan AI lokal, memvalidasi bentuk balasan, lalu menerapkan batas objektif lokasi, gaji, dan ambang skor. |
 | Surat | `runtime/engine/letters.py` | Merender `letters.json` dengan nilai `profile.json` dan nama posisi/perusahaan. Tidak memuat identitas pribadi. |
 | Laporan | `runtime/engine/report.py` | Membuat Markdown ringkas, Excel, Word, catatan rinci `laporan-lengkap-*.md`, dan `summary-*.json` dari catatan sesi `runs/<run_id>.json`, log terkirim, dan cache detail. Ringkasan disusun menurut prioritas pengguna. |
 | Pemeriksaan | `runtime/engine/verify.py` | Membaca riwayat situs untuk membandingkan judul terkirim hari ini tanpa mengirim. |
@@ -26,22 +28,17 @@ Setiap sesi preview, dry-run, atau apply menulis `runs/<run_id>.json`. Laporan h
 
 Tab **Laporan** mengambil `reports/summary-YYYY-MM-DD.json` lewat `GET /jagalamar/api/reports/summary` dan menampilkannya sebagai kartu, bukan Markdown mentah. Tombol **Buka Excel** dan **Buka Word** memakai `POST /jagalamar/api/reports/open`; route itu memvalidasi nama berkas dari daftar laporan lalu memanggil layanan Host `desktopFiles.open`. Teks Markdown ringkas tetap tersedia lewat tombol terpisah.
 
-## Pemisahan AI dan mesin
+## Peran AI saat mencari dan mengirim
 
-Agen dengan koneksi model DSH membaca CV dan membuat usulan teks melalui `jagalamar_setup plan`. Belum ada berkas yang ditulis. Setelah pemilik meninjau atau menyunting di UI, `apply` dengan `confirm: true` dan `expectedRevision` menyalin cadangan lalu menulis secara atomik. Kriteria memakai jalur serupa dengan `jagalamar_settings`. Saat mencari dan mengirim, tidak ada panggilan model: mesin menilai bukti teks secara deterministik, merender templat tersimpan, dan memilih varian dengan aturan judul yang dikonfirmasi.
+Agen dengan koneksi model DSH tetap membantu menyiapkan CV menjadi profil dan surat melalui `jagalamar_setup plan`. Saat pelamaran berjalan, Host memakai layanan `llm` dan model bawaan DSH yang sedang dipilih. Tidak ada kunci API baru dan tidak ada panggilan langsung ke penyedia.
 
-## Penilaian berbasis deskripsi
+Sebelum Chrome dibuka, `src/ai.js` menerima kriteria dan fakta karier dari profil (tanpa nama, email, telepon, atau alamat), lalu meminta rencana berisi `intent`, 4–8 `search_queries`, kelompok peran, syarat utama, nilai tambah, dan hal yang dihindari. Rencana disimpan ke `runs/<run_id>.ai-plan.json`. Bila model tidak tersedia, run non-login gagal dengan `AI_UNAVAILABLE`; tidak ada fallback diam-diam ke pencocokan kata kunci.
 
-Kartu pencarian hanya dipakai untuk menentukan urutan halaman yang dibuka dan menyaring syarat kasar. Semua kandidat yang akan diproses dibuka halaman detailnya. `job_eval.evaluate_job` lalu memeriksa:
+Mesin membuka hasil pencarian JobStreet untuk kueri dari rencana itu. Setelah penyaringan riwayat, lokasi, umur, dan gaji, Host meminta AI menilai kartu dari judul, kategori, cuplikan, lokasi, dan gaji. Skor kartu hanya memilih maksimal `selection.max_candidates` kandidat untuk dibuka detailnya. Semua kandidat yang lolos triase lalu dinilai AI dengan deskripsi lengkap, pertanyaan perusahaan, profil, kriteria, dan rencana pencarian.
 
-1. Syarat objektif: lokasi, gaji tercantum minimum, daftar blokir, dan pengiklan anonim bila dikecualikan. Kartu boleh cocok ke wilayah induk agar halaman detail dibuka. Bila pengguna menerima nama kabupaten/kota seperti `Kabupaten Bogor`, label `Bogor, Jawa Barat` juga cocok. Bila daftar hanya berisi kecamatan dan detail hanya menyebut kota induk, hasilnya `review`.
-2. Keterbacaan deskripsi: deskripsi kosong, terlalu pendek, atau halaman gagal dibaca menghasilkan `review`, bukan lolos.
-3. Cukup bukti: sedikitnya dua kelompok bukti berbeda dari deskripsi, judul, kategori, atau keterampilan profil yang disetujui; alternatifnya dua kata kunci peran berbeda di deskripsi. Judul saja tidak cukup. Frasa peran seperti `backend developer` mengenali `backend engineer`.
-4. Skor bukti 0–10: kata kunci di deskripsi, judul, kategori, keterampilan di profil yang disetujui, dan gaji yang memenuhi harapan. Ambangnya `selection.min_score`.
+AI mengembalikan `decision`, `score` 0–10, alasan, peringatan, data yang belum diketahui, dan bukti. `ai_client.build_fit` tetap menegakkan batas eksplisit: lokasi harus cocok, gaji tercantum tidak boleh di bawah `min_listed_salary`, pengiklan anonim bila dikecualikan, dan skor tidak boleh di bawah `min_score` untuk lolos. Lokasi yang hanya menyebut kota induk tetap masuk `review`. Hanya `recommended` yang masuk antrean `dry_run` atau `apply`.
 
-Pencarian membaca hingga lima halaman per kata kunci (`selection.max_pages`) selama antrean kandidat belum penuh. Setiap sesi menyimpan sebaran lokasi kartu yang ditolak karena di luar area, sehingga pengguna bisa melihat apakah pusat pencarian terlalu jauh atau area yang diterima perlu diubah.
-
-Hanya keputusan `recommended` yang masuk antrean `dry_run` atau `apply`. `review` dan `rejected` dicatat sebagai lewatan; `review` juga ditampilkan di preview. Tidak ada skor yang ditafsirkan sebagai peluang diterima kerja.
+Laporan memakai alasan dari penilaian AI. Bukti dan catatan rencana tetap tersimpan agar keputusan dapat ditelusuri. Skor kecocokan bukan peluang diterima kerja.
 
 ## Keselamatan
 
@@ -57,4 +54,4 @@ Jadwal harian DSH tidak memilih mode sendiri. Prompt jadwal membaca `plugin.runM
 
 ## Kompatibilitas
 
-DSH `^0.3.0-rc.4`; sasaran mesin saat ini Windows dengan Python 3.11+. Browser memakai Chrome sistem atau Chromium yang disiapkan pemasang. Bladebro dan DonSeTch adalah alat MCP opsional di luar mesin; tidak ada ketergantungan kode padanya. Selector JobStreet berasal dari mesin yang sudah berjalan dan tetap dapat berubah bila situs memperbarui tampilannya.
+DSH `^0.4.0-rc.1`; sasaran mesin saat ini Windows dengan Python 3.11+. Browser memakai Chrome sistem atau Chromium yang disiapkan pemasang. Bladebro dan DonSeTch adalah alat MCP opsional di luar mesin; tidak ada ketergantungan kode padanya. Selector JobStreet berasal dari mesin yang sudah berjalan dan tetap dapat berubah bila situs memperbarui tampilannya.
