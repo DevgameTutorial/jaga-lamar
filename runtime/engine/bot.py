@@ -27,10 +27,11 @@ from urllib.parse import quote_plus, urlparse
 from playwright.sync_api import sync_playwright
 
 if __package__:
-    from . import ai_client, engine_control, job_detail, job_eval, runtime_paths
+    from . import ai_client, apply_queue, engine_control, job_detail, job_eval, runtime_paths
     from .letters import build_letter, load_profile, pick_variant as pick_letter_variant
 else:
     import ai_client
+    import apply_queue
     import engine_control
     import job_detail
     import job_eval
@@ -1167,7 +1168,263 @@ def main(argv=None):
                 except Exception as exc:
                     log(f"profil keterampilan tidak dapat dibaca; evaluasi memakai kata kunci saja: {exc}")
 
-                if args.job:
+                sent = 0
+                attempts = 0
+                claimed_job_ids = set()
+
+                def record_queue_outcome(item, outcome, note=""):
+                    last_exc = None
+                    for retry in range(3):
+                        try:
+                            apply_queue.record_outcome(
+                                item, outcome, note, consumed_by_run_id=run_id
+                            )
+                            return
+                        except (apply_queue.QueueError, OSError) as exc:
+                            last_exc = exc
+                            time.sleep(0.2 * (retry + 1))
+                    raise last_exc
+
+                def store_evaluation(c, status):
+                    rec = _evaluation_record(c)
+                    rec["status"] = status
+                    if c.get("queue_origin"):
+                        rec["queue_origin"] = c.get("queue_origin")
+                        rec["human_approved"] = bool(c.get("human_approved", True))
+                        rec["original_decision"] = c.get("original_decision", "review")
+                        rec["original_why"] = c.get("original_why", "")
+                    evaluations.append(rec)
+                    eval_by_id[str(rec["job_id"])] = rec
+                    return rec
+
+                def finalize_skipped(c, rec, queue_item=None):
+                    _sync_evaluation_record(rec, c)
+                    note = (c.get("fit") or {}).get("note") or c.get("why") or "Tidak dapat diproses."
+                    rec["status"] = "skipped"
+                    rec["status_note"] = note
+                    row = _skip_row_for_evaluation(c)
+                    append_log(row)
+                    results_today.append(row)
+                    log(f"  lewati: {c.get('title', '')[:45]} | {c.get('company', '')[:30]} | {note}")
+                    if queue_item is not None:
+                        record_queue_outcome(queue_item, "dropped", note)
+
+                def apply_candidate(c, rec, queue_item=None, origin="new"):
+                    nonlocal sent, attempts
+                    if rec is None:
+                        rec = store_evaluation(c, "pending")
+                    if (key_of(c.get("title", ""), c.get("company", "")) in done
+                            or is_blocked_company(company_key(c.get("company", "")), blocked)):
+                        fit = job_eval.rejected_result(
+                            "Judul dan perusahaan ini sudah tercatat pernah dilamar; lewati agar tidak dobel.",
+                            tag="riwayat",
+                        )
+                        c["fit"] = fit
+                        c["score"] = 0
+                        c["why"] = fit["why"]
+                        finalize_skipped(c, rec, queue_item)
+                        if origin == "new":
+                            nap(1.0, 2.0)
+                        return
+                    head = (f"[skor {c.get('score', '-')}/10] {c.get('title', '')[:45]} | "
+                            f"{c.get('company', '')[:30]} | {c.get('location', '')[:28]}")
+                    log(f"lamar: {head}")
+                    trace = {}
+                    attempts += 1
+                    try:
+                        status, variant, note = apply_job(page, c, dry_run=args.dry_run, trace=trace)
+                    except engine_control.AutomationPaused:
+                        raise
+                    except Exception as exc:
+                        status, variant, note = "failed", "-", f"exception: {exc}"
+                        log(f"  error: {exc}")
+                    row = {
+                        "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        "job_id": c.get("job_id", ""), "title": c.get("title", ""), "company": c.get("company", ""),
+                        "location": c.get("location", ""), "salary": c.get("salary", ""),
+                        "variant": variant, "status": status, "note": note,
+                        "score": c.get("score", ""), "why": c.get("why", ""),
+                        "source": c.get("source", ""), "answers": trace.get("answers", ""),
+                    }
+                    append_log(row)
+                    results_today.append(row)
+                    _sync_evaluation_record(rec, c)
+                    rec["status"] = status
+                    rec["status_note"] = note
+                    rec["variant"] = variant
+                    rec["answers"] = trace.get("answers", "")
+                    log(f"  -> {status} {note}")
+                    if status == "sent":
+                        sent += 1
+                        done.add(key_of(c.get("title", ""), c.get("company", "")))
+                        sent_company = company_key(c.get("company", ""))
+                        if sent_company:
+                            blocked.add(sent_company)
+                    if queue_item is not None:
+                        if status == "sent":
+                            record_queue_outcome(queue_item, "sent", "")
+                        elif status == "failed":
+                            record_queue_outcome(
+                                queue_item, "needs_check", note or "Hasil pengiriman tidak pasti."
+                            )
+                        else:
+                            record_queue_outcome(queue_item, "dropped", note or "Tidak dikirim.")
+                    nap(3.0, 6.0)
+
+                def approved_candidate(item, origin):
+                    return {
+                        "job_id": str(item.get("job_id", "") or "").strip(),
+                        "title": str(item.get("title", "") or ""),
+                        "company": str(item.get("company", "") or ""),
+                        "location": str(item.get("location", "") or ""),
+                        "salary": str(item.get("salary", "") or ""),
+                        "source": "antrean apply" if origin == "queue" else "lanjutan run sebelumnya",
+                        "discovery_score": 0,
+                        "approved_score": int(item.get("score", 0) or 0),
+                        "approval_reason": str(
+                            item.get("reason") or "Disetujui untuk antrean apply berikutnya."
+                        ),
+                        "queue_origin": origin,
+                        "human_approved": True,
+                        "original_decision": item.get("decision") or (
+                            "recommended" if origin == "carryover" else "review"
+                        ),
+                        "original_why": item.get("why") or "",
+                        "location_override": bool(item.get("location_override")),
+                    }
+
+                def evaluate_approved(c, detail):
+                    observation = job_eval.merge_observation(c, detail or {})
+                    for field in ("title", "company", "location", "salary", "work_type", "classification"):
+                        if observation.get(field):
+                            c[field] = observation[field]
+                    raw = {
+                        "decision": job_eval.DECISION_RECOMMENDED,
+                        "score": c.get("approved_score", 0),
+                        "reasons": [c.get("approval_reason") or "Disetujui untuk antrean apply berikutnya."],
+                        "warnings": [],
+                        "missing": [],
+                    }
+                    fit = ai_client.build_fit(
+                        observation, raw, CONFIG, approved_location=bool(c.get("location_override"))
+                    )
+                    c["fit"] = fit
+                    c["score"] = fit.get("score", 0)
+                    c["why"] = fit.get("why", "")
+                    return fit
+
+                def process_approved(item, origin, queue_item=None):
+                    jid = str(item.get("job_id", "") or "").strip()
+                    if not jid:
+                        return
+                    c = approved_candidate(item, origin)
+                    if (key_of(c.get("title", ""), c.get("company", "")) in done
+                            or is_blocked_company(company_key(c.get("company", "")), blocked)):
+                        fit = job_eval.rejected_result(
+                            "Judul dan perusahaan ini sudah tercatat pernah dilamar; lewati agar tidak dobel.",
+                            tag="riwayat",
+                        )
+                        c["fit"] = fit
+                        c["score"] = 0
+                        c["why"] = fit["why"]
+                        rec = store_evaluation(c, "skipped")
+                        finalize_skipped(c, rec, queue_item)
+                        return
+                    try:
+                        detail = job_detail.fetch_detail(page, jid)
+                    except Exception as exc:
+                        reason = f"Halaman detail gagal dibaca: {str(exc)[:160]}"
+                        if origin == "queue":
+                            fit = job_eval.rejected_result(reason, tag="antrean-gagal")
+                            c["fit"] = fit
+                            c["score"] = 0
+                            c["why"] = fit["why"]
+                            rec = store_evaluation(c, "skipped")
+                            finalize_skipped(c, rec, queue_item)
+                        else:
+                            log(f"  lanjutan dilewati: {c.get('title', '')[:45]} | {reason}")
+                        return
+                    try:
+                        job_detail.save_detail(detail)
+                    except Exception as exc:
+                        log(f"  gagal menyimpan detail {jid}: {exc}")
+                    if (detail or {}).get("unavailable"):
+                        fit = job_eval.rejected_result(
+                            "Lowongan sudah tidak tersedia menurut halaman detail.",
+                            tag="lowongan-tutup",
+                        )
+                        c["fit"] = fit
+                        c["score"] = 0
+                        c["why"] = fit["why"]
+                        rec = store_evaluation(c, "skipped")
+                        finalize_skipped(c, rec, queue_item)
+                        return
+                    fit = evaluate_approved(c, detail)
+                    if (key_of(c.get("title", ""), c.get("company", "")) in done
+                            or is_blocked_company(company_key(c.get("company", "")), blocked)):
+                        fit = job_eval.rejected_result(
+                            "Judul dan perusahaan ini sudah tercatat pernah dilamar; lewati agar tidak dobel.",
+                            tag="riwayat",
+                        )
+                        c["fit"] = fit
+                        c["score"] = 0
+                        c["why"] = fit["why"]
+                    if fit["decision"] == job_eval.DECISION_RECOMMENDED:
+                        rec = store_evaluation(c, "pending")
+                        apply_candidate(c, rec, queue_item=queue_item, origin=origin)
+                    else:
+                        rec = store_evaluation(c, "skipped")
+                        finalize_skipped(c, rec, queue_item)
+
+                def process_apply_queue():
+                    if run_mode != "apply" or args.job:
+                        return
+                    try:
+                        queued = apply_queue.prepare_queue()
+                    except apply_queue.QueueError as exc:
+                        log(f"antrean dilewati: {exc}")
+                        queued = []
+                    if queued:
+                        log(f"antrean apply berikutnya: {len(queued)} lowongan")
+                    queued_ids = {str(item.get("job_id", "") or "") for item in queued}
+                    for item in queued:
+                        if sent >= budget:
+                            log("kuota tercapai; sisa antrean disimpan untuk apply berikutnya.")
+                            break
+                        checkpoint()
+                        jid = str(item.get("job_id", "") or "").strip()
+                        if not jid or jid in claimed_job_ids:
+                            continue
+                        try:
+                            if not apply_queue.is_active(jid):
+                                continue
+                        except apply_queue.QueueError as exc:
+                            log(f"antrean tidak dapat diperiksa: {exc}")
+                        claimed_job_ids.add(jid)
+                        log(f"antrean: [{item.get('score', '-')}/10] {item.get('title', '')[:45]} | {item.get('company', '')[:30]}")
+                        process_approved(item, "queue", queue_item=item)
+                    try:
+                        carryover = apply_queue.carryover_items(run_id)
+                    except apply_queue.QueueError as exc:
+                        log(f"lanjutan run sebelumnya dilewati: {exc}")
+                        carryover = []
+                    for item in carryover:
+                        if sent >= budget:
+                            break
+                        jid = str(item.get("job_id", "") or "").strip()
+                        if not jid or jid in claimed_job_ids or jid in queued_ids:
+                            continue
+                        checkpoint()
+                        claimed_job_ids.add(jid)
+                        log(f"lanjutan: [{item.get('score', '-')}/10] {item.get('title', '')[:45]} | {item.get('company', '')[:30]}")
+                        process_approved(item, "carryover", queue_item=None)
+
+                process_apply_queue()
+
+                if run_mode == "apply" and not args.job and sent >= budget:
+                    cands = []
+                    log("kuota tercapai oleh antrean/lanjutan; pencarian lowongan baru dilewati.")
+                elif args.job:
                     detail = {}
                     try:
                         detail = job_detail.fetch_detail(page, args.job)
@@ -1202,6 +1459,8 @@ def main(argv=None):
                                 duplicate_cards += 1
                                 continue
                             seen_cards.add(c["job_id"])
+                            if c["job_id"] in claimed_job_ids:
+                                continue
                             unique_cards += 1
                             if key_of(c["title"], c["company"]) in done:
                                 card_skips["sudah-dilamar"] += 1
@@ -1407,8 +1666,6 @@ def main(argv=None):
                         print()
                     log("mode preview: tidak ada lamaran dikirim")
 
-                sent = 0
-                attempts = 0
                 for c in ([] if args.preview else recommended):
                     if args.dry_run:
                         if attempts >= budget:
@@ -1416,62 +1673,8 @@ def main(argv=None):
                     elif sent >= budget:
                         break
                     checkpoint()
-                    if (key_of(c.get("title", ""), c.get("company", "")) in done
-                            or is_blocked_company(company_key(c.get("company", "")), blocked)):
-                        fit = job_eval.rejected_result(
-                            "Judul dan perusahaan ini sudah tercatat pernah dilamar; lewati agar tidak dobel.",
-                            tag="riwayat",
-                        )
-                        c["fit"] = fit
-                        c["score"] = 0
-                        c["why"] = fit["why"]
-                        rec = eval_by_id.get(str(c.get("job_id", "")))
-                        if rec:
-                            _sync_evaluation_record(rec, c)
-                            rec["status"] = "skipped"
-                            rec["status_note"] = fit["note"]
-                        row = _skip_row_for_evaluation(c)
-                        append_log(row)
-                        results_today.append(row)
-                        log(f"  lewati riwayat: {c.get('title', '')[:45]} | {c.get('company', '')[:30]}")
-                        nap(1.0, 2.0)
-                        continue
-                    head = (f"[skor {c.get('score', '-')}/10] {c.get('title', '')[:45]} | "
-                            f"{c.get('company', '')[:30]} | {c.get('location', '')[:28]}")
-                    log(f"lamar: {head}")
-                    trace = {}
-                    attempts += 1
-                    try:
-                        status, variant, note = apply_job(page, c, dry_run=args.dry_run, trace=trace)
-                    except engine_control.AutomationPaused:
-                        raise
-                    except Exception as exc:
-                        status, variant, note = "failed", "-", f"exception: {exc}"
-                        log(f"  error: {exc}")
-                    row = {
-                        "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                        "job_id": c.get("job_id", ""), "title": c.get("title", ""), "company": c.get("company", ""),
-                        "location": c.get("location", ""), "salary": c.get("salary", ""),
-                        "variant": variant, "status": status, "note": note,
-                        "score": c.get("score", ""), "why": c.get("why", ""),
-                        "source": c.get("source", ""), "answers": trace.get("answers", ""),
-                    }
-                    append_log(row)
-                    results_today.append(row)
                     rec = eval_by_id.get(str(c.get("job_id", "")))
-                    if rec:
-                        rec["status"] = status
-                        rec["status_note"] = note
-                        rec["variant"] = variant
-                        rec["answers"] = trace.get("answers", "")
-                    log(f"  -> {status} {note}")
-                    if status == "sent":
-                        sent += 1
-                        done.add(key_of(c.get("title", ""), c.get("company", "")))
-                        sent_company = company_key(c.get("company", ""))
-                        if sent_company:
-                            blocked.add(sent_company)
-                    nap(3.0, 6.0)
+                    apply_candidate(c, rec, queue_item=None, origin="new")
             finally:
                 try:
                     ctx.close()

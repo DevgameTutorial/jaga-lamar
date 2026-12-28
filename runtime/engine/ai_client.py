@@ -162,7 +162,13 @@ def _override(result: dict[str, Any], decision: str, reason: str, tag: str) -> d
     return updated
 
 
-def build_fit(observation: dict[str, Any], raw: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
+def build_fit(
+    observation: dict[str, Any],
+    raw: dict[str, Any],
+    config: dict[str, Any],
+    *,
+    approved_location: bool = False,
+) -> dict[str, Any]:
     """Ubah balasan AI menjadi bentuk hasil yang sudah dipakai laporan.
 
     AI menilai kecocokan bermakna. Batas numerik dan lokasi eksplisit tetap
@@ -225,6 +231,8 @@ def build_fit(observation: dict[str, Any], raw: dict[str, Any], config: dict[str
             reason = f"Lokasi {location} tidak termasuk area yang diterima."
             return _override(result, job_eval.DECISION_REJECTED, reason, "lokasi-di-luar-area")
         if kind == "parent":
+            if approved_location:
+                return result
             reason = (
                 f"Lokasi hanya menyebut wilayah induk ({location}); kecamatannya belum dapat dipastikan. "
                 "Perlu ditinjau manusia."
@@ -233,6 +241,8 @@ def build_fit(observation: dict[str, Any], raw: dict[str, Any], config: dict[str
             reviewed["missing"] = _strings(list(reviewed.get("missing") or []) + ["kecamatan yang dapat dipastikan"], 16)
             return reviewed
     elif areas and not location:
+        if approved_location:
+            return result
         reason = "Lokasi tidak tercantum di lowongan; kecocokannya dengan area yang diterima belum dapat dipastikan."
         reviewed = _override(result, job_eval.DECISION_REVIEW, reason, "lokasi-kosong")
         reviewed["missing"] = _strings(list(reviewed.get("missing") or []) + ["lokasi"], 16)

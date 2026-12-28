@@ -2,9 +2,45 @@
 
 Semua perubahan penting JagaLamar dicatat di sini. Setelah versi publik ditetapkan, penomoran mengikuti versi rilis.
 
+## 1.4.0 · 2026-12-28
+
+Tab Laporan kini dapat memasukkan lowongan tinjauan ke antrean apply berikutnya. Persetujuan pengguna disimpan, diperiksa ulang, dan diproses sebelum pencarian baru.
+
+### Ditambahkan
+
+- **Antrean apply berikutnya.** Tombol **Masukkan ke antrean berikutnya** per kartu tinjauan, aksi massal **Masukkan semua yang memenuhi syarat**, konfirmasi lokasi untuk item yang alamatnya belum pasti, status **Sudah di antrean**, tombol **Batalkan**, dan pemberitahuan dengan **Urungkan**. Banner antrean menampilkan item aktif dan lima hasil terbaru.
+- **API antrean.** `GET /jagalamar/api/queue`, `POST /jagalamar/api/queue/add`, dan `POST /jagalamar/api/queue/remove` memakai autentikasi pemilik, header klien, dan pemeriksaan origin yang sama dengan route Ruang Kendali lain. Kelayakan dihitung di server; permintaan massal tidak pernah menambahkan item yang butuh konfirmasi lokasi.
+- **Berkas antrean.** `apply-queue.json` di folder data plugin menyimpan item aktif dan riwayat hasil. Penulisan dari Host dan mesin memakai kunci `apply-queue.lock`, berkas sementara, lalu rename atomik. Item aktif kedaluwarsa setelah 7 hari.
+- **Pemrosesan antrean di mesin.** `runtime/engine/apply_queue.py` dipakai `bot.py` untuk memproses item antrean sebelum pencarian baru, lalu membawa rekomendasi `pending`/`dry-run` dari run sebelumnya, baru kandidat baru. Hanya mode `apply` yang mengonsumsi antrean; `preview` dan `dry_run` tidak mengubahnya.
+- **Persetujuan terbatas.** Item antrean tidak dinilai ulang oleh AI. Aturan objektif tetap dijalankan dengan data dan kriteria terbaru: pengiklan anonim, gaji tercantum minimum, area, judul terblokir, riwayat lamaran, blokir perusahaan, dan lowongan tutup. Konfirmasi lokasi hanya membuka guard lokasi untuk item tersebut.
+- **Hasil antrean.** `sent` mengeluarkan item sebagai terkirim; `dropped` untuk lowongan tutup, sudah dilamar, gagal dibaca, atau tidak lagi memenuhi kriteria; `needs_check` untuk pengiriman yang hasilnya tidak pasti dan tidak diulang otomatis; `expired` untuk item yang melewati masa berlaku.
+- **Ringkasan laporan terstruktur** kini menyertakan `run_id`, `mode`, `why`, `evaluator`, dan `missing` pada setiap item agar UI dapat menentukan kelayakan dan menjelaskan alasan tanpa membaca teks bebas. Evaluasi dari semua sesi pada tanggal yang sama digabung dengan evaluasi terbaru per lowongan menang, sehingga item tinjauan pagi tetap tampil setelah sesi sore hanya memproses antrean.
+
+### Diubah
+
+- Tab Laporan menampilkan judul bagian **Perlu keputusan** dan lencana **Belum diantrekan** untuk item tinjauan yang belum dipilih. Judul laporan Markdown, Excel, dan Word tetap memakai **Perlu ditinjau**.
+- `src/queue.js` menjadi modul Host untuk membaca/menulis antrean, menghitung kelayakan, dan memvalidasi permintaan tambah/hapus. Tidak ada tool agen baru; pengelolaan antrean dilakukan dari tab Laporan.
+- Skrip verifikasi rilis kini memeriksa keberadaan `src/queue.js` dan `runtime/engine/apply_queue.py`.
+
+### Pengujian
+
+- Suite Node: 35 tes lulus, termasuk kelayakan antrean lintas sesi, tambah/idempotensi/konfirmasi lokasi/aksi massal/pembatalan, berkas rusak dan kunci, route API, serta penanda UI.
+- Suite mesin Python: 72 tes lulus, termasuk prioritas antrean atas pencarian, kuota, penolakan aturan keras dengan data baru, override lokasi, carryover, kedaluwarsa, `failed` menjadi `needs_check`, hasil tanpa mengubah item yang ditambahkan selama run, dan ringkasan harian lintas sesi.
+- Uji nyata: satu lowongan tinjauan yang memenuhi syarat ditambahkan ke antrean dari laporan 28 Desember 2026, lalu run `apply` berbatas satu lamaran memprosesnya lebih dulu. `sentToday` naik dari 2 menjadi 3, antrean kosong, dan riwayat mencatat `sent`.
+
+### Belum termasuk
+
+- Auto-antrean opsional (Tahap 2): kandidat `review` yang memenuhi syarat dimasukkan otomatis setelah run. Mekanisme antrean dan kelayakannya sudah tersedia, tetapi opsi ini belum diaktifkan.
+
 ## 1.3.0 · 2026-12-27
 
 Pencarian dan seleksi kini memakai AI dari model DeepSeek Harness yang sedang dipilih, bukan skor kemunculan kata kunci.
+
+### Diperbaiki setelah rilis (28 Desember 2026)
+
+- Peringatan palsu **"Proses tidak dapat dijalankan"** dengan pesan Ruang Kendali tidak dapat terhubung ke layanan JagaLamar padahal DeepSeek Harness dan mesin tetap berjalan. Route `POST /jagalamar/api/run` dan `POST /jagalamar/api/login` kini mengirim header respons lebih awal dan denyut spasi JSON setiap 15 detik selama proses panjang. Gateway Desktop DSH 0.4.0 memakai `fetch` Node 24 dengan batas tunggu header 5 menit (`UND_ERR_HEADERS_TIMEOUT`); sebelumnya header baru dikirim setelah proses 10–20 menit selesai, sehingga browser menganggap sambungan putus meski mesin terus bekerja dan tetap mengirim lamaran. Isi JSON akhir serta hasil proses tidak berubah.
+- Pesan galat jaringan di Ruang Kendali kini menyatakan sambungan terputus dan proses mungkin masih berjalan. Halaman meminta status terbaru diperiksa sebelum mencoba lagi, bukan menyimpulkan DeepSeek Harness berhenti.
+- Tes regresi HTTP menjalankan mesin tiruan panjang melalui klien dengan batas diam 3 detik. Header harus tiba selama bot masih berjalan, denyut harus mengalir sebelum JSON akhir, dan hasil akhir tetap `ok: true`.
 
 ### Ditambahkan
 

@@ -19,9 +19,12 @@ import { fileURLToPath } from 'node:url'
 import {
   AiServiceError, createAiService, criteriaForPrompt, profileForPrompt, startAiBridgeServer,
 } from './ai.js'
+import {
+  addToQueue as addQueueEntry, readQueueSnapshot, removeFromQueue as removeQueueEntry,
+} from './queue.js'
 
 export const PLUGIN_NAME = 'JagaLamar'
-export const PLUGIN_VERSION = '1.3.0'
+export const PLUGIN_VERSION = '1.4.0'
 export const SKILL_ID = 'job-hunting-agent'
 export const SKILL_DISPLAY_NAME = 'Job-Hunting-Agent'
 export const RUN_MODES = ['preview', 'dry_run', 'apply']
@@ -978,7 +981,7 @@ export function buildRunArgs(mode, limit) {
   throw new JagaLamarError('INVALID_RUN_MODE', 'Mode run tidak dikenal.')
 }
 
-export async function runAutomation(options, args = {}, signal) {
+export async function runAutomation(options, args = {}, signal, hooks = {}) {
   const mode = args.mode
   if (!['preview', 'dry_run', 'apply', 'login'].includes(mode)) {
     throw new JagaLamarError('INVALID_RUN_MODE', 'Gunakan mode "preview", "dry_run", "apply", atau "login".')
@@ -1041,6 +1044,9 @@ export async function runAutomation(options, args = {}, signal) {
     const runsDir = path.join(options.stateDir, 'runs')
     mkdirSync(runsDir, { recursive: true })
     const logFile = path.join(runsDir, `${runId}.log`)
+    // Semua pemeriksaan awal sudah lolos dan kunci proses sudah dipegang.
+    // Route HTTP dapat mengirim header sebelum AI menyusun rencana atau mesin berjalan.
+    await hooks?.onAccepted?.({ runId, mode, limit: effectiveLimit ?? null })
     let aiPlan = null
     let aiPlanFile = null
     let aiInfo = null
@@ -1383,4 +1389,41 @@ export function skillFilePath() {
 
 export function bridgeFilePath() {
   return BRIDGE
+}
+
+// ------------------------------------------------------------------ antrean
+
+/**
+ * Folder data antrean mengikuti folder data mesin: stateDir untuk mesin
+ * bawaan, atau folder mesin tiruan saat tes memberi engineDir eksplisit.
+ */
+function queueDataDir(options) {
+  return isBundledEngine(options) ? options.stateDir : resolveEngineDir(options)
+}
+
+/**
+ * GET /jagalamar/api/queue. Tanpa runId hanya mengembalikan snapshot antrean;
+ * dengan runId yang valid ikut menghitung kelayakan per lowongan.
+ */
+export async function getQueue(options, args = {}) {
+  return readQueueSnapshot(queueDataDir(options), { runId: args?.runId })
+}
+
+/**
+ * POST /jagalamar/api/queue/add. Menambah lowongan yang lolos kelayakan
+ * server-side; tidak membuka browser dan tidak mengirim lamaran.
+ */
+export async function addQueue(options, args = {}) {
+  return addQueueEntry(queueDataDir(options), {
+    runId: args?.runId,
+    jobIds: args?.jobIds,
+    confirmLocation: args?.confirmLocation === true,
+  })
+}
+
+/**
+ * POST /jagalamar/api/queue/remove. Membatalkan item antrean aktif.
+ */
+export async function removeQueue(options, args = {}) {
+  return removeQueueEntry(queueDataDir(options), { jobIds: args?.jobIds })
 }

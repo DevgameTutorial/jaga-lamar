@@ -201,7 +201,7 @@ def _normalize_run_record(data):
             continue
         ev = {}
         for key in ("job_id", "title", "company", "location", "salary", "work_type",
-                    "classification", "source", "decision", "label", "why", "note",
+                    "classification", "source", "evaluator", "decision", "label", "why", "note",
                     "status", "status_note", "variant", "answers"):
             ev[key] = safe_text(raw.get(key, ""))
         ev["score"] = _num(raw.get("score"))
@@ -747,11 +747,12 @@ def _summary_reason(ev):
     return chosen or "Alasan tidak dicatat."
 
 
-def _summary_item(ev, decision_key, *, status=None):
+def _summary_item(ev, decision_key, *, status=None, run_id="", mode=""):
     job_id = safe_text(ev.get("job_id")).strip()
     raw_status = safe_text(status if status is not None else ev.get("status")).strip()
     url = safe_text(ev.get("url")).strip() or job_url(job_id)
     score = _num(ev.get("score"))
+    missing = ev.get("missing") if isinstance(ev.get("missing"), list) else []
     return {
         "job_id": job_id,
         "title": _md_one_line(ev.get("title")) or "(judul tidak tersedia)",
@@ -764,10 +765,15 @@ def _summary_item(ev, decision_key, *, status=None):
         "status_label": SUMMARY_STATUS_LABELS.get(raw_status, raw_status or "-"),
         "reason": _summary_reason(ev),
         "url": url,
+        "run_id": safe_text(run_id),
+        "mode": safe_text(mode),
+        "why": safe_text(ev.get("why")),
+        "evaluator": safe_text(ev.get("evaluator")),
+        "missing": [safe_text(item) for item in missing if safe_text(item)],
     }
 
 
-def _summary_item_from_sent(item):
+def _summary_item_from_sent(item, *, run_id="", mode=""):
     synthetic = {
         "job_id": item.get("job_id", ""),
         "title": item.get("title", ""),
@@ -778,13 +784,31 @@ def _summary_item_from_sent(item):
         "status": "sent",
         "url": item.get("url", ""),
     }
-    return _summary_item(synthetic, "recommended", status="sent")
+    return _summary_item(synthetic, "recommended", status="sent", run_id=run_id, mode=mode)
 
 
 def build_report_summary(date_str, items, runs, include_all=False):
     """Ringkasan berurutan untuk pengguna: lolos, tinjau, lalu nyaris lolos."""
     latest = runs[-1] if runs else None
-    evaluations = list((latest or {}).get("evaluations") or [])
+    # Ringkasan harian menggabungkan evaluasi semua sesi hari itu. Evaluasi
+    # terbaru per lowongan menang, sehingga item tinjauan dari sesi pagi tetap
+    # terlihat setelah sesi apply sore hanya memproses antrean.
+    eval_runs = [latest] if include_all and latest else list(runs)
+    merged = {}
+    order = []
+    for run in eval_runs:
+        run_id = safe_text(run.get("run_id"))
+        run_mode = safe_text(run.get("mode"))
+        for ev in run.get("evaluations") or []:
+            if not isinstance(ev, dict):
+                continue
+            job_id = safe_text(ev.get("job_id")).strip()
+            if not job_id:
+                continue
+            if job_id not in merged:
+                order.append(job_id)
+            merged[job_id] = (ev, run_id, run_mode)
+    evaluations = [merged[job_id] for job_id in order]
     min_score = _num(((latest or {}).get("criteria") or {}).get("min_score"))
     near_miss_threshold = min(10, max(SUMMARY_NEAR_MISS_FLOOR, min_score))
     sent_ids = {str(item.get("job_id") or "") for item in items}
@@ -793,17 +817,21 @@ def build_report_summary(date_str, items, runs, include_all=False):
     review_items = []
     rejected_high = []
     rejected_count = 0
-    for ev in evaluations:
+    for ev, ev_run_id, ev_mode in evaluations:
+        job_id = str(ev.get("job_id") or "")
         decision = str(ev.get("decision") or "unknown")
+        if job_id in sent_ids:
+            if decision == "recommended":
+                recommended.append(_summary_item(ev, "recommended", status="sent", run_id=ev_run_id, mode=ev_mode))
+            continue
         if decision == "recommended":
-            status = "sent" if str(ev.get("job_id") or "") in sent_ids else ev.get("status")
-            recommended.append(_summary_item(ev, "recommended", status=status))
+            recommended.append(_summary_item(ev, "recommended", status=ev.get("status"), run_id=ev_run_id, mode=ev_mode))
         elif decision == "review":
-            review_items.append(_summary_item(ev, "review"))
+            review_items.append(_summary_item(ev, "review", run_id=ev_run_id, mode=ev_mode))
         elif decision == "rejected":
             rejected_count += 1
             if _num(ev.get("score")) >= near_miss_threshold:
-                rejected_high.append(_summary_item(ev, "rejected"))
+                rejected_high.append(_summary_item(ev, "rejected", run_id=ev_run_id, mode=ev_mode))
 
     recommended_ids = {item.get("job_id") for item in recommended if item.get("job_id")}
     for item in items:
@@ -824,16 +852,27 @@ def build_report_summary(date_str, items, runs, include_all=False):
     rejected_high = rejected_high[:SUMMARY_NEAR_MISS_LIMIT]
 
     counts = (latest or {}).get("counts") or {}
+    all_counts = [(run or {}).get("counts") or {} for run in eval_runs]
+    if len(eval_runs) > 1:
+        unique_cards = max([_num(item.get("unique_cards")) for item in all_counts] or [0])
+        detail_scanned = len(evaluations)
+        failed = sum(_num(item.get("failed")) for item in all_counts)
+        pending = sum(_num(item.get("pending")) for item in all_counts)
+    else:
+        unique_cards = _num(counts.get("unique_cards"))
+        detail_scanned = _num(counts.get("detail_scanned"))
+        failed = _num(counts.get("failed"))
+        pending = _num(counts.get("pending"))
     summary_counts_data = {
         "sent": len(items),
         "recommended": len(recommended),
         "review": len(review_items),
         "rejected": rejected_count if evaluations else _num(counts.get("rejected")),
         "near_miss": near_miss_total,
-        "unique_cards": _num(counts.get("unique_cards")),
-        "detail_scanned": _num(counts.get("detail_scanned")),
-        "failed": _num(counts.get("failed")),
-        "pending": _num(counts.get("pending")),
+        "unique_cards": unique_cards,
+        "detail_scanned": detail_scanned,
+        "failed": failed,
+        "pending": pending,
     }
     latest_run = None
     if latest:

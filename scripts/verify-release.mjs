@@ -24,9 +24,9 @@ check(typeof pkg.engines?.dsh === 'string' && pkg.engines.dsh.startsWith('^0.4.0
 
 const required = [
   'index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/en.json', 'locale/id.json',
-  'runtime/jagamalar_bridge.py', 'skills/job-hunting-agent/SKILL.md', 'src/core.js', 'src/ui-api.js',
+  'runtime/jagamalar_bridge.py', 'skills/job-hunting-agent/SKILL.md', 'src/core.js', 'src/ui-api.js', 'src/queue.js',
   'README.md', 'SECURITY.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'LICENSE', 'docs/ARCHITECTURE.md', 'docs/ROADMAP.md',
-  'runtime/engine/bot.py', 'runtime/engine/job_detail.py', 'runtime/engine/job_eval.py',
+  'runtime/engine/apply_queue.py', 'runtime/engine/bot.py', 'runtime/engine/job_detail.py', 'runtime/engine/job_eval.py',
   'runtime/engine/engine_control.py', 'runtime/engine/report.py', 'runtime/engine/verify.py',
   'runtime/engine/letters.py', 'runtime/engine/runtime_paths.py', 'runtime/engine/requirements.txt',
   'runtime/engine/defaults/config.json', 'runtime/engine/defaults/letters.json', 'runtime/engine/defaults/profile.json',

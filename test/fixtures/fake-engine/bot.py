@@ -27,8 +27,9 @@ def main():
         limit = int(args[args.index("--preview") + 1])
     print(f"FAKE_ENGINE_OK mode={mode} limit={limit}")
     if os.environ.get("FAKE_BOT_LONG") == "1":
+        ticks = int(os.environ.get("FAKE_BOT_TICKS", "200"))
         try:
-            for index in range(200):
+            for index in range(ticks):
                 automation_control.raise_if_paused()
                 print(f"FAKE_TICK {index}", flush=True)
                 time.sleep(0.05)

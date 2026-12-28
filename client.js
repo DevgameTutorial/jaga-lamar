@@ -123,6 +123,7 @@
     runDoneWithIssue: 'Proses selesai dengan catatan. Periksa laporan untuk detailnya.',
     runStopped: 'Proses dihentikan. Periksa laporan untuk melihat hasilnya.',
     runFailed: 'Proses tidak dapat dijalankan.',
+    runStatusUnknown: 'Status proses belum dapat dipastikan.',
     errModeStale: 'Mode sudah berubah sejak halaman dibaca. Pilihan terbaru sudah dimuat; pilih lagi bila perlu.',
     errModeLocked: 'Mode sedang terkunci ke pilihan lain. Ganti mode terlebih dahulu.',
     errModeRequired: 'Belum ada mode yang dipilih. Pilih salah satu mode penjalanan terlebih dahulu.',
@@ -220,7 +221,7 @@
     errInternal: 'Terjadi kesalahan internal saat memproses permintaan. Coba lagi atau periksa log DeepSeek Harness.',
     errValidationField: 'Periksa isian ini.',
     errEngineUnavailable: 'Aplikasi jobstreet-auto atau penghubung Python tidak dapat dihubungi. Periksa folder aplikasi dan program Python.',
-    errNetwork: 'Ruang Kendali tidak dapat terhubung ke layanan JagaLamar. Pastikan DeepSeek Harness masih berjalan.',
+    errNetwork: 'Sambungan ke layanan JagaLamar terputus. Proses mungkin masih berjalan; periksa status terbaru sebelum mencoba lagi.',
     errProtocol: 'Balasan dari layanan tidak dapat dibaca. Coba muat ulang.',
     errUnknown: 'Permintaan tidak dapat diselesaikan. Coba lagi.',
     validationKeywordsMax: 'Gunakan paling banyak 100 kata kunci.',
@@ -262,7 +263,7 @@
     reportOpened: 'Berkas dibuka di aplikasi desktop.',
     reportStatSent: 'terkirim',
     reportStatRecommended: 'lolos kriteria',
-    reportStatReview: 'perlu ditinjau',
+    reportStatReview: 'perlu keputusan',
     reportStatRejected: 'ditolak',
     reportStatUnique: '{count} lowongan unik',
     reportStatDetail: '{count} detail diperiksa',
@@ -361,6 +362,47 @@
     errScheduleStale: 'Jadwal berubah setelah ditinjau. Muat ulang Ringkasan lalu tinjau kembali.',
     errScheduleUnavailable: 'Layanan jadwal DeepSeek Harness tidak tersedia. Periksa apakah jadwal otomatis aktif di profil ini.',
     errScheduleUnsupported: 'Jadwal JagaLamar yang ada bukan jadwal harian. Kelola jadwal itu melalui halaman jadwal DSH.',
+    queueTitle: 'Antrean apply berikutnya',
+    queueBannerDesc: 'Lowongan di antrean diproses lebih dulu saat apply berikutnya. Memasukkan ke antrean tidak mengirim lamaran sekarang.',
+    queueShow: 'Lihat antrean',
+    queueHide: 'Tutup antrean',
+    queueCountActive: '{count} lowongan menunggu',
+    queueEmpty: 'Belum ada lowongan di antrean. Pilih lowongan dari bagian Perlu keputusan di laporan.',
+    queueItemScore: 'Skor {score}/10',
+    queueItemCancel: 'Batalkan',
+    queueItemCancelLabel: 'Batalkan {title} dari antrean',
+    queueItemExpires: 'Berlaku sampai {time}',
+    queueRecentTitle: 'Hasil terbaru',
+    queueOutcomeSent: 'Terkirim',
+    queueOutcomeDropped: 'Dilewati',
+    queueOutcomeExpired: 'Kedaluwarsa',
+    queueOutcomeNeedsCheck: 'Perlu diperiksa',
+    queueReviewHeading: 'Perlu keputusan',
+    queueBadgeNotQueued: 'Belum diantrekan',
+    queueBadgeQueued: 'Sudah di antrean',
+    queueBadgeSent: 'Sudah terkirim',
+    queueBadgeNeedsCheck: 'Perlu diperiksa',
+    queueBadgeDropped: 'Dilewati',
+    queueBadgeExpired: 'Kedaluwarsa',
+    queueAdd: 'Masukkan ke antrean berikutnya',
+    queueConfirmLocation: 'Konfirmasi lokasi',
+    queueConfirmLocationPrompt: 'Lokasi lowongan belum dapat dipastikan. Tetap masukkan ke antrean berikutnya?',
+    queueConfirmYes: 'Ya, masukkan',
+    queueConfirmNo: 'Batal',
+    queueBulkAdd: 'Masukkan semua yang memenuhi syarat ({count})',
+    queueAddedToast: '{count} lowongan masuk ke antrean berikutnya.',
+    queueAddedPartialToast: '{added} ditambahkan, {skipped} dilewati.',
+    queueAddedNoneToast: 'Tidak ada lowongan baru yang ditambahkan.',
+    queueUndo: 'Urungkan',
+    queueUndoDone: 'Penambahan antrean dibatalkan.',
+    queueRemovedToast: 'Lowongan dikeluarkan dari antrean.',
+    queueDismiss: 'Tutup pemberitahuan',
+    queueCarryover: 'Akan dibawa otomatis ke apply berikutnya',
+    errQueueInvalid: 'Berkas antrean tidak dapat dibaca dan tidak diubah. Laporan tetap dapat dipakai; periksa berkas antrean di folder data plugin.',
+    errQueueLocked: 'Antrean sedang diubah oleh proses lain. Coba lagi sebentar.',
+    errQueueRunNotFound: 'Pilihan antrean untuk sesi laporan ini belum tersedia karena catatan sesinya tidak ditemukan. Daftar antrean tetap ditampilkan.',
+    errQueueInputInvalid: 'Permintaan antrean tidak valid. Muat ulang laporan lalu coba lagi.',
+    errQueueRunUnavailable: 'Catatan sesi untuk laporan ini belum tersedia, jadi lowongan belum dapat diantrekan. Muat ulang laporan lalu coba lagi.',
   }
 
   const CSS = `
@@ -625,8 +667,56 @@
 .jlm-setup-guide .jlm-guide-body > p { margin:12px 0 0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
 .jlm-setup-guide .jlm-alert { margin:12px 0 0; }
 
+/* Antrean apply berikutnya di Laporan. */
+.jlm-queue-banner { margin-top:2px; padding:14px 16px; border:1px solid color-mix(in srgb,var(--dsw-alias-state-business-primary) 34%,var(--dsw-alias-border-l2)); border-radius:14px; background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 7%,var(--dsw-alias-bg-layer-1)); }
+.jlm-queue-banner--empty { border-style:dashed; border-color:var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); }
+.jlm-queue-banner-head { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.jlm-queue-banner-copy { flex:1 1 260px; min-width:0; }
+.jlm-queue-banner-title-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.jlm-queue-banner-title { margin:0; color:var(--dsw-alias-label-primary); font-size:14px; line-height:20px; font-weight:600; }
+.jlm-queue-count { display:inline-flex; align-items:center; min-height:22px; padding:0 8px; border-radius:999px; background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%,var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-state-business-primary); font-size:11px; line-height:16px; font-weight:600; white-space:nowrap; }
+.jlm-queue-banner--empty .jlm-queue-count { background:var(--dsw-alias-bg-layer-2); color:var(--dsw-alias-label-secondary); }
+.jlm-queue-banner-desc { margin:3px 0 0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; max-width:72ch; }
+.jlm-queue-panel { margin-top:12px; padding-top:12px; border-top:1px solid var(--dsw-alias-border-l1); }
+.jlm-queue-items { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.jlm-queue-item { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:10px 12px; border:1px solid var(--dsw-alias-border-l2); border-radius:11px; background:var(--dsw-alias-bg-layer-1); }
+.jlm-queue-item-main { flex:1 1 200px; min-width:0; }
+.jlm-queue-item-title { margin:0; color:var(--dsw-alias-label-primary); font-size:13px; line-height:18px; font-weight:600; overflow-wrap:anywhere; }
+.jlm-queue-item-company { margin:1px 0 0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:17px; overflow-wrap:anywhere; }
+.jlm-queue-item-meta { display:flex; flex-wrap:wrap; gap:2px 10px; margin:4px 0 0; color:var(--dsw-alias-label-tertiary); font-size:11px; line-height:16px; }
+.jlm-queue-empty { margin:0; padding:10px 12px; border:1px dashed var(--dsw-alias-border-l2); border-radius:10px; color:var(--dsw-alias-label-tertiary); font-size:12px; line-height:18px; }
+.jlm-queue-history { margin-top:12px; }
+.jlm-queue-history-title { margin:0 0 6px; color:var(--dsw-alias-label-secondary); font-size:11px; line-height:16px; font-weight:600; letter-spacing:.02em; text-transform:uppercase; }
+.jlm-queue-history-items { display:grid; gap:4px; margin:0; padding:0; list-style:none; }
+.jlm-queue-history-item { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:4px 0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:17px; }
+.jlm-queue-history-copy { min-width:0; overflow-wrap:anywhere; }
+.jlm-queue-history-company { color:var(--dsw-alias-label-tertiary); }
+.jlm-queue-history-outcome { flex:none; font-size:11px; line-height:16px; font-weight:600; }
+.jlm-queue-outcome--sent { color:var(--dsw-alias-state-success-primary); }
+.jlm-queue-outcome--needs_check, .jlm-queue-outcome--expired { color:var(--dsw-alias-state-warn-primary); }
+.jlm-queue-outcome--dropped { color:var(--dsw-alias-label-tertiary); }
+.jlm-report-group-head { flex-wrap:wrap; }
+.jlm-report-group-title { display:flex; align-items:center; gap:8px; min-width:0; }
+.jlm-report-bulk { margin-left:auto; }
+.jlm-report-item--review { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:10px 16px; }
+.jlm-report-item--review .jlm-report-item-main { min-width:0; }
+.jlm-report-item--review .jlm-report-item-side { display:flex; flex-direction:column; align-items:flex-end; gap:8px; min-width:0; }
+.jlm-report-item--review .jlm-report-item-side .jlm-report-link { margin-top:0; }
+.jlm-report-item--queued { border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 34%,var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 7%,var(--dsw-alias-bg-layer-1)); }
+.jlm-report-badge--queued { border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 34%,var(--dsw-alias-border-l2)); background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 10%,var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-state-success-primary); }
+.jlm-queue-reason { margin:5px 0 0; color:var(--dsw-alias-label-tertiary); font-size:12px; line-height:17px; overflow-wrap:anywhere; }
+.jlm-queue-carryover { display:flex; align-items:center; gap:6px; margin:6px 0 0; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:17px; }
+.jlm-queue-carryover::before { content:''; width:6px; height:6px; flex:none; border-radius:50%; background:var(--dsw-alias-state-business-primary); }
+.jlm-queue-confirm { grid-column:1/-1; margin-top:2px; padding:12px; border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary) 36%,var(--dsw-alias-border-l2)); border-radius:11px; background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 8%,var(--dsw-alias-bg-layer-1)); }
+.jlm-queue-confirm-text { margin:0; color:var(--dsw-alias-label-primary); font-size:12px; line-height:18px; overflow-wrap:anywhere; }
+.jlm-queue-confirm-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.jlm-queue-toast { position:fixed; left:50%; bottom:24px; z-index:950; display:flex; align-items:center; gap:12px; max-width:min(560px,calc(100vw - 32px)); padding:10px 12px 10px 14px; transform:translateX(-50%); border:1px solid var(--dsw-alias-border-l3); border-radius:12px; background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font-size:13px; line-height:19px; box-shadow:0 16px 40px color-mix(in srgb,var(--dsw-alias-bg-base) 60%, transparent); }
+.jlm-queue-toast--error { border-color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 50%,var(--dsw-alias-border-l2)); }
+.jlm-queue-toast-text { flex:1; min-width:0; overflow-wrap:anywhere; }
+.jlm-queue-toast-actions { display:flex; flex:none; align-items:center; gap:4px; }
+
 @keyframes jlm-spin { to { transform:rotate(360deg); } }
-@media (max-width:760px) { .jlm-grid { grid-template-columns:minmax(0,1fr); } .jlm-card--wide { grid-column:auto; } .jlm-fields { grid-template-columns:minmax(0,1fr); } .jlm-guide-grid { grid-template-columns:minmax(0,1fr); } .jlm-report-row { grid-template-columns:minmax(0,1fr); gap:4px; } .jlm-report-action { text-align:left; } .jlm-header { flex-wrap:wrap; } .jlm-hero { flex-direction:column; } .jlm-state-actions { width:100%; } .jlm-tabs { width:100%; } .jlm-mode-grid { grid-template-columns:minmax(0,1fr); } .jlm-mode-option { min-height:0; } .jlm-run-actions { align-items:stretch; flex-direction:column; } .jlm-run-actions .jlm-btn { width:100%; } }
+@media (max-width:760px) { .jlm-grid { grid-template-columns:minmax(0,1fr); } .jlm-card--wide { grid-column:auto; } .jlm-fields { grid-template-columns:minmax(0,1fr); } .jlm-guide-grid { grid-template-columns:minmax(0,1fr); } .jlm-report-row { grid-template-columns:minmax(0,1fr); gap:4px; } .jlm-report-action { text-align:left; } .jlm-header { flex-wrap:wrap; } .jlm-hero { flex-direction:column; } .jlm-state-actions { width:100%; } .jlm-tabs { width:100%; } .jlm-mode-grid { grid-template-columns:minmax(0,1fr); } .jlm-mode-option { min-height:0; } .jlm-run-actions { align-items:stretch; flex-direction:column; } .jlm-run-actions .jlm-btn { width:100%; } .jlm-report-item--review { grid-template-columns:minmax(0,1fr); } .jlm-report-item--review .jlm-report-item-side { flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:flex-start; } .jlm-report-bulk { width:100%; margin-left:0; } .jlm-queue-banner-head { flex-direction:column; align-items:stretch; } .jlm-queue-banner-head .jlm-btn { width:100%; } .jlm-queue-toast { bottom:16px; } }
 @media (prefers-reduced-motion:reduce) { .jlm-page *, .jlm-page *::before, .jlm-page *::after { animation:none !important; transition:none !important; } }
 `
 
@@ -779,6 +869,10 @@
       case 'SCHEDULE_UNAVAILABLE': return t('errScheduleUnavailable')
       case 'SCHEDULE_UNSUPPORTED': return t('errScheduleUnsupported')
       case 'SCHEDULE_NOT_FOUND': return t('errScheduleStale')
+      case 'QUEUE_INVALID': return t('errQueueInvalid')
+      case 'QUEUE_LOCKED': return t('errQueueLocked')
+      case 'QUEUE_RUN_NOT_FOUND': return t('errQueueRunNotFound')
+      case 'QUEUE_INPUT_INVALID': return t('errQueueInputInvalid')
       case 'REPORT_NOT_FOUND': return t('errReportNotFound')
       case 'INTERNAL_ERROR': return t('errInternal')
       case 'NETWORK_ERROR': return t('errNetwork')
@@ -1329,7 +1423,29 @@
     return ''
   }
 
-  function ReportSummaryView({ t, summary }) {
+  function queueOutcomeLabel(outcome, t) {
+    if (outcome === 'sent') return t('queueOutcomeSent')
+    if (outcome === 'dropped') return t('queueOutcomeDropped')
+    if (outcome === 'expired') return t('queueOutcomeExpired')
+    if (outcome === 'needs_check') return t('queueOutcomeNeedsCheck')
+    return String(outcome || '')
+  }
+
+  function reviewBadge(item, entry, queued, t) {
+    if (queued) return { text: t('queueBadgeQueued'), modifier: ' jlm-report-badge--queued' }
+    if (item.status === 'sent' || entry?.code === 'already_sent') {
+      return {
+        text: item.status === 'sent' ? (item.status_label || t('queueBadgeSent')) : t('queueBadgeSent'),
+        modifier: ' jlm-report-badge--sent',
+      }
+    }
+    if (entry?.code === 'needs_check') return { text: t('queueBadgeNeedsCheck'), modifier: ' jlm-report-badge--skipped' }
+    if (entry?.code === 'expired') return { text: t('queueBadgeExpired'), modifier: ' jlm-report-badge--skipped' }
+    if (entry?.code === 'dropped') return { text: t('queueBadgeDropped'), modifier: ' jlm-report-badge--skipped' }
+    return { text: t('queueBadgeNotQueued'), modifier: '' }
+  }
+
+  function ReportSummaryView({ t, summary, queueData, queueError, queueLoading, queueBusy, onAddQueue, onRemoveQueue }) {
     const h = React.createElement
     const counts = summary?.counts || {}
     const stats = [
@@ -1339,6 +1455,70 @@
       ['rejected', 'reportStatRejected', ''],
     ]
     const sections = Array.isArray(summary?.sections) ? summary.sections : []
+    const [queueOpen, setQueueOpen] = React.useState(false)
+    const [confirmJobId, setConfirmJobId] = React.useState(null)
+    React.useEffect(() => { setConfirmJobId(null) }, [summary?.date])
+    const activeQueue = queueData?.queue || {}
+    const activeItems = Array.isArray(activeQueue.items) ? activeQueue.items : []
+    const activeCount = Number.isFinite(activeQueue.count) ? activeQueue.count : activeItems.length
+    const historyItems = (Array.isArray(activeQueue.history) ? activeQueue.history : []).slice(0, 5)
+    const eligibility = queueData?.eligibility && typeof queueData.eligibility === 'object' ? queueData.eligibility : null
+    const busy = Boolean(queueBusy)
+    const activeIds = new Set(activeItems.map(item => String(item?.job_id ?? '')).filter(Boolean))
+    const isJobBusy = jobId => Boolean(queueBusy && Array.isArray(queueBusy.jobIds) && queueBusy.jobIds.includes(jobId))
+    const jobLink = item => item.url
+      ? h('a', { className: 'jlm-report-link', href: item.url, target: '_blank', rel: 'noopener noreferrer' }, t('reportViewJob'))
+      : null
+
+    const queueBanner = h('section', {
+      className: `jlm-queue-banner${activeCount > 0 ? '' : ' jlm-queue-banner--empty'}`,
+      'aria-label': t('queueTitle'),
+    },
+      h('div', { className: 'jlm-queue-banner-head' },
+        h('div', { className: 'jlm-queue-banner-copy' },
+          h('div', { className: 'jlm-queue-banner-title-row' },
+            h('h3', { className: 'jlm-queue-banner-title' }, t('queueTitle')),
+            h('span', { className: 'jlm-queue-count' }, fill(t('queueCountActive'), { count: formatNumber(activeCount) }))),
+          h('p', { className: 'jlm-queue-banner-desc' }, t('queueBannerDesc'))),
+        h(Button, {
+          variant: 'secondary', className: 'jlm-btn--small', icon: 'clock',
+          'aria-expanded': queueOpen ? 'true' : 'false', 'aria-controls': 'jlm-queue-panel',
+          onClick: () => setQueueOpen(open => !open),
+        }, queueOpen ? t('queueHide') : t('queueShow'))),
+      queueOpen ? h('div', { id: 'jlm-queue-panel', className: 'jlm-queue-panel' },
+        queueLoading && activeItems.length === 0
+          ? h('p', { className: 'jlm-queue-empty', role: 'status' }, t('loading'))
+          : activeItems.length > 0
+            ? h('ol', { className: 'jlm-queue-items' }, activeItems.map(item => {
+              const jobId = String(item?.job_id ?? '')
+              const removeBusy = isJobBusy(jobId) && (queueBusy?.type === 'remove' || queueBusy?.type === 'undo')
+              return h('li', { className: 'jlm-queue-item', key: jobId || `${item?.title}-${item?.added_at}` },
+                h('div', { className: 'jlm-queue-item-main' },
+                  h('p', { className: 'jlm-queue-item-title' }, item?.title || '(judul tidak tersedia)'),
+                  h('p', { className: 'jlm-queue-item-company' }, item?.company || '(perusahaan tidak tersedia)'),
+                  h('p', { className: 'jlm-queue-item-meta' },
+                    h('span', null, fill(t('queueItemScore'), { score: item?.score ?? 0 })),
+                    item?.location ? h('span', null, item.location) : null,
+                    item?.expires_at ? h('span', null, fill(t('queueItemExpires'), { time: formatLocalTime(item.expires_at) })) : null)),
+                h(Button, {
+                  variant: 'ghost', className: 'jlm-btn--small', busy: removeBusy, disabled: busy,
+                  'aria-label': fill(t('queueItemCancelLabel'), { title: item?.title || jobId }),
+                  onClick: () => onRemoveQueue([jobId]),
+                }, t('queueItemCancel')))
+            }))
+            : h('p', { className: 'jlm-queue-empty' }, t('queueEmpty')),
+        historyItems.length > 0 ? h('div', { className: 'jlm-queue-history' },
+          h('p', { className: 'jlm-queue-history-title' }, t('queueRecentTitle')),
+          h('ul', { className: 'jlm-queue-history-items' }, historyItems.map((entry, index) => h('li', {
+            className: 'jlm-queue-history-item',
+            key: `${entry?.job_id || 'history'}-${entry?.at || index}-${index}`,
+          },
+            h('span', { className: 'jlm-queue-history-copy' },
+              entry?.title || entry?.job_id || '-',
+              entry?.company ? h('span', { className: 'jlm-queue-history-company' }, ` · ${entry.company}`) : null),
+            h('span', { className: `jlm-queue-history-outcome jlm-queue-outcome--${entry?.outcome || 'unknown'}` }, queueOutcomeLabel(entry?.outcome, t)))))) : null)
+        : null)
+
     return h('div', { className: 'jlm-report-summary' },
       h('div', null,
         h('p', { className: 'jlm-report-updated' }, summary?.generated_label || ''),
@@ -1349,13 +1529,24 @@
       h('div', { className: 'jlm-report-meta-line' },
         h('span', null, fill(t('reportStatUnique'), { count: formatNumber(counts.unique_cards ?? 0) })),
         h('span', null, fill(t('reportStatDetail'), { count: formatNumber(counts.detail_scanned ?? 0) }))),
+      queueBanner,
+      queueError ? h(Alert, { kind: 'warn', className: 'jlm-report-queue-alert' }, queueError) : null,
       h('div', { className: 'jlm-report-groups' }, sections.map(section => {
         const items = Array.isArray(section.items) ? section.items : []
-        return h('section', { className: 'jlm-report-group', key: section.key },
-          h('div', { className: 'jlm-report-group-head' },
-            h('h3', null, section.title),
-            h('span', { className: 'jlm-report-group-count' }, formatNumber(items.length))),
-          items.length ? h('ol', { className: 'jlm-report-items' }, items.map(item => h('li', {
+        const isReview = section.key === 'review'
+        const isRecommended = section.key === 'recommended'
+        const bulkIds = isReview && eligibility ? items
+          .map(item => String(item?.job_id ?? ''))
+          .filter(jobId => {
+            if (!jobId || activeIds.has(jobId)) return false
+            const entry = eligibility[jobId]
+            return Boolean(entry && entry.action === 'add' && entry.canBulk === true && !entry.queued)
+          }) : []
+        const bulkBusy = Boolean(queueBusy && queueBusy.type === 'bulk')
+        const renderPlainItem = (item, jobId) => {
+          const entry = eligibility ? eligibility[jobId] : undefined
+          const carryover = isRecommended && entry?.carryover === true && (item.status === 'pending' || item.status === 'dry-run')
+          return h('li', {
             className: `jlm-report-item${item.status === 'sent' ? ' jlm-report-item--sent' : ''}`,
             key: `${section.key}-${item.job_id || item.url || item.title}`,
           },
@@ -1367,9 +1558,78 @@
             h('div', { className: 'jlm-report-facts' },
               h('span', null, h('strong', null, `${t('reportLabelSalary')}: `), item.salary || 'Tidak dicantumkan'),
               h('span', null, h('strong', null, `${t('reportLabelScore')}: `), item.score_display || `${item.score ?? 0}/10`)),
+            carryover ? h('p', { className: 'jlm-queue-carryover' }, t('queueCarryover')) : null,
             h('p', { className: 'jlm-report-reason' }, h('strong', null, `${t('reportLabelReason')}: `), item.reason || '-'),
-            item.url ? h('a', { className: 'jlm-report-link', href: item.url, target: '_blank', rel: 'noopener noreferrer' }, t('reportViewJob')) : null
-          ))) : h('p', { className: 'jlm-report-empty' }, section.empty || ''),
+            jobLink(item))
+        }
+        const renderReviewItem = (item, jobId) => {
+          const entry = eligibility ? eligibility[jobId] : undefined
+          const queued = Boolean(entry?.queued) || activeIds.has(jobId)
+          const badge = reviewBadge(item, entry, queued, t)
+          const itemBusy = isJobBusy(jobId)
+          const confirming = !queued && entry?.action === 'confirm_location' && confirmJobId === jobId
+          const addBusy = itemBusy && queueBusy?.type === 'add'
+          const cancelBusy = itemBusy && (queueBusy?.type === 'remove' || queueBusy?.type === 'undo')
+          let control = null
+          if (queued) {
+            control = h(Button, {
+              variant: 'ghost', className: 'jlm-btn--small', busy: cancelBusy, disabled: busy,
+              onClick: () => onRemoveQueue([jobId]),
+            }, t('queueItemCancel'))
+          } else if (entry?.action === 'add') {
+            control = h(Button, {
+              variant: 'primary', className: 'jlm-btn--small jlm-queue-add', icon: 'plus',
+              busy: addBusy, disabled: busy,
+              onClick: () => onAddQueue({ jobIds: [jobId] }),
+            }, t('queueAdd'))
+          } else if (entry?.action === 'confirm_location' && !confirming) {
+            control = h(Button, {
+              variant: 'secondary', className: 'jlm-btn--small', disabled: busy,
+              'aria-expanded': 'false', onClick: () => setConfirmJobId(jobId),
+            }, t('queueConfirmLocation'))
+          }
+          return h('li', {
+            className: `jlm-report-item jlm-report-item--review${queued ? ' jlm-report-item--queued' : ''}`,
+            key: `review-${item.job_id || item.url || item.title}`,
+          },
+            h('div', { className: 'jlm-report-item-main' },
+              h('h4', { className: 'jlm-report-item-title' }, item.title || '(judul tidak tersedia)'),
+              h('p', { className: 'jlm-report-item-company' }, item.company || '(perusahaan tidak tersedia)'),
+              h('div', { className: 'jlm-report-facts' },
+                h('span', null, h('strong', null, `${t('reportLabelSalary')}: `), item.salary || 'Tidak dicantumkan'),
+                h('span', null, h('strong', null, `${t('reportLabelScore')}: `), item.score_display || `${item.score ?? 0}/10`)),
+              h('p', { className: 'jlm-report-reason' }, h('strong', null, `${t('reportLabelReason')}: `), item.reason || '-'),
+              !queued && entry && entry.action !== 'add' ? h('p', { className: 'jlm-queue-reason' }, entry.label) : null),
+            h('div', { className: 'jlm-report-item-side' },
+              h('span', { className: `jlm-report-badge${badge.modifier}` }, badge.text),
+              control,
+              jobLink(item)),
+            confirming ? h('div', { className: 'jlm-queue-confirm', role: 'group', 'aria-label': t('queueConfirmLocation') },
+              h('p', { className: 'jlm-queue-confirm-text' }, entry.prompt || t('queueConfirmLocationPrompt')),
+              h('div', { className: 'jlm-queue-confirm-actions' },
+                h(Button, {
+                  variant: 'primary', className: 'jlm-btn--small', busy: addBusy, disabled: busy,
+                  onClick: () => { setConfirmJobId(null); onAddQueue({ jobIds: [jobId], confirmLocation: true }) },
+                }, t('queueConfirmYes')),
+                h(Button, {
+                  variant: 'ghost', className: 'jlm-btn--small', disabled: busy,
+                  onClick: () => setConfirmJobId(null),
+                }, t('queueConfirmNo')))) : null)
+        }
+        return h('section', { className: 'jlm-report-group', key: section.key },
+          h('div', { className: 'jlm-report-group-head' },
+            h('div', { className: 'jlm-report-group-title' },
+              h('h3', null, isReview ? t('queueReviewHeading') : section.title),
+              h('span', { className: 'jlm-report-group-count' }, formatNumber(items.length))),
+            isReview && bulkIds.length > 0 ? h(Button, {
+              variant: 'secondary', className: 'jlm-btn--small jlm-report-bulk', icon: 'plus',
+              busy: bulkBusy, disabled: busy,
+              onClick: () => onAddQueue({ jobIds: bulkIds }),
+            }, fill(t('queueBulkAdd'), { count: formatNumber(bulkIds.length) })) : null),
+          items.length ? h('ol', { className: 'jlm-report-items' }, items.map(item => {
+            const jobId = String(item?.job_id ?? '')
+            return isReview ? renderReviewItem(item, jobId) : renderPlainItem(item, jobId)
+          })) : h('p', { className: 'jlm-report-empty' }, section.empty || ''),
           section.key === 'near_miss' && summary.near_miss_total > items.length
             ? h('p', { className: 'jlm-report-near-more' }, fill(t('reportNearMissHidden'), { count: formatNumber(summary.near_miss_total - items.length) })) : null)
       })))
@@ -1388,7 +1648,15 @@
     const [previewLoading, setPreviewLoading] = React.useState(false)
     const [openBusy, setOpenBusy] = React.useState(null)
     const [openNotice, setOpenNotice] = React.useState(null)
+    const [queueData, setQueueData] = React.useState(null)
+    const [queueLoading, setQueueLoading] = React.useState(false)
+    const [queueError, setQueueError] = React.useState(null)
+    const [queueBusy, setQueueBusy] = React.useState(null)
+    const [toast, setToast] = React.useState(null)
     const alive = React.useRef(true)
+    const queueSeq = React.useRef(0)
+    const queueBusyRef = React.useRef(false)
+    const toastTimer = React.useRef(null)
     const load = React.useCallback(async () => {
       setLoading(true); setError(null)
       try {
@@ -1402,7 +1670,14 @@
         if (alive.current) setLoading(false)
       }
     }, [t])
-    React.useEffect(() => { alive.current = true; load(); return () => { alive.current = false } }, [load])
+    React.useEffect(() => {
+      alive.current = true
+      load()
+      return () => {
+        alive.current = false
+        if (toastTimer.current) clearTimeout(toastTimer.current)
+      }
+    }, [load])
     React.useEffect(() => {
       if (!selectedDate) { setSummary(null); setSummaryError(null); setSummaryLoading(false); return undefined }
       let cancelled = false
@@ -1413,6 +1688,124 @@
         .finally(() => { if (!cancelled) setSummaryLoading(false) })
       return () => { cancelled = true }
     }, [selectedDate, t])
+    const summaryRunId = summary?.latest_run?.run_id || null
+    const showToast = React.useCallback(next => {
+      if (toastTimer.current) { clearTimeout(toastTimer.current); toastTimer.current = null }
+      setToast(next)
+      if (next && next.autoDismiss !== false) {
+        toastTimer.current = setTimeout(() => {
+          if (alive.current) setToast(null)
+        }, 6000)
+      }
+    }, [])
+    const refreshQueue = React.useCallback(async runId => {
+      const seq = ++queueSeq.current
+      setQueueLoading(true)
+      try {
+        const query = runId ? `?runId=${encodeURIComponent(runId)}` : ''
+        const result = await apiRequest(`/queue${query}`)
+        if (!alive.current || seq !== queueSeq.current) return null
+        setQueueData(result)
+        setQueueError(null)
+        return result
+      } catch (cause) {
+        if (!alive.current || seq !== queueSeq.current) return null
+        setQueueError(translateError(cause, t))
+        if (runId && cause?.code === 'QUEUE_RUN_NOT_FOUND') {
+          try {
+            const base = await apiRequest('/queue')
+            if (alive.current && seq === queueSeq.current) setQueueData(base)
+          } catch { /* alert antrean tetap tampil; laporan tetap dapat dipakai */ }
+        }
+        return null
+      } finally {
+        if (alive.current && seq === queueSeq.current) setQueueLoading(false)
+      }
+    }, [t])
+    React.useEffect(() => {
+      const activeRunId = summary && summary.date === selectedDate ? summaryRunId : null
+      refreshQueue(activeRunId)
+    }, [summary, selectedDate, summaryRunId, refreshQueue])
+    const addToQueueAction = React.useCallback(async ({ jobIds, confirmLocation = false } = {}) => {
+      if (queueBusyRef.current) return
+      const ids = Array.isArray(jobIds) ? jobIds.filter(id => typeof id === 'string' && id) : []
+      if (ids.length === 0) return
+      if (!summaryRunId) {
+        showToast({ kind: 'error', message: t('errQueueRunUnavailable') })
+        return
+      }
+      queueBusyRef.current = true
+      setQueueBusy({ type: ids.length > 1 ? 'bulk' : 'add', jobIds: ids })
+      try {
+        const body = { runId: summaryRunId, jobIds: ids }
+        if (confirmLocation === true) body.confirmLocation = true
+        const result = await apiRequest('/queue/add', { method: 'POST', body })
+        if (!alive.current) return
+        if (result?.queue) {
+          setQueueData({
+            ok: true, action: 'queue', runId: summaryRunId,
+            queue: result.queue, eligibility: result.eligibility, count: result.count,
+          })
+        }
+        const added = Array.isArray(result?.added) ? result.added : []
+        const skipped = Array.isArray(result?.skipped) ? result.skipped : []
+        if (added.length > 0 && skipped.length > 0) {
+          showToast({
+            kind: 'warn', autoDismiss: false, dismissible: true, undoIds: added,
+            message: fill(t('queueAddedPartialToast'), { added: formatNumber(added.length), skipped: formatNumber(skipped.length) }),
+          })
+        } else if (added.length > 0) {
+          showToast({
+            kind: 'success', autoDismiss: false, dismissible: true, undoIds: added,
+            message: fill(t('queueAddedToast'), { count: formatNumber(added.length) }),
+          })
+        } else if (skipped.length === 1 && skipped[0]?.label) {
+          showToast({ kind: 'info', message: String(skipped[0].label) })
+        } else if (skipped.length > 1) {
+          showToast({ kind: 'info', message: fill(t('queueAddedPartialToast'), { added: formatNumber(0), skipped: formatNumber(skipped.length) }) })
+        } else {
+          showToast({ kind: 'info', message: t('queueAddedNoneToast') })
+        }
+        await refreshQueue(summaryRunId)
+      } catch (cause) {
+        if (alive.current) showToast({ kind: 'error', message: translateError(cause, t) })
+      } finally {
+        queueBusyRef.current = false
+        if (alive.current) setQueueBusy(null)
+      }
+    }, [summaryRunId, refreshQueue, showToast, t])
+    const removeFromQueueAction = React.useCallback(async (jobIds, options = {}) => {
+      if (queueBusyRef.current) return
+      const ids = Array.isArray(jobIds) ? jobIds.filter(id => typeof id === 'string' && id) : []
+      if (ids.length === 0) return
+      const undo = options?.undo === true
+      queueBusyRef.current = true
+      setQueueBusy({ type: undo ? 'undo' : 'remove', jobIds: ids })
+      try {
+        const result = await apiRequest('/queue/remove', { method: 'POST', body: { jobIds: ids } })
+        if (!alive.current) return
+        if (result?.queue) {
+          setQueueData(previous => ({
+            ...(previous || { ok: true, action: 'queue' }),
+            action: 'queue', runId: summaryRunId, queue: result.queue, count: result.count,
+          }))
+        }
+        showToast({ kind: 'info', message: undo ? t('queueUndoDone') : t('queueRemovedToast') })
+        await refreshQueue(summaryRunId)
+      } catch (cause) {
+        if (alive.current) showToast({ kind: 'error', message: translateError(cause, t) })
+      } finally {
+        queueBusyRef.current = false
+        if (alive.current) setQueueBusy(null)
+      }
+    }, [summaryRunId, refreshQueue, showToast, t])
+    const undoLastAdd = () => {
+      if (!toast || !Array.isArray(toast.undoIds) || toast.undoIds.length === 0) return
+      if (queueBusyRef.current) return
+      const ids = [...toast.undoIds]
+      setToast(null)
+      removeFromQueueAction(ids, { undo: true })
+    }
     const openMarkdown = async () => {
       if (!selectedDate) return
       if (preview) { setPreview(null); return }
@@ -1455,7 +1848,10 @@
               h('select', { id: 'jlm-report-date', className: 'jlm-input', value: selectedDate ?? '', onChange: event => { setOpenNotice(null); setPreview(null); setSelectedDate(event.target.value) } },
                 dates.map(date => h('option', { key: date, value: date }, date))))),
           summaryLoading ? h('div', { className: 'jlm-loading', role: 'status' }, h(Spinner), t('reportSummaryLoading'))
-            : summary ? h(ReportSummaryView, { t, summary })
+            : summary ? h(ReportSummaryView, {
+              t, summary, queueData, queueError, queueLoading, queueBusy,
+              onAddQueue: addToQueueAction, onRemoveQueue: removeFromQueueAction,
+            })
               : h('p', { className: 'jlm-report-empty' }, summaryError || t('reportSummaryUnavailable')),
           h('div', { className: 'jlm-report-files' },
             h('div', { className: 'jlm-report-files-head' },
@@ -1473,7 +1869,23 @@
           h('h3', null, fill(t('summaryFor'), { date: selectedDate })),
           h(Button, { variant: 'ghost', className: 'jlm-btn--small', icon: 'close', onClick: () => setPreview(null) }, t('reportCloseMarkdown'))),
         preview.truncated ? h(Alert, { kind: 'warn' }, fill(t('previewTruncated'), { count: preview.text.length })) : null,
-        h('pre', null, preview.text)) : null)
+        h('pre', null, preview.text)) : null,
+      toast ? h('div', {
+        className: `jlm-queue-toast${toast.kind === 'error' ? ' jlm-queue-toast--error' : ''}`,
+        role: toast.kind === 'error' ? 'alert' : 'status',
+        'aria-live': toast.kind === 'error' ? 'assertive' : 'polite',
+      },
+        h('span', { className: 'jlm-queue-toast-text' }, toast.message),
+        h('div', { className: 'jlm-queue-toast-actions' },
+          toast.undoIds?.length ? h(Button, {
+            variant: 'secondary', className: 'jlm-btn--small', disabled: Boolean(queueBusy),
+            onClick: undoLastAdd,
+          }, t('queueUndo')) : null,
+          toast.dismissible ? h(Button, {
+            variant: 'ghost', className: 'jlm-btn--icon jlm-btn--small', icon: 'close',
+            'aria-label': t('queueDismiss'), title: t('queueDismiss'),
+            onClick: () => setToast(null),
+          }) : null)) : null)
   }
 
   function SetupTab({ t }) {
@@ -1813,7 +2225,10 @@
         else setNotice({ kind: 'success', message: t('runDoneSearch') })
         refreshStatus()
       } catch (error) {
-        setActionError({ context: 'run', message: translateError(error, t, status?.policy?.maxPerDay ?? 5) })
+        setActionError({
+          context: error?.code === 'NETWORK_ERROR' ? 'runNetwork' : 'run',
+          message: translateError(error, t, status?.policy?.maxPerDay ?? 5),
+        })
       } finally {
         if (mounted.current) setRunBusy(null)
         refreshStatus()
@@ -1974,7 +2389,7 @@
             React.createElement(Button, { variant: 'ghost', className: 'jlm-btn--icon', icon: 'refresh', 'aria-label': t('refresh'), title: t('refresh'), busy: refreshing, disabled: Boolean(busy) || loading, onClick: refreshStatus }))),
 
         notice ? React.createElement(Alert, { kind: notice.kind, alertRef: noticeRef }, notice.message) : null,
-        actionError ? React.createElement(Alert, { kind: 'error', title: actionError.context === 'run' ? t('runFailed') : actionError.context === 'mode' ? t('modeFailed') : t('controlFailed'), alertRef: actionErrorRef }, actionError.message) : null,
+        actionError ? React.createElement(Alert, { kind: 'error', title: actionError.context === 'run' ? t('runFailed') : actionError.context === 'runNetwork' ? t('runStatusUnknown') : actionError.context === 'mode' ? t('modeFailed') : t('controlFailed'), alertRef: actionErrorRef }, actionError.message) : null,
         loadError && status ? React.createElement(Alert, { kind: 'warn' }, loadError) : null,
 
         status ? React.createElement('div', { className: 'jlm-tabs', role: 'tablist', 'aria-label': t('sections') }, tabs.map(([id, label]) => React.createElement('button', {

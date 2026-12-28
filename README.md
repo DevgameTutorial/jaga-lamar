@@ -36,7 +36,7 @@ npm run setup
 
 **3. Buka JagaLamar dan periksa keadaan**
 
-Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.3.0 dan status **Dijeda**.
+Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.4.0 dan status **Dijeda**.
 
 **4. Masuk ke JobStreet sekali**
 
@@ -133,15 +133,19 @@ Pada batas harian, **batas maksimal** adalah batas keras. Bila diisi 0, tidak ad
 
 ### Membaca laporan
 
-Setiap sesi preview, dry-run, atau apply memperbarui laporan harian. Laporan tetap dibuat meskipun belum ada lamaran terkirim, sehingga hasil pratinjau bisa dipakai untuk menyesuaikan kriteria.
+Setiap sesi preview, dry-run, atau apply memperbarui laporan harian. Ringkasan menggabungkan evaluasi semua sesi pada tanggal yang sama dan memakai evaluasi terbaru per lowongan, sehingga item tinjauan dari sesi pagi tetap tampil setelah sesi sore memproses antrean. Laporan tetap dibuat meskipun belum ada lamaran terkirim, sehingga hasil pratinjau bisa dipakai untuk menyesuaikan kriteria.
 
 Tab **Laporan** di Ruang Kendali menampilkan ringkasan harian yang tersusun dari yang paling utama:
 
 1. **Lolos kriteria / terkirim** — kandidat yang direkomendasikan atau berhasil dikirim.
-2. **Perlu ditinjau** — kandidat yang lolos sebagian pemeriksaan dan perlu dibaca manusia.
+2. **Perlu keputusan** — kandidat yang lolos sebagian pemeriksaan dan menunggu keputusan Anda. Di laporan Markdown, Excel, dan Word kelompok ini masih ditulis **Perlu ditinjau**.
 3. **Ditolak berskor cukup tinggi** — kandidat yang ditolak tetapi skornya masih dekat dengan ambang.
 
-Setiap kandidat memuat judul, perusahaan, gaji, status, skor, alasan singkat, dan tautan lowongan. Kandidat yang ditolak jauh di bawah kriteria tidak ditampilkan. Kartu ringkasan menampilkan jumlah terkirim, lolos kriteria, perlu ditinjau, ditolak, lowongan unik, dan detail yang diperiksa.
+Setiap kandidat memuat judul, perusahaan, gaji, status, skor, alasan singkat, dan tautan lowongan. Kandidat yang ditolak jauh di bawah kriteria tidak ditampilkan. Kartu ringkasan menampilkan jumlah terkirim, lolos kriteria, perlu keputusan, ditolak, lowongan unik, dan detail yang diperiksa.
+
+Di bagian **Perlu keputusan**, kartu yang memenuhi syarat memiliki tombol **Masukkan ke antrean berikutnya**. Tombol **Masukkan semua yang memenuhi syarat** menambahkan seluruh kandidat yang layak tanpa membuka dialog, lalu menampilkan pemberitahuan dengan **Urungkan**. Lowongan yang lokasinya belum menyebut kecamatan diminta dikonfirmasi satu per satu dan tidak ikut aksi massal. Kandidat dengan skor di bawah ambang, lowongan tutup, riwayat yang sudah pernah dilamar, atau kegagalan yang tidak pasti tidak diberi tombol antrean.
+
+**Antrean apply berikutnya** tampil sebagai banner di atas daftar laporan. Isinya disimpan di `~\.jagalamar\apply-queue.json` dan diproses lebih dulu pada run **Langsung apply** berikutnya, sebelum rekomendasi yang belum sempat dikirim dan pencarian baru. Menekan tombol antrean tidak membuka browser dan tidak mengirim lamaran sekarang. Saat run berjalan, mesin membaca ulang halaman lowongan dan memeriksa batas gaji, area, riwayat lamaran, blokir perusahaan, serta status lowongan. Persetujuan Anda hanya menggantikan penilaian AI. Item yang terkirim keluar dari antrean; item yang kedaluwarsa setelah 7 hari atau gagal saat dicek ulang dicatat alasannya di **Hasil terbaru**.
 
 Tombol **Buka Excel** dan **Buka Word** membuka laporan di aplikasi desktop default. Tombol **Lihat teks Markdown** menampilkan versi ringkas teks. Rincian lengkap tetap tersedia di `laporan-lengkap-YYYY-MM-DD.md`, Excel, dan Word. Workbook Excel memiliki sheet **Ringkasan**, **Daftar Lamaran**, **Detail Lengkap**, **Hasil Evaluasi**, **Aktivitas Sesi**, dan **Panduan**.
 
@@ -192,6 +196,7 @@ JagaLamar khusus untuk JobStreet Indonesia dan saat ini hanya diuji di Windows. 
 - **Setup terputus:** periksa koneksi internet, lalu jalankan ulang `npm run setup`.
 - **Plugin belum tampil:** periksa entri JagaLamar di halaman Plugins, lalu muat ulang atau aktifkan. Bila tetap tidak muncul, pasang kembali dari alamat GitHub dan baca pesan yang ditampilkan DeepSeek Harness.
 - **Belum dikenali JobStreet:** buka Ringkasan lalu klik **Masuk ke JobStreet**, selesaikan login di jendela Chrome yang menunggu sampai selesai (paling lama sekitar 10 menit), lalu jalankan kembali. Dari percakapan, minta agen menjalankan `jagalamar_run` mode `login`.
+- **Sambungan Ruang Kendali terputus saat proses berjalan:** mesin di komputer mungkin masih bekerja. Periksa status di Ringkasan dan log di `~\.jagalamar\runs`; jangan tekan tombol proses lagi sampai status menunjukkan tidak ada proses aktif. Versi 1.4.0 mengirim denyut berkala agar respons panjang tidak diputus batas tunggu gateway Desktop.
 - **Masih berstatus Dijeda:** itu keadaan awal. Tinjau profil, surat, kriteria, dan batas, lalu aktifkan.
 
 ## Dukungan

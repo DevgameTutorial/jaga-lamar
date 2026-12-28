@@ -15,8 +15,8 @@ import shutil
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
-from datetime import datetime
+from contextlib import ExitStack, redirect_stdout
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -127,6 +127,7 @@ def _write_fixtures() -> None:
 _write_fixtures()
 
 import bot  # noqa: E402
+import apply_queue  # noqa: E402
 import engine_control  # noqa: E402
 import job_detail  # noqa: E402
 import job_eval  # noqa: E402
@@ -1125,6 +1126,49 @@ class ReportAndVerifyTests(unittest.TestCase):
         self.assertIn("https://id.jobstreet.com/id/job/J4", summary["markdown"])
         self.assertNotIn("kutipan panjang", summary["markdown"])
 
+    def test_summary_merges_same_day_runs_and_keeps_review_items(self):
+        today = "2026-12-28"
+        earlier = {
+            "run_id": "run-pagi", "mode": "apply", "started_at": f"{today} 09:00:00",
+            "criteria": {"min_score": 3},
+            "counts": {"unique_cards": 120, "detail_scanned": 2, "failed": 0, "pending": 0},
+            "evaluations": [
+                {"job_id": "J1", "title": "IT Officer", "company": "PT A", "location": "Jakarta",
+                 "salary": "", "decision": "review", "score": 4, "status": "skipped",
+                 "why": "ai:review,skor:4", "evaluator": "ai", "reasons": ["Sesuai kriteria."]},
+                {"job_id": "J2", "title": "Web Developer", "company": "PT B", "location": "Jakarta",
+                 "salary": "Rp 8 juta", "decision": "review", "score": 3, "status": "skipped",
+                 "why": "ai:review,skor:3", "evaluator": "ai", "reasons": ["Perlu dicoba."]},
+            ],
+        }
+        later = {
+            "run_id": "run-sore", "mode": "apply", "started_at": f"{today} 19:00:00",
+            "criteria": {"min_score": 3},
+            "counts": {"unique_cards": 0, "detail_scanned": 1, "failed": 0, "pending": 0},
+            "evaluations": [
+                {"job_id": "J1", "title": "IT Officer", "company": "PT A", "location": "Jakarta",
+                 "salary": "", "decision": "recommended", "score": 4, "status": "sent",
+                 "why": "ai:recommended,skor:4", "evaluator": "ai",
+                 "reasons": ["Disetujui dari antrean."], "queue_origin": "queue"},
+            ],
+        }
+        items = [{"job_id": "J1", "title": "IT Officer", "company": "PT A", "salary": "", "score": 4,
+                  "why": "ai:recommended,skor:4", "url": "https://id.jobstreet.com/id/job/J1"}]
+        summary = report.build_report_summary(today, items, [earlier, later])
+        self.assertEqual(summary["counts"]["sent"], 1)
+        self.assertEqual(summary["counts"]["review"], 1)
+        self.assertEqual(summary["counts"]["recommended"], 1)
+        self.assertEqual(summary["counts"]["unique_cards"], 120)
+        review = summary["sections"][1]["items"]
+        self.assertEqual([item["job_id"] for item in review], ["J2"])
+        self.assertEqual(review[0]["run_id"], "run-pagi")
+        self.assertEqual(review[0]["why"], "ai:review,skor:3")
+        recommended = summary["sections"][0]["items"]
+        self.assertEqual([item["job_id"] for item in recommended], ["J1"])
+        self.assertEqual(recommended[0]["status"], "sent")
+        self.assertEqual(recommended[0]["run_id"], "run-sore")
+        self.assertEqual(recommended[0]["evaluator"], "ai")
+
     def test_verify_loads_today_sent_and_compares_titles(self):
         today = datetime.now().strftime("%Y-%m-%d")
         rows = [
@@ -1681,6 +1725,293 @@ class AiGuardTests(unittest.TestCase):
         result = self._fit(raw={"score": 2})
         self.assertEqual(result["decision"], "rejected")
         self.assertTrue(any("di bawah nilai kecocokan minimum" in reason for reason in result["reasons"]))
+
+
+class ApplyQueueTests(unittest.TestCase):
+    def setUp(self):
+        for name in ("applied-log.csv", "state.json", "apply-queue.json", "apply-queue.lock"):
+            (DATA_DIR / name).unlink(missing_ok=True)
+        for name in ("reports", "details", "runs"):
+            shutil.rmtree(DATA_DIR / name, ignore_errors=True)
+        os.environ["JAGALAMAR_DATA_DIR"] = str(DATA_DIR)
+        os.environ["JAGALAMAR_STATE_FILE"] = str(DATA_DIR / "state.json")
+        _write_json(DATA_DIR / "state.json", {"paused": False, "reason": "aktif untuk uji antrean"})
+
+    def tearDown(self):
+        for name in ("apply-queue.json", "apply-queue.lock"):
+            (DATA_DIR / name).unlink(missing_ok=True)
+
+    def _iso(self, offset_minutes=0):
+        moment = datetime.now(timezone.utc) + timedelta(minutes=offset_minutes)
+        return moment.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+    def _item(self, job_id="J901", **overrides):
+        item = {
+            "job_id": job_id,
+            "run_id": "run-uji",
+            "mode": "apply",
+            "title": "Developer Antrean",
+            "company": "PT Antrean",
+            "location": "Kota Uji",
+            "salary": "Rp 8 juta",
+            "url": f"https://id.jobstreet.com/id/job/{job_id}",
+            "score": 3,
+            "decision": "review",
+            "why": "ai:review,skor:3",
+            "evaluator": "ai",
+            "reason": "Perlu dicoba pada apply berikutnya.",
+            "source": "manual",
+            "human_approved": True,
+            "location_override": False,
+            "location_confirmed_at": None,
+            "added_at": self._iso(),
+            "expires_at": self._iso(60 * 24 * 7),
+        }
+        item.update(overrides)
+        return item
+
+    def _write_queue(self, items, history=None):
+        _write_json(DATA_DIR / "apply-queue.json", {
+            "version": 1,
+            "updated_at": self._iso(),
+            "items": items,
+            "history": history or [],
+        })
+
+    def _read_queue(self):
+        return json.loads((DATA_DIR / "apply-queue.json").read_text(encoding="utf-8"))
+
+    def _page_with(self, page, job_id, **overrides):
+        meta = {
+            "title": "Developer Antrean",
+            "company": "PT Antrean",
+            "location": "Kota Uji",
+            "salary": "Rp 8 juta",
+            "classification": "Teknologi",
+            "work_type": "Penuh waktu",
+            "description": "Lowongan uji untuk antrean apply berikutnya.",
+        }
+        meta.update(overrides)
+        page.job_meta[job_id] = meta
+
+    def _run_with(self, args, page, fetch_detail=None, apply_job=None):
+        playwright = FakePlaywright(page)
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(bot, "sync_playwright", return_value=playwright))
+            stack.enter_context(patch.object(bot, "nap", lambda *_: None))
+            stack.enter_context(redirect_stdout(io.StringIO()))
+            if fetch_detail is not None:
+                stack.enter_context(patch.object(job_detail, "fetch_detail", fetch_detail))
+            if apply_job is not None:
+                stack.enter_context(patch.object(bot, "apply_job", apply_job))
+            return bot.main(args)
+
+    def test_queue_module_sorts_prunes_and_preserves_concurrent_items(self):
+        self._write_queue([
+            self._item("J2", score=3, added_at=self._iso(1)),
+            self._item("J1", score=4, added_at=self._iso(1)),
+            self._item("JEXP", score=9, expires_at=self._iso(-1)),
+            self._item("J3", score=4, added_at=self._iso(0)),
+        ])
+        queued = apply_queue.prepare_queue()
+        self.assertEqual([item["job_id"] for item in queued], ["J3", "J1", "J2"])
+        data = self._read_queue()
+        self.assertNotIn("JEXP", [item["job_id"] for item in data["items"]])
+        self.assertEqual(data["history"][-1]["job_id"], "JEXP")
+        self.assertEqual(data["history"][-1]["outcome"], "expired")
+        # A user adds another item while a run is in flight. Recording J1's
+        # outcome must not erase the newly added J4.
+        data["items"].append(self._item("J4", score=2))
+        _write_json(DATA_DIR / "apply-queue.json", data)
+        removed = apply_queue.record_outcome(queued[1], "sent", "", consumed_by_run_id="run-baru")
+        self.assertTrue(removed)
+        after = self._read_queue()
+        self.assertIn("J4", [item["job_id"] for item in after["items"]])
+        self.assertNotIn("J1", [item["job_id"] for item in after["items"]])
+        self.assertEqual(after["history"][-1]["outcome"], "sent")
+        self.assertEqual(after["history"][-1]["consumed_by_run_id"], "run-baru")
+
+    def test_carryover_ignores_preview_and_keeps_newest_evaluation(self):
+        base = datetime.now()
+        older = (base - timedelta(hours=3)).strftime("%Y-%m-%d %H:%M:%S")
+        middle = (base - timedelta(hours=2)).strftime("%Y-%m-%d %H:%M:%S")
+        newer = (base - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+        _write_json(DATA_DIR / "runs" / "run-lama-preview.json", {
+            "kind": "jagalamar_run", "run_id": "run-lama-preview", "mode": "preview",
+            "started_at": older,
+            "evaluations": [{"job_id": "JP", "decision": "recommended", "status": "pending", "score": 5}],
+        })
+        _write_json(DATA_DIR / "runs" / "run-lama-apply.json", {
+            "kind": "jagalamar_run", "run_id": "run-lama-apply", "mode": "apply",
+            "started_at": middle,
+            "evaluations": [
+                {"job_id": "J1", "decision": "recommended", "status": "pending", "score": 4, "title": "Satu", "reasons": ["cocok"]},
+                {"job_id": "J2", "decision": "recommended", "status": "pending", "score": 3, "title": "Dua", "reasons": ["cocok"]},
+            ],
+        })
+        _write_json(DATA_DIR / "runs" / "run-baru-apply.json", {
+            "kind": "jagalamar_run", "run_id": "run-baru-apply", "mode": "apply",
+            "started_at": newer,
+            "evaluations": [
+                {"job_id": "J1", "decision": "rejected", "status": "skipped", "score": 2, "title": "Satu"},
+                {"job_id": "J3", "decision": "recommended", "status": "sent", "score": 5, "title": "Tiga"},
+            ],
+        })
+        carry = apply_queue.carryover_items("run-sekarang")
+        self.assertEqual([item["job_id"] for item in carry], ["J2"])
+
+    def test_queued_item_is_sent_before_new_search_and_consumes_budget(self):
+        self._write_queue([self._item("J901", score=3)])
+        page = FakePage(_fake_cards())
+        self._page_with(page, "J901")
+        rc = self._run_with(["--limit", "1"], page)
+        self.assertEqual(rc, 0)
+        self.assertTrue(page.submitted)
+        self.assertEqual(len(page.filled_letters), 1)
+        self.assertFalse(any("/job/J101" in url and "/apply" in url for url in page.visited))
+        rows = bot.load_log()
+        self.assertEqual([row["job_id"] for row in rows], ["J901"])
+        self.assertEqual(rows[0]["status"], "sent")
+        queue = self._read_queue()
+        self.assertEqual(queue["items"], [])
+        self.assertEqual(queue["history"][-1]["job_id"], "J901")
+        self.assertEqual(queue["history"][-1]["outcome"], "sent")
+        records = [json.loads(p.read_text(encoding="utf-8")) for p in (DATA_DIR / "runs").glob("*.json")]
+        record = records[0]
+        self.assertEqual(record["counts"]["sent"], 1)
+        evaluation = record["evaluations"][0]
+        self.assertEqual(evaluation["job_id"], "J901")
+        self.assertEqual(evaluation["status"], "sent")
+        self.assertEqual(evaluation["queue_origin"], "queue")
+        self.assertTrue(evaluation["human_approved"])
+        summary = json.loads((DATA_DIR / "reports" / f"summary-{datetime.now():%Y-%m-%d}.json").read_text(encoding="utf-8"))
+        item = summary["sections"][0]["items"][0]
+        self.assertEqual(item["job_id"], "J901")
+        self.assertEqual(item["run_id"], record["run_id"])
+        self.assertEqual(item["mode"], "apply")
+        self.assertIn("why", item)
+        self.assertEqual(item["evaluator"], "ai")
+        self.assertIn("missing", item)
+
+    def test_dry_run_does_not_consume_queued_item(self):
+        self._write_queue([self._item("J901", score=3)])
+        page = FakePage(_fake_cards())
+        self._page_with(page, "J901")
+        rc = self._run_with(["--dry-run", "--limit", "1"], page)
+        self.assertEqual(rc, 0)
+        self.assertFalse(page.submitted)
+        self.assertFalse(any("/job/J901" in url for url in page.visited))
+        queue = self._read_queue()
+        self.assertEqual([item["job_id"] for item in queue["items"]], ["J901"])
+        self.assertEqual(queue["history"], [])
+
+    def test_fresh_salary_guard_drops_queue_item_without_submitting(self):
+        self._write_queue([self._item("J902", score=5)])
+        page = FakePage([])
+        self._page_with(page, "J902", salary="Rp 500.000")
+        rc = self._run_with(["--limit", "1"], page)
+        self.assertEqual(rc, 0)
+        self.assertFalse(page.submitted)
+        queue = self._read_queue()
+        self.assertEqual(queue["items"], [])
+        self.assertEqual(queue["history"][-1]["outcome"], "dropped")
+        self.assertIn("batas minimum", queue["history"][-1]["note"])
+        rows = bot.load_log()
+        self.assertEqual(rows[0]["status"], "skipped")
+        self.assertEqual(rows[0]["job_id"], "J902")
+        record = json.loads(next((DATA_DIR / "runs").glob("*.json")).read_text(encoding="utf-8"))
+        self.assertEqual(record["evaluations"][0]["decision"], "rejected")
+        self.assertEqual(record["evaluations"][0]["status"], "skipped")
+
+    def test_location_parent_guard_needs_explicit_override(self):
+        page = FakePage([])
+        self._page_with(page, "J903", location="Bogor, Jawa Barat", title="Developer Lokasi", company="PT Lokasi")
+        with patch.dict(bot.CONFIG, {"areas": ["Cileungsi"]}):
+            self._write_queue([self._item("J903", score=4, title="Developer Lokasi", company="PT Lokasi", location="Bogor, Jawa Barat")])
+            rc = self._run_with(["--limit", "1"], page)
+            self.assertEqual(rc, 0)
+            self.assertFalse(page.submitted)
+            history = self._read_queue()["history"][-1]
+            self.assertEqual(history["outcome"], "dropped")
+            self.assertIn("wilayah induk", history["note"])
+        with patch.dict(bot.CONFIG, {"areas": ["Cileungsi"]}):
+            page2 = FakePage([])
+            self._page_with(page2, "J904", location="Bogor, Jawa Barat", title="Developer Lokasi", company="PT Lokasi")
+            self._write_queue([self._item(
+                "J904", score=4, title="Developer Lokasi", company="PT Lokasi",
+                location="Bogor, Jawa Barat", location_override=True,
+                location_confirmed_at=self._iso(),
+            )])
+            rc = self._run_with(["--limit", "1"], page2)
+            self.assertEqual(rc, 0)
+            self.assertTrue(page2.submitted)
+            self.assertEqual(self._read_queue()["history"][-1]["outcome"], "sent")
+
+    def test_pending_recommendation_carries_over_and_is_sent(self):
+        now_text = (datetime.now() - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+        _write_json(DATA_DIR / "runs" / "run-lama-apply.json", {
+            "kind": "jagalamar_run", "run_id": "run-lama-apply", "mode": "apply",
+            "date": datetime.now().strftime("%Y-%m-%d"), "started_at": now_text,
+            "counts": {"sent": 0},
+            "evaluations": [{
+                "job_id": "J904", "title": "Developer Lanjutan", "company": "PT Lanjutan",
+                "location": "Kota Uji", "salary": "Rp 8 juta", "decision": "recommended",
+                "score": 4, "status": "pending", "why": "ai:recommended,skor:4",
+                "evaluator": "ai", "reasons": ["Cocok untuk dilanjutkan."],
+            }],
+        })
+        page = FakePage([])
+        self._page_with(page, "J904", title="Developer Lanjutan", company="PT Lanjutan")
+        rc = self._run_with(["--limit", "1"], page)
+        self.assertEqual(rc, 0)
+        self.assertTrue(page.submitted)
+        rows = bot.load_log()
+        self.assertEqual([row["job_id"] for row in rows], ["J904"])
+        self.assertEqual(rows[0]["status"], "sent")
+        records = []
+        for path in (DATA_DIR / "runs").glob("*.json"):
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if data.get("run_id") != "run-lama-apply":
+                records.append(data)
+        self.assertEqual(len(records), 1)
+        evaluation = records[0]["evaluations"][0]
+        self.assertEqual(evaluation["queue_origin"], "carryover")
+        self.assertEqual(evaluation["status"], "sent")
+        self.assertEqual(apply_queue.carryover_items("run-berikutnya"), [])
+
+    def test_failed_submission_marks_needs_check_and_removes_from_queue(self):
+        self._write_queue([self._item("J905", score=4)])
+        page = FakePage([])
+        self._page_with(page, "J905")
+
+        def fake_apply(_page, _cand, dry_run=False, trace=None):
+            self.assertFalse(dry_run)
+            return "failed", "-", "tidak ada konfirmasi pengiriman"
+
+        rc = self._run_with(["--limit", "1"], page, apply_job=fake_apply)
+        self.assertEqual(rc, 0)
+        queue = self._read_queue()
+        self.assertEqual(queue["items"], [])
+        self.assertEqual(queue["history"][-1]["outcome"], "needs_check")
+        self.assertIn("tidak ada konfirmasi", queue["history"][-1]["note"])
+        self.assertFalse(page.submitted)
+        rows = bot.load_log()
+        self.assertEqual(rows[0]["status"], "failed")
+
+    def test_missing_detail_after_queueing_is_dropped_not_retried(self):
+        self._write_queue([self._item("J906", score=4)])
+        page = FakePage([])
+
+        def fail_fetch(*_args, **_kwargs):
+            raise RuntimeError("jaringan putus")
+
+        rc = self._run_with(["--limit", "1"], page, fetch_detail=fail_fetch)
+        self.assertEqual(rc, 0)
+        self.assertFalse(page.submitted)
+        queue = self._read_queue()
+        self.assertEqual(queue["items"], [])
+        self.assertEqual(queue["history"][-1]["outcome"], "dropped")
+        self.assertIn("Halaman detail gagal dibaca", queue["history"][-1]["note"])
 
 
 if __name__ == "__main__":

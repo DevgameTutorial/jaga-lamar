@@ -11,7 +11,8 @@
  */
 
 import {
-  JagaLamarError, PLUGIN_VERSION, control, getStatus, reports, runAutomation, settings, setup,
+  JagaLamarError, PLUGIN_VERSION, addQueue, control, getQueue, getStatus, removeQueue, reports,
+  runAutomation, settings, setup,
 } from './core.js'
 import { applySchedule, ensureSchedulePrompt, getSchedule, planSchedule } from './schedule.js'
 
@@ -20,6 +21,7 @@ export const UI_CLIENT_VALUE = 'ruang-kendali-v1'
 export const UI_API_PREFIX = '/jagalamar/api'
 
 const BODY_LIMIT = 128 * 1024
+const DEFAULT_RUN_HEARTBEAT_MS = 15_000
 const EDITABLE_FIELDS = ['keywords', 'areas', 'areaSearchCenters', 'expectedSalary', 'maxPerDay', 'minPerDay', 'minScore', 'minListedSalary']
 const STATUS_BY_CODE = {
   CONFIRMATION_REQUIRED: 403,
@@ -58,6 +60,10 @@ const STATUS_BY_CODE = {
   FILE_OPEN_UNAVAILABLE: 503,
   FILE_OPEN_FAILED: 500,
   ENGINE_NOT_FOUND: 503,
+  QUEUE_INVALID: 409,
+  QUEUE_RUN_NOT_FOUND: 404,
+  QUEUE_LOCKED: 409,
+  QUEUE_INPUT_INVALID: 400,
 }
 
 function send(res, status, payload, extraHeaders = {}) {
@@ -68,6 +74,82 @@ function send(res, status, payload, extraHeaders = {}) {
   res.setHeader('x-content-type-options', 'nosniff')
   for (const [key, value] of Object.entries(extraHeaders)) res.setHeader(key, value)
   res.end(body)
+}
+
+/**
+ * Respons JSON untuk operasi panjang. Header dikirim lebih dulu agar gateway
+ * Desktop tidak menunggu sampai seluruh proses selesai (batas tunggu header
+ * Node fetch 5 menit), lalu spasi JSON dikirim berkala agar koneksi tidak
+ * dianggap diam oleh batas tunggu isi respons. Spasi di depan JSON sah.
+ */
+function beginStreamingJson(res, heartbeatMs = DEFAULT_RUN_HEARTBEAT_MS) {
+  let finished = false
+  let timer = null
+  const stop = () => {
+    if (timer) clearInterval(timer)
+    timer = null
+    res.off('close', onClose)
+  }
+  const onClose = () => {
+    finished = true
+    stop()
+  }
+  res.once('close', onClose)
+  res.writeHead(200, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  })
+  res.flushHeaders?.()
+  res.write('\n')
+  res.flush?.()
+  const intervalMs = Number.isFinite(heartbeatMs) && heartbeatMs >= 10 ? heartbeatMs : DEFAULT_RUN_HEARTBEAT_MS
+  timer = setInterval(() => {
+    if (finished || res.writableEnded || res.destroyed) { stop(); return }
+    try {
+      res.write('\n')
+      // Saat DSH memakai kompresi gzip, flush memaksa byte keluar ke soket.
+      res.flush?.()
+    } catch { stop() }
+  }, intervalMs)
+  timer.unref?.()
+  return {
+    end(payload) {
+      if (finished) return
+      finished = true
+      stop()
+      if (res.destroyed || res.writableEnded) return
+      try {
+        res.write(JSON.stringify(payload))
+        res.end()
+      } catch {
+        try { res.destroy() } catch {}
+      }
+    },
+  }
+}
+
+async function runWithHeartbeat(res, heartbeatMs, onAccepted, start, wrap) {
+  let stream = null
+  const accept = info => {
+    if (!stream) stream = beginStreamingJson(res, heartbeatMs)
+    onAccepted?.(info)
+  }
+  try {
+    const result = await start(accept)
+    const payload = wrap(result)
+    if (stream) {
+      stream.end(payload)
+      return undefined
+    }
+    return payload
+  } catch (error) {
+    if (stream) {
+      stream.end(errorPayload(error).body)
+      return undefined
+    }
+    throw error
+  }
 }
 
 async function readJson(req) {
@@ -157,7 +239,7 @@ function errorPayload(error) {
  * @param {ReturnType<import('./core.js').normalizeConfig>} options
  * @param {{origin: string, readSchedule?: () => Promise<object|null>}} context
  */
-export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider }) {
+export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider, runHeartbeatMs = DEFAULT_RUN_HEARTBEAT_MS }) {
   const route = (path, methods, handler) => ({
     kind: 'exact',
     path: `${UI_API_PREFIX}${path}`,
@@ -178,8 +260,8 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
         }
         const url = new URL(req.url ?? '/', 'http://jagalamar.invalid')
         const body = methods.includes('POST') ? await readJson(req) : {}
-        const result = await handler({ url, body })
-        send(res, 200, result)
+        const result = await handler({ url, body, res })
+        if (result !== undefined) send(res, 200, result)
       } catch (error) {
         const mapped = errorPayload(error)
         send(res, mapped.status, mapped.body)
@@ -225,12 +307,17 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
         reason: typeof body.reason === 'string' ? body.reason.slice(0, 240) : undefined,
       })
     }),
-    route('/login', ['POST'], async ({ body }) => {
+    route('/login', ['POST'], async ({ body, res }) => {
       if (body.confirm !== true) {
         throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Membuka jendela login JobStreet memerlukan konfirmasi eksplisit dari pemilik.')
       }
-      const result = await runAutomation(options, { mode: 'login', confirm: true })
-      return { ok: true, login: result }
+      return runWithHeartbeat(
+        res,
+        runHeartbeatMs,
+        undefined,
+        onAccepted => runAutomation(options, { mode: 'login', confirm: true }, undefined, { onAccepted }),
+        result => ({ ok: true, login: result }),
+      )
     }),
     route('/mode', ['POST'], async ({ body }) => {
       if (!['preview', 'dry_run', 'apply'].includes(body.mode)) {
@@ -248,7 +335,7 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
       const prompt = await ensureSchedulePrompt(scheduleProvider ?? options?.scheduleProvider)
       return { ...result, schedulePromptUpdated: prompt?.updated === true }
     }),
-    route('/run', ['POST'], async ({ body }) => {
+    route('/run', ['POST'], async ({ body, res }) => {
       const mode = body.mode
       if (!['preview', 'dry_run', 'apply'].includes(mode)) {
         throw new JagaLamarError('INVALID_RUN_MODE', 'Gunakan mode "preview", "dry_run", atau "apply" untuk menjalankan program.')
@@ -259,8 +346,13 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
       const args = { mode, confirm: true }
       if (mode === 'preview') args.limit = 10
       if (mode === 'dry_run') args.limit = 3
-      const run = await runAutomation(options, args)
-      return { ok: true, run }
+      return runWithHeartbeat(
+        res,
+        runHeartbeatMs,
+        undefined,
+        onAccepted => runAutomation(options, args, undefined, { onAccepted }),
+        run => ({ ok: true, run }),
+      )
     }),
     route('/setup', ['GET'], async () => setup(options, { action: 'get' })),
     route('/setup/plan', ['POST'], async ({ body }) => setup(options, {
@@ -308,6 +400,18 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
       action: 'open',
       name: typeof body.name === 'string' ? body.name : '',
     })),
+    route('/queue', ['GET'], async ({ url }) => {
+      const runId = url.searchParams.get('runId')
+      return getQueue(options, runId === null || runId === '' ? {} : { runId })
+    }),
+    route('/queue/add', ['POST'], async ({ body }) => addQueue(options, {
+      runId: body.runId,
+      jobIds: body.jobIds,
+      confirmLocation: body.confirmLocation === true,
+    })),
+    route('/queue/remove', ['POST'], async ({ body }) => removeQueue(options, {
+      jobIds: body.jobIds,
+    })),
   ]
 }
 
@@ -316,7 +420,12 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider 
  */
 export function registerUiRoutes(ctx, options, context) {
   const origin = ctx.webServer.getOrigin()
-  const routes = buildUiRoutes(options, { origin, readSchedule: context?.readSchedule, scheduleProvider: context?.scheduleProvider })
+  const routes = buildUiRoutes(options, {
+    origin,
+    readSchedule: context?.readSchedule,
+    scheduleProvider: context?.scheduleProvider,
+    runHeartbeatMs: context?.runHeartbeatMs,
+  })
   const disposers = routes.map(route => ctx.webServer.register(route))
   return () => {
     for (const dispose of disposers) {
