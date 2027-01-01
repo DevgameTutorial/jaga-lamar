@@ -1,6 +1,6 @@
-# JagaLamar is a Host-only DSH bundle. Its engine directory is discovered
-# automatically when this checkout sits beside jobstreet-auto; installation-
-# specific overrides belong in the user's profile patch, not in this file.
+# JagaLamar is a DSH bundle with a Host plugin and a web client. The bundled
+# engine lives in runtime/engine; user data is stored in the user's JagaLamar
+# data directory and is not part of this package.
 - insert:
     - id: jagalamar
       name: dsh-jagalamar

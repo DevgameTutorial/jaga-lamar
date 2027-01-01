@@ -1285,7 +1285,7 @@ def main(argv=None):
                             item.get("reason") or "Disetujui untuk antrean apply berikutnya."
                         ),
                         "queue_origin": origin,
-                        "human_approved": True,
+                        "human_approved": origin == "queue",
                         "original_decision": item.get("decision") or (
                             "recommended" if origin == "carryover" else "review"
                         ),
@@ -1382,8 +1382,12 @@ def main(argv=None):
                     try:
                         queued = apply_queue.prepare_queue()
                     except apply_queue.QueueError as exc:
-                        log(f"antrean dilewati: {exc}")
-                        queued = []
+                        # Antrean yang tidak dapat dibaca tidak boleh membuat mesin
+                        # melompat ke pencarian baru: item yang disetujui pengguna
+                        # bisa terlewat tanpa diketahui. Gagalkan run sebelum
+                        # kandidat baru diproses.
+                        log(f"antrean tidak dapat disiapkan; pencarian dan pengiriman baru dibatalkan: {exc}")
+                        raise RuntimeError(f"Antrean apply tidak dapat disiapkan: {exc}") from exc
                     if queued:
                         log(f"antrean apply berikutnya: {len(queued)} lowongan")
                     queued_ids = {str(item.get("job_id", "") or "") for item in queued}
@@ -1398,8 +1402,11 @@ def main(argv=None):
                         try:
                             if not apply_queue.is_active(jid):
                                 continue
-                        except apply_queue.QueueError as exc:
-                            log(f"antrean tidak dapat diperiksa: {exc}")
+                        except (apply_queue.QueueError, OSError) as exc:
+                            # Jangan menebak item sudah dihapus pengguna saat berkas
+                            # antrean justru tidak dapat dibaca. Hentikan run.
+                            log(f"keadaan antrean tidak dapat dipastikan; run dihentikan: {exc}")
+                            raise RuntimeError(f"Keadaan antrean tidak dapat dipastikan: {exc}") from exc
                         claimed_job_ids.add(jid)
                         log(f"antrean: [{item.get('score', '-')}/10] {item.get('title', '')[:45]} | {item.get('company', '')[:30]}")
                         process_approved(item, "queue", queue_item=item)

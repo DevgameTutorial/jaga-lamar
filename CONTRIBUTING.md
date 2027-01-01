@@ -10,7 +10,7 @@ JagaLamar adalah plugin pelamaran kerja yang berjalan lokal. Jaga perubahan teta
 
 ## Penyiapan lokal
 
-Plugin tidak memiliki dependensi runtime npm. Gunakan Node.js 24 atau lebih baru dan Python 3.13 atau lebih baru. Di Windows, `python` harus menunjuk penerjemah yang menjalankan penghubung aplikasi.
+Plugin tidak memiliki dependensi runtime npm. Gunakan Node.js 20 atau lebih baru dan Python 3.11 atau lebih baru; CI menjalankan Node 24 dan Python 3.13. Di Windows, pastikan `git`, `npm`, dan `python` dapat dipanggil dari PowerShell.
 
 ```powershell
 npm run check
@@ -29,7 +29,7 @@ Untuk memuat plugin di profil DSH lokal, ikuti langkah pemasangan di [README.md]
 - Profil dan surat adalah data pengguna. Jangan menanam identitas atau templat pribadi di `runtime/engine/defaults/`. AI hanya menyusun draf yang divalidasi; jangan menambah panggilan model pada jalur pengiriman.
 - Tambahkan tes untuk setiap perubahan perilaku. Untuk tinjauan pengaturan yang basi, pertahankan pemeriksaan revisi dan pastikan nilai yang diubah pihak lain tidak tertimpa.
 - Jalankan `npm test`, tes Python `python -B -m unittest discover -s test -p "engine*.py" -v`, dan `npm run check`. Uji browser nyata hanya dengan izin pemilik dan jangan mengklaim pengujian yang tidak dilakukan.
-- Perbarui [CHANGELOG.md](CHANGELOG.md), [README.md](README.md), dan [docs/ROADMAP.md](docs/ROADMAP.md) bila perilaku atau cakupan berubah. Tulis hanya yang sudah diperiksa.
+- Perbarui [CHANGELOG.md](CHANGELOG.md), [README.md](README.md), [docs/ROADMAP.md](docs/ROADMAP.md), dan catatan rilis di `releases/` bila perilaku atau cakupan berubah. Tulis hanya yang sudah diperiksa.
 
 ## Pull request
 

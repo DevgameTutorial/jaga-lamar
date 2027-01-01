@@ -8,15 +8,17 @@ Data disimpan di komputer Anda. Saat mencari, profil karier dan teks lowongan di
 
 ## Pasang
 
-Pemasangan terdiri dari dua bagian. Plugin dipasang langsung dari GitHub melalui DeepSeek Harness. Komponen pendukung di komputer disiapkan sekali lewat PowerShell.
+Proses pemasangan menambahkan plugin DeepSeek Harness dari GitHub, lalu menyiapkan komponen pendukung di komputer lewat PowerShell.
 
 **1. Tambahkan plugin di DeepSeek Harness**
 
-Buka halaman **Plugins**, lalu masukkan alamat repositori ini:
+Buka **Plugins** di sidebar DeepSeek Harness, klik **Add plugin**, lalu masukkan alamat repositori ini:
 
 ```text
 https://github.com/DevgameTutorial/jaga-lamar.git
 ```
+
+Klik **Install**. Setelah selesai, pilih **Enable now** agar plugin aktif. Bila dialog ditutup sebelum mengaktifkan, nyalakan sakelar JagaLamar di halaman **Plugins**.
 
 Anda juga dapat meminta agen di percakapan:
 
@@ -32,11 +34,11 @@ cd jaga-lamar
 npm run setup
 ```
 
-`npm run setup` hanya perlu dijalankan sekali. Perintah ini menyiapkan lingkungan Python khusus, pustaka pembuat laporan, dan browser cadangan di folder `~\.jagalamar`. Prosesnya membutuhkan koneksi internet dan tidak mengirim lamaran atau meminta akun JobStreet.
+Jalankan sekali saat pemasangan, dan jalankan ulang setelah pembaruan bila daftar dependensi berubah. Perintah ini membuat lingkungan Python khusus serta memasang pustaka laporan di `~\.jagalamar`, lalu mengunduh Chromium untuk Playwright. Tidak perlu `npm install`. Prosesnya membutuhkan koneksi internet dan tidak mengirim lamaran atau meminta akun JobStreet. Chromium disimpan di cache Playwright pengguna, di luar folder paket.
 
-**3. Buka JagaLamar dan periksa keadaan**
+**3. Muat ulang DeepSeek Harness, lalu buka JagaLamar**
 
-Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.4.0 dan status **Dijeda**.
+Tutup lalu buka kembali DeepSeek Harness agar kode Host dan tampilan terbaru dimuat. Klik **JagaLamar** di sidebar DeepSeek Harness. Bila belum terlihat, minta agen: “Periksa status JagaLamar.” Pemasangan yang siap akan menunjukkan versi 1.4.0 dan status **Dijeda**.
 
 **4. Masuk ke JobStreet sekali**
 
@@ -48,12 +50,24 @@ DeepSeek Harness mengambil kode plugin langsung dari alamat GitHub pada langkah 
 
 Jadi, plugin dipasang dari halaman Plugins. Terminal hanya dipakai untuk menyiapkan komponen pendukungnya.
 
+Untuk memperbarui plugin, buka halaman **Plugins**. Bila halaman itu tidak menawarkan pembaruan untuk plugin dari GitHub, copot lalu pasang ulang dari alamat yang sama, kemudian pilih **Enable now**. Setelah memasang atau memperbarui plugin, tutup lalu buka kembali DeepSeek Harness. Data pengguna di `~\.jagalamar` tetap terpisah dari paket plugin.
+
+### Alternatif: pasang dari salinan lokal
+
+Salinan hasil `git clone` pada langkah 2 juga dapat dipasang langsung. Dari folder `jaga-lamar` di PowerShell, salin path absolutnya:
+
+```powershell
+(Get-Location).Path
+```
+
+Buka **Plugins**, klik **Add plugin**, tempel path tersebut, lalu klik **Install** dan pilih **Enable now**. Setelah itu, buka kembali DeepSeek Harness seperti pada langkah 3. Opsi ini tetap memerlukan `npm run setup` agar komponen Python dan browser tersedia.
+
 ## Yang perlu tersedia
 
 - Windows. Rilis ini diuji di Windows; macOS dan Linux belum diuji.
 - DeepSeek Harness desktop versi `0.4.0` atau yang kompatibel, dengan koneksi model aktif.
 - Git, Node.js 20 atau lebih baru, dan Python 3.11 atau lebih baru. Periksa dengan `git --version`, `node --version`, dan `python --version`.
-- Chrome. Bila tidak terpasang, browser cadangan diunduh otomatis saat setup.
+- Chrome untuk membuka JobStreet. `npm run setup` juga mengunduh Chromium sebagai browser cadangan.
 - Koneksi internet dan akun JobStreet Indonesia.
 
 Tidak perlu memasang `jobstreet-auto`, database, atau server. Bladebro dan DonSeTch juga bukan kebutuhan wajib; lihat bagian [alat tambahan](#alat-tambahan-opsional).
@@ -119,7 +133,7 @@ Pada menu **Kriteria Lowongan**, `minScore` sekarang berarti ambang skor AI 0–
 
 ![Tab Kriteria Lowongan berisi pilihan kata kunci pekerjaan, kota awal Bogor, dan lokasi yang diterima](docs/images/kriteria-lowongan.png)
 
-*Tab **Kriteria Lowongan** memakai bahasa sehari-hari. Panduan rinci dilipat agar formulir tetap lapang; klik barisnya untuk membuka. Contoh di atas memakai pengaturan milik pengembang.*
+*Tab **Kriteria Lowongan** memakai bahasa sehari-hari. Panduan rinci dilipat agar formulir tetap lapang; klik barisnya untuk membuka. Contoh di atas memakai data contoh.*
 
 Mode **Hanya mencari** membuka halaman detail kandidat yang dipilih AI dan menampilkan keputusan **Direkomendasikan**, **Perlu ditinjau**, atau **Tidak memenuhi syarat** beserta alasannya. Halaman yang gagal dibaca atau deskripsinya kosong masuk **Perlu ditinjau** dan tidak dikirim otomatis. Bila model AI tidak tersedia, mode non-login berhenti sebelum Chrome dibuka.
 
@@ -159,7 +173,13 @@ Tombol **Buka Excel** dan **Buka Word** membuka laporan di aplikasi desktop defa
 
 ### Mengatur jam otomatis
 
-Pada kartu jadwal di **Ringkasan**, pilih jam berjalan dalam WIB, tekan **Tinjau jam baru**, lalu simpan. Bila jadwal belum ada, JagaLamar membuat jadwal harian baru. Mengubah jam tidak mengaktifkan pelamaran dan tidak mengirim lamaran.
+JagaLamar memakai jadwal harian DeepSeek Harness (DSH). Saat Anda mengaktifkan plugin atau mengunci mode penjalanan dan jadwal JagaLamar belum ada, plugin membuat jadwal harian pukul **05:00 WIB**. Jam dapat diubah di kartu **Jadwal otomatis DSH** pada tab **Ringkasan**: pilih jam, tekan **Tinjau jam baru**, lalu simpan.
+
+Jadwal hanya berjalan selama DeepSeek Harness terbuka. Saat waktunya tiba, agen memeriksa status plugin: bila plugin sedang dijeda, ada proses berjalan, mode penjalanan belum dikunci, sisa kuota efektif nol, atau status gagal dibaca, tidak ada lamaran yang dijalankan. Bila plugin aktif dan mode terkunci, agen menjalankan `jagalamar_run` satu kali dengan mode yang sama. Pada mode **Langsung apply**, mesin memproses **Antrean apply berikutnya** lebih dulu, lalu rekomendasi yang belum sempat dikirim, baru mencari lowongan baru. Bila antrean tidak dapat dibaca atau sedang dikunci proses lain, run berhenti tanpa mencari lowongan baru dan berkas antrean tidak dihapus.
+
+Kartu jadwal berada tepat di bawah pemilih mode dan menampilkan status **Aktif**, **Dijeda di DSH**, atau **Belum ada jadwal**, jam harian, dan waktu jalan berikutnya. Bila jadwal belum ada, kartu menampilkan peringatan dan tombol **Buat jadwal harian**. Bila jadwal dijeda di DSH, gunakan tombol **Aktifkan jadwal**; plugin tidak mengaktifkannya diam-diam. Bila plugin dijeda, jadwal tidak akan mengirim lamaran sampai plugin diaktifkan kembali. Mengubah jam atau status jadwal tidak mengaktifkan plugin dan tidak mengirim lamaran.
+
+Jadwal DSH tetap tersimpan setelah restart atau saat DeepSeek Harness dibuka kembali. Bila DeepSeek Harness tertutup pada jam jadwal, tugas terbaru yang terlewat dijalankan sekali saat aplikasi dibuka; tidak ada eksekusi selama aplikasi tertutup.
 
 ### Mengaktifkan dan menghentikan
 
@@ -194,7 +214,7 @@ JagaLamar khusus untuk JobStreet Indonesia dan saat ini hanya diuji di Windows. 
 
 - **Perintah tidak dikenali:** pasang Git atau Node.js 20+, lalu buka PowerShell baru. Untuk Python, pasang versi 3.11+.
 - **Setup terputus:** periksa koneksi internet, lalu jalankan ulang `npm run setup`.
-- **Plugin belum tampil:** periksa entri JagaLamar di halaman Plugins, lalu muat ulang atau aktifkan. Bila tetap tidak muncul, pasang kembali dari alamat GitHub dan baca pesan yang ditampilkan DeepSeek Harness.
+- **Plugin belum tampil:** pastikan JagaLamar sudah aktif di halaman Plugins, lalu tutup dan buka kembali DeepSeek Harness. Bila tetap tidak muncul, pasang kembali dari alamat GitHub dan baca pesan yang ditampilkan DeepSeek Harness.
 - **Belum dikenali JobStreet:** buka Ringkasan lalu klik **Masuk ke JobStreet**, selesaikan login di jendela Chrome yang menunggu sampai selesai (paling lama sekitar 10 menit), lalu jalankan kembali. Dari percakapan, minta agen menjalankan `jagalamar_run` mode `login`.
 - **Sambungan Ruang Kendali terputus saat proses berjalan:** mesin di komputer mungkin masih bekerja. Periksa status di Ringkasan dan log di `~\.jagalamar\runs`; jangan tekan tombol proses lagi sampai status menunjukkan tidak ada proses aktif. Versi 1.4.0 mengirim denyut berkala agar respons panjang tidak diputus batas tunggu gateway Desktop.
 - **Masih berstatus Dijeda:** itu keadaan awal. Tinjau profil, surat, kriteria, dan batas, lalu aktifkan.

@@ -14,6 +14,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import ExitStack, redirect_stdout
 from datetime import datetime, timedelta, timezone
@@ -1794,7 +1795,7 @@ class ApplyQueueTests(unittest.TestCase):
         meta.update(overrides)
         page.job_meta[job_id] = meta
 
-    def _run_with(self, args, page, fetch_detail=None, apply_job=None):
+    def _run_with(self, args, page, fetch_detail=None, apply_job=None, search=None):
         playwright = FakePlaywright(page)
         with ExitStack() as stack:
             stack.enter_context(patch.object(bot, "sync_playwright", return_value=playwright))
@@ -1804,6 +1805,8 @@ class ApplyQueueTests(unittest.TestCase):
                 stack.enter_context(patch.object(job_detail, "fetch_detail", fetch_detail))
             if apply_job is not None:
                 stack.enter_context(patch.object(bot, "apply_job", apply_job))
+            if search is not None:
+                stack.enter_context(patch.object(bot, "search", search))
             return bot.main(args)
 
     def test_queue_module_sorts_prunes_and_preserves_concurrent_items(self):
@@ -1892,6 +1895,81 @@ class ApplyQueueTests(unittest.TestCase):
         self.assertIn("why", item)
         self.assertEqual(item["evaluator"], "ai")
         self.assertIn("missing", item)
+
+    def test_queue_is_applied_before_new_job_search_starts(self):
+        self._write_queue([self._item("J901", score=3)])
+        page = FakePage(_fake_cards())
+        self._page_with(page, "J901")
+        applied = []
+        search_started_after = []
+        real_apply = bot.apply_job
+        real_search = bot.search
+
+        def spy_apply(target_page, cand, dry_run=False, trace=None):
+            applied.append(cand["job_id"])
+            return real_apply(target_page, cand, dry_run=dry_run, trace=trace)
+
+        def spy_search(*args, **kwargs):
+            search_started_after.append(list(applied))
+            return real_search(*args, **kwargs)
+
+        rc = self._run_with(["--limit", "2"], page, apply_job=spy_apply, search=spy_search)
+        self.assertEqual(rc, 0)
+        self.assertTrue(search_started_after, "pencarian lowongan baru harus dimulai setelah antrean selesai")
+        self.assertEqual(search_started_after[0], ["J901"], "item antrean harus dikirim sebelum pencarian baru")
+        self.assertEqual(applied, ["J901", "J101"])
+        rows = bot.load_log()
+        self.assertEqual([row["job_id"] for row in rows], ["J901", "J101"])
+        self.assertEqual([row["status"] for row in rows], ["sent", "sent"])
+        queue = self._read_queue()
+        self.assertEqual(queue["items"], [])
+        self.assertEqual(queue["history"][-1]["job_id"], "J901")
+        self.assertEqual(queue["history"][-1]["outcome"], "sent")
+
+    def test_unreadable_queue_aborts_before_any_new_job_search(self):
+        self._write_queue([self._item("J901", score=3)])
+        queue_file = DATA_DIR / "apply-queue.json"
+        queue_file.write_text("{rusak", encoding="utf-8")
+        page = FakePage(_fake_cards())
+        self._page_with(page, "J901")
+        search_calls = []
+
+        def spy_search(*_args, **_kwargs):
+            search_calls.append(True)
+            raise AssertionError("pencarian lowongan baru tidak boleh dimulai saat antrean rusak")
+
+        rc = self._run_with(["--limit", "2"], page, search=spy_search)
+        self.assertNotEqual(rc, 0)
+        self.assertFalse(page.submitted)
+        self.assertFalse(any("/apply" in url for url in page.visited))
+        self.assertEqual(search_calls, [])
+        self.assertEqual(queue_file.read_text(encoding="utf-8"), "{rusak")
+        self.assertEqual(bot.load_log(), [])
+        with self.assertRaises(apply_queue.QueueFormatError):
+            apply_queue.is_active("J901")
+
+    def test_locked_queue_aborts_before_any_new_job_search(self):
+        self._write_queue([self._item("J901", score=3)])
+        lock = DATA_DIR / "apply-queue.lock"
+        lock.write_text("999999 0.000\n", encoding="ascii")
+        before = (DATA_DIR / "apply-queue.json").read_text(encoding="utf-8")
+        page = FakePage(_fake_cards())
+        self._page_with(page, "J901")
+        search_calls = []
+
+        def spy_search(*_args, **_kwargs):
+            search_calls.append(True)
+            return []
+
+        started = time.monotonic()
+        rc = self._run_with(["--limit", "2"], page, search=spy_search)
+        self.assertGreaterEqual(time.monotonic() - started, 2.5)
+        self.assertNotEqual(rc, 0)
+        self.assertFalse(page.submitted)
+        self.assertFalse(any("/apply" in url for url in page.visited))
+        self.assertEqual(search_calls, [])
+        self.assertEqual((DATA_DIR / "apply-queue.json").read_text(encoding="utf-8"), before)
+        self.assertTrue(lock.exists(), "kunci milik proses lain tidak boleh dihapus")
 
     def test_dry_run_does_not_consume_queued_item(self):
         self._write_queue([self._item("J901", score=3)])

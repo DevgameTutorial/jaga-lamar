@@ -33,7 +33,7 @@
     gatePausedTitle: 'Pelamaran dijeda',
     gateActiveTitle: 'Pelamaran aktif',
     gatePausedDesc: 'Aktifkan dulu untuk menjalankan pencarian atau pengiriman. Mengaktifkan tidak langsung mengirim lamaran.',
-    gateActiveDesc: 'Anda dapat memilih langkah di bawah: mencari, meninjau, atau mengirim. Batas harian tetap berlaku.',
+    gateActiveDesc: 'Anda dapat memilih langkah di bawah: mencari, meninjau, atau mengirim. Batas harian tetap berlaku. Pelamaran terjadwal mengikuti jadwal DSH selama DeepSeek Harness terbuka dan plugin aktif.',
     reviewActivation: 'Aktifkan kembali…',
     pauseNow: 'Jeda sekarang',
     activating: 'Mengaktifkan…',
@@ -66,11 +66,28 @@
     legacyBusy: 'Otomasi lama masih aktif atau berjalan. Pelamaran otomatis tidak dapat diaktifkan sampai otomasi lama dimatikan sepenuhnya.',
     scheduleTitle: 'Jadwal otomatis DSH',
     scheduleName: 'Nama jadwal',
-    scheduleNext: 'Jadwal berikutnya: {time}',
-    scheduleNo: 'Tidak ada jadwal JagaLamar yang ditampilkan. Plugin tidak membuat jadwal secara diam-diam.',
+    scheduleNext: 'Jadwal berikutnya',
+    scheduleNo: 'Belum ada jadwal JagaLamar di DeepSeek Harness.',
     scheduleActive: 'Aktif',
-    schedulePaused: 'Dijeda',
+    schedulePaused: 'Dijeda di DSH',
     scheduleNone: 'Tidak ditemukan',
+    scheduleMissing: 'Belum ada jadwal',
+    scheduleUnavailablePill: 'Tidak tersedia',
+    scheduleWhenLabel: 'Waktu jalan',
+    scheduleEveryday: 'Setiap hari pukul {time} WIB',
+    scheduleRunNote: 'Berjalan selama DeepSeek Harness terbuka dan plugin tidak dijeda. Saat waktunya tiba, antrean apply berikutnya diproses lebih dulu sebelum pencarian lowongan baru.',
+    scheduleModeNote: 'Mode penjalanan belum dipilih. Jadwal akan berhenti dan melapor tanpa mengirim lamaran sampai mode dikunci.',
+    schedulePluginPausedNote: 'Plugin sedang dijeda. Jadwal tetap tersedia, tetapi tidak ada lamaran yang dikirim sampai Anda mengaktifkan kembali pelamaran.',
+    scheduleMissingTitle: 'Jadwal otomatis belum dibuat',
+    scheduleMissingDesc: 'Tanpa jadwal di DeepSeek Harness, pelamaran tidak berjalan sendiri meski plugin aktif dan mode sudah terkunci. Buat jadwal harian pukul {time} WIB di bawah. Jadwal yang sama juga dibuat otomatis saat Anda mengaktifkan plugin atau memilih mode penjalanan.',
+    schedulePausedTitle: 'Jadwal dijeda di DeepSeek Harness',
+    schedulePausedNote: 'Selama jadwal dijeda, pelamaran terjadwal tidak berjalan. Mengubah jam tidak mengaktifkannya kembali.',
+    scheduleResumeButton: 'Aktifkan jadwal',
+    scheduleResumeTitle: 'Aktifkan kembali jadwal harian?',
+    scheduleResumeDesc: 'Jadwal akan berjalan lagi pukul {time} WIB selama DeepSeek Harness terbuka. Pelamaran tetap mengikuti status plugin dan mode terkunci; pada mode Langsung apply, lamaran nyata dapat terkirim saat jadwal berjalan.',
+    scheduleResumeConfirm: 'Aktifkan jadwal',
+    scheduleResuming: 'Mengaktifkan jadwal…',
+    scheduleResumed: 'Jadwal harian DSH sudah diaktifkan kembali.',
     reportsTitle: 'Laporan terbaru',
     reportsDate: '{count} berkas untuk {date}',
     reportsNone: 'Belum ada berkas laporan.',
@@ -87,7 +104,7 @@
     runReviewTitle: 'Minta tinjauan',
     runReviewDesc: 'Isi formulir untuk maksimal 3 kandidat unggulan sampai halaman tinjauan. Tidak menekan kirim.',
     runApplyTitle: 'Langsung apply',
-    runApplyDesc: 'Kirim lamaran untuk kandidat yang direkomendasikan, maksimal {remaining} hari ini.',
+    runApplyDesc: 'Kirim lamaran untuk item antrean berikutnya lalu kandidat yang direkomendasikan, maksimal {remaining} hari ini.',
     runStartSearch: 'Mulai mencari',
     runStartReview: 'Siapkan tinjauan',
     runStartApply: 'Kirim lamaran',
@@ -96,8 +113,11 @@
     runActiveNote: 'Masih ada proses berjalan. Tunggu selesai atau tekan Jeda sekarang.',
     runReadyHint: 'Tekan tombol untuk membuka Chrome dan meminta konfirmasi.',
     modeLockedDone: 'Mode terkunci ke {mode}. Jadwal otomatis dan tombol aksi akan memakai mode ini.',
+    modeLockedWithSchedule: 'Mode terkunci ke {mode}. Jadwal harian DSH pukul {time} WIB dibuat otomatis dan akan memakai mode ini.',
+    modeLockedSchedulePaused: 'Mode terkunci ke {mode}. Jadwal harian DSH sedang dijeda; aktifkan di bagian Jadwal otomatis DSH.',
+    modeLockedScheduleError: 'Mode terkunci ke {mode}, tetapi jadwal otomatis DSH belum siap: {reason}',
     modeDialogApplyTitle: 'Kunci mode Langsung apply?',
-    modeDialogApplyDesc: 'Mode langsung aktif untuk jadwal otomatis berikutnya dan tombol aksi. Lamaran nyata dapat terkirim hingga sisa kuota {remaining} hari ini. Mode tetap terkunci sampai Anda menggantinya.',
+    modeDialogApplyDesc: 'Mode langsung aktif untuk jadwal otomatis berikutnya dan tombol aksi. Lamaran nyata dapat terkirim hingga sisa kuota {remaining} hari ini. Mode tetap terkunci sampai Anda menggantinya. Bila jadwal harian DSH belum ada, jadwal pukul 05:00 WIB dibuat otomatis.',
     modeConfirmApply: 'Kunci Langsung apply',
     modeFailed: 'Mode tidak dapat dikunci.',
     runProgressSearch: 'AI sedang mencari dan menilai lowongan…',
@@ -141,8 +161,11 @@
     stale: 'Gagal memuat ulang. Menampilkan data terakhir yang berhasil dibaca.',
     pauseDone: 'Pelamaran otomatis sudah dijeda.',
     resumeDone: 'Pelamaran otomatis sudah diaktifkan kembali. Tindakan ini tidak mengirim lamaran.',
+    resumeDoneWithSchedule: 'Pelamaran otomatis aktif kembali. Jadwal harian DSH pukul {time} WIB dibuat otomatis dan berjalan selama DeepSeek Harness terbuka.',
+    resumeDoneSchedulePaused: 'Pelamaran otomatis aktif kembali, tetapi jadwal harian DSH sedang dijeda. Aktifkan jadwal agar pelamaran terjadwal berjalan.',
+    resumeDoneScheduleError: 'Pelamaran otomatis aktif kembali, tetapi jadwal otomatis DSH belum siap: {reason}',
     resumeTitle: 'Aktifkan kembali pelamaran otomatis?',
-    resumeDesc: 'Setelah diaktifkan, sistem dapat kembali mencari lowongan dan mengirim lamaran sesuai kriteria serta batas harian. Tombol ini sendiri tidak mengirim lamaran. Jadwal otomatis Windows yang lama tetap dimatikan.',
+    resumeDesc: 'Setelah diaktifkan, sistem dapat kembali mencari lowongan dan mengirim lamaran sesuai kriteria serta batas harian. Tombol ini sendiri tidak mengirim lamaran. Bila jadwal harian DSH belum ada, jadwal pukul 05:00 WIB dibuat otomatis dan berjalan selama DeepSeek Harness terbuka. Jadwal otomatis Windows yang lama tetap dimatikan.',
     resumeLegacyBlock: 'Otomasi lama belum berhenti sepenuhnya. Selesaikan itu terlebih dahulu.',
     cancel: 'Batal',
     activate: 'Aktifkan',
@@ -1201,7 +1224,7 @@
     return typeof value === 'number' ? formatNumber(value) : String(value)
   }
 
-  function ScheduleCard({ t, schedule, onChanged }) {
+  function ScheduleCard({ t, schedule, scheduleInfo, pluginActive, mode, onChanged }) {
     const [data, setData] = React.useState(null)
     const [time, setTime] = React.useState('05:00')
     const [loading, setLoading] = React.useState(true)
@@ -1209,6 +1232,7 @@
     const [error, setError] = React.useState(null)
     const [notice, setNotice] = React.useState(null)
     const [dialog, setDialog] = React.useState(null)
+    const [resumeDialog, setResumeDialog] = React.useState(false)
     const alive = React.useRef(true)
     const load = React.useCallback(async () => {
       setLoading(true); setError(null)
@@ -1222,9 +1246,17 @@
       } finally { if (alive.current) setLoading(false) }
     }, [t])
     React.useEffect(() => { alive.current = true; load(); return () => { alive.current = false } }, [load])
-    React.useEffect(() => { if (data?.schedule?.time) setTime(data.schedule.time) }, [data?.schedule?.time])
+    // Status halaman diperbarui setelah resume/mode/aktivasi; muat ulang
+    // jadwal hanya bila identitas atau waktunya berubah agar input tidak terus-menerus di-reset.
+    const scheduleKey = schedule ? `${schedule.id || ''}|${schedule.updatedAt || ''}|${schedule.status || ''}|${schedule.time || ''}` : 'none'
+    React.useEffect(() => { if (data !== null) { load() } }, [scheduleKey])
+    React.useEffect(() => { if (data?.schedule?.time && !dialog) setTime(data.schedule.time) }, [data?.schedule?.time, dialog])
     const current = data?.schedule ?? schedule ?? null
-    const available = data?.available !== false
+    const info = data ?? scheduleInfo ?? null
+    const available = info?.available !== false
+    const defaultTime = info?.defaultTime || '05:00'
+    const pausedInDsh = Boolean(current && current.status !== 'active')
+    const activeSchedule = Boolean(current && current.status === 'active')
     async function review() {
       if (!time || busy) return
       setBusy('plan'); setError(null); setNotice(null)
@@ -1249,20 +1281,45 @@
         setDialog(null); setError(translateError(cause, t))
       } finally { if (alive.current) setBusy(null) }
     }
+    async function resume() {
+      if (busy) return
+      setBusy('resume'); setError(null); setNotice(null)
+      try {
+        await apiRequest('/schedule/resume', { method: 'POST', body: { confirm: true } })
+        setResumeDialog(false)
+        setNotice({ kind: 'success', message: t('scheduleResumed') })
+        await load()
+        onChanged?.()
+      } catch (cause) {
+        setResumeDialog(false); setError(translateError(cause, t))
+      } finally { if (alive.current) setBusy(null) }
+    }
     const busyNow = Boolean(busy)
     const canReview = available && Boolean(time) && !busyNow && (!current || current.time !== time)
+    const statusText = !available ? t('scheduleUnavailablePill')
+      : !current ? t('scheduleMissing')
+        : activeSchedule ? t('scheduleActive') : t('schedulePaused')
+    const statusPill = React.createElement('span', { className: 'jlm-pill' },
+      current ? React.createElement('span', { className: `jlm-dot ${activeSchedule ? 'jlm-dot--active' : 'jlm-dot--paused'}`, 'aria-hidden': 'true' }) : null,
+      statusText)
     return React.createElement('section', { className: 'jlm-card' },
-      React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('scheduleTitle')),
-        current ? React.createElement('span', { className: 'jlm-pill' }, React.createElement('span', { className: `jlm-dot ${current.status === 'active' ? 'jlm-dot--active' : 'jlm-dot--paused'}`, 'aria-hidden': 'true' }), current.status === 'active' ? t('scheduleActive') : t('schedulePaused')) : null),
+      React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('scheduleTitle')), statusPill),
       error ? React.createElement(Alert, { kind: 'error' }, error) : null,
       notice ? React.createElement(Alert, { kind: notice.kind }, notice.message) : null,
       loading && !data ? React.createElement('div', { className: 'jlm-loading', role: 'status' }, React.createElement(Spinner), t('loading')) : null,
-      !available ? React.createElement('p', { className: 'jlm-card-desc' }, data?.reason || t('scheduleUnavailable')) : null,
+      !available ? React.createElement(Alert, { kind: 'warn' }, info?.reason || t('scheduleUnavailable')) : null,
       available ? React.createElement(React.Fragment, null,
-        current ? React.createElement('dl', { className: 'jlm-kv' },
+        data === null ? null : current ? React.createElement('dl', { className: 'jlm-kv' },
           React.createElement('div', null, React.createElement('dt', null, t('scheduleName')), React.createElement('dd', null, current.title)),
-          current.scheduledAtLocal && current.status === 'active' ? React.createElement('div', null, React.createElement('dt', null, t('scheduleNext')), React.createElement('dd', null, formatLocalTime(current.scheduledAtLocal))) : null) : React.createElement('p', { className: 'jlm-card-desc' }, t('scheduleNoTask')),
-        current && current.status !== 'active' ? React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'info' }, t('schedulePausedNote'))) : null,
+          current.time ? React.createElement('div', null, React.createElement('dt', null, t('scheduleWhenLabel')), React.createElement('dd', null, fill(t('scheduleEveryday'), { time: current.time }))) : null,
+          activeSchedule && (current.scheduledAtLocal || current.scheduledAt) ? React.createElement('div', null, React.createElement('dt', null, t('scheduleNext')), React.createElement('dd', null, formatLocalTime(current.scheduledAtLocal || current.scheduledAt))) : null)
+          : React.createElement(Alert, { kind: 'warn', title: t('scheduleMissingTitle') }, fill(t('scheduleMissingDesc'), { time: defaultTime })),
+        current && activeSchedule ? React.createElement('p', { className: 'jlm-hint', style: { marginTop: '12px' } }, t('scheduleRunNote')) : null,
+        !pluginActive ? React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'info' }, t('schedulePluginPausedNote'))) : null,
+        pluginActive && !mode ? React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'warn' }, t('scheduleModeNote'))) : null,
+        current && pausedInDsh ? React.createElement(React.Fragment, null,
+          React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Alert, { kind: 'warn', title: t('schedulePausedTitle') }, t('schedulePausedNote'))),
+          React.createElement('div', { style: { marginTop: '12px' } }, React.createElement(Button, { variant: 'primary', icon: 'play', disabled: busyNow, onClick: () => setResumeDialog(true) }, t('scheduleResumeButton')))) : null,
         React.createElement('div', { className: 'jlm-field', style: { marginTop: '16px' } },
           React.createElement('label', { className: 'jlm-label', htmlFor: 'jlm-schedule-time' }, t('scheduleTimeLabel')),
           React.createElement('p', { className: 'jlm-hint', id: 'jlm-schedule-hint' }, t('scheduleTimeHint')),
@@ -1270,7 +1327,12 @@
             React.createElement('input', { id: 'jlm-schedule-time', name: 'jlm-schedule-time', className: 'jlm-input jlm-input--short', type: 'time', step: 60, value: time, disabled: busyNow, 'aria-describedby': 'jlm-schedule-hint', onChange: event => { setNotice(null); setError(null); setTime(event.target.value) } }),
             React.createElement(Button, { variant: 'primary', icon: current ? 'clock' : 'plus', busy: busy === 'plan', disabled: !canReview, onClick: review }, current ? t('scheduleReview') : t('scheduleCreate'))))) : null,
       dialog ? React.createElement(Modal, { t, title: t('scheduleConfirmTitle'), description: dialog.installed ? t('scheduleConfirmDesc') : t('scheduleConfirmCreate'), onClose: () => { if (!busy) setDialog(null) }, onConfirm: save, confirmLabel: t('scheduleSave'), busy: busy === 'apply', busyLabel: t('scheduleBusy') },
-        dialog.installed ? React.createElement('p', { className: 'jlm-dialog-note' }, fill(t('scheduleConfirmUpdate'), { before: dialog.before?.time || '—', after: dialog.time })) : React.createElement('p', { className: 'jlm-dialog-note' }, `${t('scheduleTimeLabel')}: ${dialog.time} WIB`)) : null)
+        dialog.installed ? React.createElement('p', { className: 'jlm-dialog-note' }, fill(t('scheduleConfirmUpdate'), { before: dialog.before?.time || '—', after: dialog.time })) : React.createElement('p', { className: 'jlm-dialog-note' }, `${t('scheduleTimeLabel')}: ${dialog.time} WIB`)) : null,
+      resumeDialog ? React.createElement(Modal, {
+        t, title: t('scheduleResumeTitle'), description: fill(t('scheduleResumeDesc'), { time: current?.time || defaultTime }),
+        onClose: () => { if (!busy) setResumeDialog(false) }, onConfirm: resume,
+        confirmLabel: t('scheduleResumeConfirm'), busy: busy === 'resume', busyLabel: t('scheduleResuming'),
+      }) : null)
   }
 
   function RunChooser({ t, status, modeBusy, runBusy, onSelectMode, onRun }) {
@@ -1356,6 +1418,7 @@
     const latestDate = latestReport ? (/(\d{4}-\d{2}-\d{2})/.exec(latestReport.name) || [])[1] : null
     const latestFiles = latestDate ? reports.filter(item => item.name.includes(latestDate)) : []
     const schedule = ui?.schedule
+    const scheduleInfo = ui?.scheduleInfo ?? null
     return React.createElement('div', { className: 'jlm-grid', role: 'tabpanel', id: 'jlm-panel-overview', 'aria-labelledby': 'jlm-tab-overview' },
       React.createElement('section', { className: 'jlm-card jlm-card--wide' },
         React.createElement('div', { className: 'jlm-hero' },
@@ -1375,6 +1438,10 @@
             React.createElement('span', null, paused ? t('stopping') : t('activeRunDesc')))) : null),
 
       React.createElement(RunChooser, { t, status, modeBusy, runBusy, onSelectMode, onRun }),
+
+      React.createElement(ScheduleCard, {
+        t, schedule, scheduleInfo, pluginActive: !paused, mode: plugin.runMode?.mode ?? null, onChanged: onScheduleChanged,
+      }),
 
       React.createElement('section', { className: 'jlm-card' },
         React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('todayQuota')), React.createElement('span', { className: 'jlm-report-date' }, engine.quota.date)),
@@ -1405,8 +1472,6 @@
           disabled: Boolean(busy) || Boolean(active) || !legacy.quiescent, onClick: onLogin,
           title: !legacy.quiescent ? t('loginBlocked') : undefined,
         }, busy === 'login' ? t('loginWaiting') : t('loginButton')))),
-
-      React.createElement(ScheduleCard, { t, schedule, onChanged: onScheduleChanged }),
 
       React.createElement('section', { className: 'jlm-card' },
         React.createElement('div', { className: 'jlm-card-head' }, React.createElement('h2', { className: 'jlm-card-title' }, t('reportsTitle')), React.createElement(Glyph, { name: 'file', size: 18 })),
@@ -2191,7 +2256,16 @@
         if (response?.runMode && mounted.current) {
           setStatus(previous => previous ? { ...previous, plugin: { ...previous.plugin, runMode: response.runMode } } : previous)
         }
-        setNotice({ kind: 'success', message: fill(t('modeLockedDone'), { mode: modeLabel(mode, t) }) })
+        const modeText = modeLabel(mode, t)
+        if (response?.scheduleError) {
+          setNotice({ kind: 'warn', message: fill(t('modeLockedScheduleError'), { mode: modeText, reason: response.scheduleError }) })
+        } else if (response?.scheduleCreated) {
+          setNotice({ kind: 'success', message: fill(t('modeLockedWithSchedule'), { mode: modeText, time: response.schedule?.time || '05:00' }) })
+        } else if (response?.schedule && response.schedule.status && response.schedule.status !== 'active') {
+          setNotice({ kind: 'warn', message: fill(t('modeLockedSchedulePaused'), { mode: modeText }) })
+        } else {
+          setNotice({ kind: 'success', message: fill(t('modeLockedDone'), { mode: modeText }) })
+        }
         refreshStatus()
       } catch (error) {
         setActionError({ context: 'mode', message: translateError(error, t, status?.policy?.maxPerDay ?? 5) })
@@ -2241,7 +2315,17 @@
         const result = await apiRequest('/control', { method: 'POST', body: { action, confirm: Boolean(confirm) } })
         setDialog(null)
         setStatus(previous => previous ? { ...previous, plugin: { ...previous.plugin, state: result.state } } : previous)
-        setNotice({ kind: 'success', message: action === 'pause' ? t('pauseDone') : t('resumeDone') })
+        if (action === 'pause') {
+          setNotice({ kind: 'success', message: t('pauseDone') })
+        } else if (result?.scheduleError) {
+          setNotice({ kind: 'warn', message: fill(t('resumeDoneScheduleError'), { reason: result.scheduleError }) })
+        } else if (result?.scheduleCreated) {
+          setNotice({ kind: 'success', message: fill(t('resumeDoneWithSchedule'), { time: result.schedule?.time || '05:00' }) })
+        } else if (result?.schedule && result.schedule.status && result.schedule.status !== 'active') {
+          setNotice({ kind: 'warn', message: t('resumeDoneSchedulePaused') })
+        } else {
+          setNotice({ kind: 'success', message: t('resumeDone') })
+        }
         refreshStatus()
       } catch (error) {
         setDialog(null)

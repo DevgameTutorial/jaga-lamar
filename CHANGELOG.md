@@ -24,9 +24,18 @@ Tab Laporan kini dapat memasukkan lowongan tinjauan ke antrean apply berikutnya.
 
 ### Pengujian
 
-- Suite Node: 35 tes lulus, termasuk kelayakan antrean lintas sesi, tambah/idempotensi/konfirmasi lokasi/aksi massal/pembatalan, berkas rusak dan kunci, route API, serta penanda UI.
-- Suite mesin Python: 72 tes lulus, termasuk prioritas antrean atas pencarian, kuota, penolakan aturan keras dengan data baru, override lokasi, carryover, kedaluwarsa, `failed` menjadi `needs_check`, hasil tanpa mengubah item yang ditambahkan selama run, dan ringkasan harian lintas sesi.
-- Uji nyata: satu lowongan tinjauan yang memenuhi syarat ditambahkan ke antrean dari laporan 28 Desember 2026, lalu run `apply` berbatas satu lamaran memprosesnya lebih dulu. `sentToday` naik dari 2 menjadi 3, antrean kosong, dan riwayat mencatat `sent`.
+- Suite Node: 38 tes lulus, termasuk kelayakan antrean lintas sesi, jadwal harian, validasi API, dan penanda UI.
+- Suite mesin Python: 75 tes lulus, termasuk prioritas antrean, kuota, aturan keras, carryover, kedaluwarsa, fail-closed antrean, dan ringkasan harian lintas sesi.
+- `npm run check` lulus pada versi 1.4.0.
+
+### Diperbaiki setelah rilis (2 Januari 2027)
+
+- **Pembuatan jadwal dari plugin gagal karena format jam DSH.** Layanan jadwal DSH 0.4.0 mewajibkan `daily.time` berformat `HH:mm:ss`, sedangkan plugin mengirim `HH:mm`, sehingga penyimpanan jadwal ditolak. `src/schedule.js` kini mengirim `HH:mm:00` ke layanan DSH dan menormalkan waktu tersimpan ke `HH:mm` untuk tampilan dan input jam.
+- **Jadwal otomatis tidak ada meski plugin aktif.** Bila jadwal JagaLamar belum ada di layanan DSH, tidak ada run terjadwal meski plugin aktif. `ensureSchedule` kini membuat jadwal harian 05:00 WIB bila belum ada dan memperbarui instruksi pada jadwal yang ada. Fungsi ini dipanggil saat plugin diaktifkan (`resume`) atau mode dikunci, lewat tool maupun route HTTP. Jam yang sudah dipilih tidak ditimpa dan jadwal yang sengaja dijeda di DSH tidak diaktifkan diam-diam.
+- **Jadwal dijeda dapat diaktifkan lagi dari Ringkasan.** Route `POST /jagalamar/api/schedule/resume` dan tombol **Aktifkan jadwal** memerlukan tindakan eksplisit pemilik.
+- **Status dan tampilan jadwal lebih jelas.** `jagalamar_status` memuat `schedule`; `GET /jagalamar/api/status` memuat `ui.scheduleInfo`. Kartu **Jadwal otomatis DSH** dipindah tepat di bawah pemilih mode dan menampilkan status Aktif/Dijeda di DSH/Belum ada jadwal, jam harian, waktu berikutnya (diturunkan ke WIB bila katalog hanya membawa `scheduledAt` UTC), peringatan bila jadwal belum ada/dijeda atau plugin dijeda/mode belum dipilih, serta penjelasan bahwa antrean diproses lebih dulu. Saat jadwal dibuat otomatis, pemberitahuan setelah resume/mode menyebutkannya.
+- **Instruksi jadwal diperketat.** `SCHEDULE_PROMPT` meminta agen memanggil `jagalamar_run` satu kali, tidak mengisi limit pada mode apply, berhenti bila kuota efektif nol atau status gagal dibaca, tidak mengulang saat gagal, dan melaporkan sisa antrean yang mungkin belum terproses. Urutan antrean lebih dulu sebelum pemeriksaan lowongan baru ditegaskan.
+- **Antrean gagal dibaca kini menghentikan run (fail-closed).** Sebelumnya galat kunci/format antrean dicatat lalu bot tetap masuk pencarian baru, dan `is_active` menelan galat sehingga item bisa dilewati diam-diam. Sekarang `prepare_queue` dan `is_active` meneruskan galat, bot berhenti sebelum carryover dan kandidat baru, dan berkas antrean tidak dihapus. Item `carryover` tidak lagi dicatat `human_approved: true` karena bukan pilihan eksplisit pengguna.
 
 ### Belum termasuk
 

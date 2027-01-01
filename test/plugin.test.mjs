@@ -6,9 +6,12 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { apply } from '../index.js'
+import { apply, createTools } from '../index.js'
 import { buildUiRoutes, UI_CLIENT_VALUE, UI_ORIGIN_HEADER, UI_API_PREFIX } from '../src/ui-api.js'
-import { applySchedule, ensureSchedulePrompt, getSchedule, planSchedule, SCHEDULE_PROMPT, SCHEDULE_TITLE } from '../src/schedule.js'
+import {
+  applySchedule, ensureSchedule, ensureSchedulePrompt, getSchedule, planSchedule, resumeSchedule,
+  SCHEDULE_DEFAULT_TIME, SCHEDULE_PROMPT, SCHEDULE_TITLE,
+} from '../src/schedule.js'
 import {
   JagaLamarError, SKILL_ID, addQueue, getQueue, setup, control, getStatus, normalizeConfig, readPluginState, readRunLock, readRunMode,
   removeQueue, reports, runAutomation, selectRunMode, settings, verifySite,
@@ -44,6 +47,13 @@ async function expectCode(promise, code) {
   })
 }
 
+const DSH_DAILY_CLOCK = /^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?$/
+function assertDshTiming(timing) {
+  if (timing && timing.kind === 'daily') {
+    assert.match(timing.daily.time, DSH_DAILY_CLOCK, 'layanan DSH mewajibkan daily.time berformat HH:mm:ss')
+  }
+}
+
 test('registers eight unique Host tools and the kebab-case runtime skill', async () => {
   const env = workspace()
   try {
@@ -67,7 +77,7 @@ test('registers eight unique Host tools and the kebab-case runtime skill', async
     assert.match(skills[0].content, /jagalamar_run/)
     assert.match(skills[0].content, /jagalamar_reports/)
     assert.equal(skills[0].invocation.modelInvocable, true)
-    assert.equal(routes.length, 21)
+    assert.equal(routes.length, 22)
     assert.ok(routes.every(route => route.auth === 'required' && route.kind === 'exact'))
     assert.ok(routes.some(route => route.path === `${UI_API_PREFIX}/status`))
     assert.ok(routes.some(route => route.path === `${UI_API_PREFIX}/queue`))
@@ -543,6 +553,36 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     }), 'utf8')
     const openedByDesktop = []
     env.options.openFile = async filePath => { openedByDesktop.push(filePath) }
+    const scheduleState = { task: null, create: [], edit: [] }
+    const fakeSchedule = {
+      async catalog() { return scheduleState.task ? [scheduleState.task] : [] },
+      async create(request) {
+        assertDshTiming(request.timing)
+        scheduleState.create.push(request)
+        scheduleState.task = {
+          id: 'sched-api', kind: request.timing.kind, title: request.title, prompt: request.prompt,
+          time: request.timing.daily.time, timeZone: request.timing.daily.time_zone, status: 'active',
+          scheduledAt: '2026-12-20T22:00:00.000Z', scheduledAtLocal: '2026-12-21T05:00:00+07:00', updatedAt: 'rev-1',
+        }
+        return scheduleState.task
+      },
+      async edit(request) {
+        scheduleState.edit.push(request)
+        if (!scheduleState.task) return { code: 'schedule_not_found' }
+        if (request.expectedUpdatedAt !== undefined && request.expectedUpdatedAt !== scheduleState.task.updatedAt) return { code: 'schedule_conflict' }
+        assertDshTiming(request.patch.timing)
+        const next = { ...scheduleState.task }
+        if (request.patch.prompt) next.prompt = request.patch.prompt
+        if (request.patch.active === true) next.status = 'active'
+        if (request.patch.timing) {
+          next.time = request.patch.timing.daily.time
+          next.timeZone = request.patch.timing.daily.time_zone
+        }
+        next.updatedAt = `rev-${scheduleState.edit.length + 1}`
+        scheduleState.task = next
+        return next
+      },
+    }
     const routes = []
     server = createServer((req, res) => {
       const pathname = new URL(req.url, 'http://test.invalid').pathname
@@ -557,7 +597,7 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     const origin = `http://127.0.0.1:${server.address().port}`
     routes.push(...buildUiRoutes(env.options, {
       origin,
-      readSchedule: async () => ({ id: 's1', title: 'JagaLamar — test schedule', status: 'active', scheduledAtLocal: '2026-12-20T05:00:00+07:00' }),
+      scheduleProvider: () => fakeSchedule,
     }))
     const base = `${origin}${UI_API_PREFIX}`
     const headers = { [UI_ORIGIN_HEADER]: UI_CLIENT_VALUE }
@@ -579,7 +619,9 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     assert.equal(status.data.plugin.version, '1.4.0')
     assert.equal(status.data.plugin.state.paused, true)
     assert.equal(status.data.ui.version, '1.4.0')
-    assert.match(status.data.ui.schedule.title, /test schedule/)
+    assert.equal(status.data.ui.schedule, null)
+    assert.equal(status.data.ui.scheduleInfo.available, true)
+    assert.equal(status.data.ui.scheduleInfo.installed, false)
     assert.equal(status.data.effectiveQuota.maxPerDay, 5)
 
     assert.equal((await getJson('/status', { headers: { [UI_ORIGIN_HEADER]: '' } })).data.error.code, 'CLIENT_HEADER_REQUIRED')
@@ -663,7 +705,19 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     const resumed = await postJson('/control', { action: 'resume', confirm: true })
     assert.equal(resumed.status, 200)
     assert.equal(resumed.data.state.paused, false)
+    assert.equal(resumed.data.scheduleCreated, true)
+    assert.equal(resumed.data.schedule.time, '05:00')
+    assert.equal(resumed.data.schedule.status, 'active')
+    assert.equal(scheduleState.create.length, 1)
+    assert.equal(scheduleState.create[0].target.kind, 'new')
+    assert.equal(scheduleState.create[0].prompt, SCHEDULE_PROMPT)
     assert.equal(readPluginState(env.options).paused, false)
+    const statusAfterResume = await getJson('/status')
+    assert.equal(statusAfterResume.data.ui.scheduleInfo.installed, true)
+    assert.equal(statusAfterResume.data.ui.schedule.status, 'active')
+    assert.equal(statusAfterResume.data.ui.schedule.title, SCHEDULE_TITLE)
+    // Mode juga memastikan jadwal harian tersedia bila sebelumnya belum ada.
+    scheduleState.task = null
     const runWithoutMode = await postJson('/run', { mode: 'preview', confirm: true })
     assert.equal(runWithoutMode.status, 409)
     assert.equal(runWithoutMode.data.error.code, 'MODE_REQUIRED')
@@ -681,7 +735,20 @@ test('Ruang Kendali API enforces owner, client header, origin, confirmation, and
     assert.equal(modeSelected.data.runMode.mode, 'preview')
     assert.equal(modeSelected.data.runMode.locked, true)
     assert.equal(modeSelected.data.schedulePromptUpdated, false)
+    assert.equal(modeSelected.data.scheduleCreated, true)
+    assert.equal(modeSelected.data.schedule.time, '05:00')
+    assert.equal(scheduleState.create.length, 2)
     assert.match(modeSelected.data.runMode.updatedAt, /^\d{4}-\d{2}-\d{2}T/)
+    // Jadwal yang sengaja dijeda di DSH tidak diaktifkan diam-diam; aktifkan lewat aksi eksplisit.
+    scheduleState.task = { ...scheduleState.task, status: 'paused', updatedAt: 'rev-paused' }
+    assert.equal((await postJson('/schedule/resume', {})).data.error.code, 'CONFIRMATION_REQUIRED')
+    assert.equal(scheduleState.task.status, 'paused')
+    const scheduleResumed = await postJson('/schedule/resume', { confirm: true })
+    assert.equal(scheduleResumed.status, 200)
+    assert.equal(scheduleResumed.data.applied, true)
+    assert.equal(scheduleResumed.data.schedule.status, 'active')
+    assert.equal(scheduleState.task.status, 'active')
+    assert.equal((await getJson('/status')).data.ui.schedule.status, 'active')
     const wrongMode = await postJson('/run', { mode: 'dry_run', confirm: true })
     assert.equal(wrongMode.status, 409)
     assert.equal(wrongMode.data.error.code, 'MODE_LOCKED')
@@ -886,6 +953,7 @@ test('jadwal harian fleksibel: validasi jam, perlindungan revisi, dan jadwal bar
     async edit(request) {
       calls.edit.push(request)
       if (request.expectedUpdatedAt !== entry.updatedAt) return { code: 'schedule_conflict' }
+      assertDshTiming(request.patch.timing)
       const next = { ...entry }
       if (request.patch.timing) {
         next.time = request.patch.timing.daily.time
@@ -898,6 +966,7 @@ test('jadwal harian fleksibel: validasi jam, perlindungan revisi, dan jadwal bar
       return entry
     },
     async create(request) {
+      assertDshTiming(request.timing)
       calls.create.push(request)
       entry = { id: 'sched-baru', ...request, time: request.timing.daily.time, timeZone: request.timing.daily.time_zone, status: 'active', scheduledAt: '2026-12-20T22:00:00.000Z', updatedAt: 'rev-1' }
       return entry
@@ -908,6 +977,21 @@ test('jadwal harian fleksibel: validasi jam, perlindungan revisi, dan jadwal bar
     assert.equal(recurring.schedule.kind, 'rrule')
     assert.equal(recurring.schedule.time, '05:00')
     assert.equal(recurring.schedule.timeZone, 'Asia/Jakarta')
+    // Entri daily dari DSH menyimpan HH:mm:ss.SSS; UI dan rencana memakai HH:mm.
+    const normalizedDaily = await getSchedule({ async catalog() { return [{ ...entry, kind: 'daily', time: '05:00:00.000', timeZone: 'Asia/Jakarta' }] } })
+    assert.equal(normalizedDaily.schedule.time, '05:00')
+    assert.equal((await planSchedule({ async catalog() { return [{ ...entry, kind: 'daily', time: '05:00:00.000', timeZone: 'Asia/Jakarta' }] } }, { time: '05:00' })).changed, false)
+    const catalogRrule = await getSchedule({
+      async catalog() {
+        return [{
+          id: 'sched-katalog', kind: 'rrule', title: SCHEDULE_TITLE, prompt: SCHEDULE_PROMPT,
+          rrule: 'DTSTART;TZID=Asia/Jakarta:20270102T050000\nRRULE:FREQ=DAILY',
+          scheduledAt: '2027-01-01T22:00:00.000Z', status: 'active', updatedAt: 'rev-1',
+        }]
+      },
+    })
+    assert.equal(catalogRrule.schedule.time, '05:00')
+    assert.equal(catalogRrule.schedule.scheduledAtLocal, '2027-01-02T05:00:00+07:00', 'waktu berikutnya WIB diturunkan dari scheduledAt')
     const initial = await getSchedule(fake)
     assert.equal(initial.installed, true)
     assert.equal(initial.schedule.time, '05:00')
@@ -927,7 +1011,7 @@ test('jadwal harian fleksibel: validasi jam, perlindungan revisi, dan jadwal bar
     assert.equal(saved.applied, true)
     assert.equal(saved.schedule.time, '19:30')
     assert.equal(calls.edit.length, 1)
-    assert.deepEqual(calls.edit[0].patch.timing, { kind: 'daily', daily: { time: '19:30', time_zone: 'Asia/Jakarta' } })
+    assert.deepEqual(calls.edit[0].patch.timing, { kind: 'daily', daily: { time: '19:30:00', time_zone: 'Asia/Jakarta' } })
     assert.equal(calls.edit[0].expectedUpdatedAt, 'rev-1')
     // Mengatur jadwal tidak menulis state jeda atau mengaktifkan pelamaran.
     assert.equal(existsSync(path.join(stateDir, 'state.json')), false)
@@ -941,7 +1025,7 @@ test('jadwal harian fleksibel: validasi jam, perlindungan revisi, dan jadwal bar
     assert.equal(calls.create.length, 1)
     assert.equal(calls.create[0].title, SCHEDULE_TITLE)
     assert.equal(calls.create[0].timing.kind, 'daily')
-    assert.equal(calls.create[0].timing.daily.time, '06:15')
+    assert.equal(calls.create[0].timing.daily.time, '06:15:00')
     assert.equal(calls.create[0].timing.daily.time_zone, 'Asia/Jakarta')
     assert.equal(calls.create[0].target.kind, 'new')
     assert.match(calls.create[0].prompt, /plugin\.runMode\.mode/)
@@ -957,6 +1041,150 @@ test('jadwal harian fleksibel: validasi jam, perlindungan revisi, dan jadwal bar
     assert.equal(existsSync(path.join(stateDir, 'state.json')), false)
   } finally {
     rmSync(stateDir, { recursive: true, force: true })
+  }
+})
+
+test('aktivasi memastikan jadwal harian DSH ada dan memperbarui instruksi antrean lebih dulu', async () => {
+  const stateDir = mkdtempSync(path.join(os.tmpdir(), 'jagalamar-schedule-ensure-'))
+  const calls = { create: [], edit: [] }
+  let entry = null
+  const fake = {
+    async catalog() { return entry ? [entry] : [] },
+    async create(request) {
+      calls.create.push(request)
+      assertDshTiming(request.timing)
+      entry = {
+        id: 'sched-auto', kind: 'daily', title: request.title, prompt: request.prompt,
+        time: request.timing.daily.time, timeZone: request.timing.daily.time_zone, status: 'active',
+        scheduledAt: '2027-01-01T22:00:00.000Z', scheduledAtLocal: '2027-01-02T05:00:00+07:00', updatedAt: 'rev-1',
+      }
+      return entry
+    },
+    async edit(request) {
+      calls.edit.push(request)
+      if (!entry) return { code: 'schedule_not_found' }
+      if (request.expectedUpdatedAt !== undefined && request.expectedUpdatedAt !== entry.updatedAt) return { code: 'schedule_conflict' }
+      assertDshTiming(request.patch.timing)
+      const next = { ...entry }
+      if (request.patch.prompt) next.prompt = request.patch.prompt
+      if (request.patch.active === true) next.status = 'active'
+      next.updatedAt = `rev-${calls.edit.length + 1}`
+      entry = next
+      return entry
+    },
+  }
+  try {
+    const noProvider = await ensureSchedule(undefined)
+    assert.equal(noProvider.ok, false)
+    assert.equal(noProvider.created, false)
+    assert.equal(SCHEDULE_DEFAULT_TIME, '05:00')
+    assert.match(SCHEDULE_PROMPT, /antrean apply berikutnya lebih dulu sebelum memeriksa lowongan baru/)
+    assert.match(SCHEDULE_PROMPT, /plugin\.runMode\.mode/)
+    assert.match(SCHEDULE_PROMPT, /jagalamar_reports action=summary/)
+    assert.match(SCHEDULE_PROMPT, /jagalamar_run satu kali saja/)
+    assert.match(SCHEDULE_PROMPT, /jangan isi limit/)
+    assert.match(SCHEDULE_PROMPT, /sisa kuota efektif nol/)
+    assert.match(SCHEDULE_PROMPT, /stoppedByPause:true/)
+
+    const first = await ensureSchedule(fake)
+    assert.equal(first.ok, true)
+    assert.equal(first.created, true)
+    assert.equal(first.updated, false)
+    assert.equal(first.schedule.time, '05:00')
+    assert.equal(first.schedule.timeZone, 'Asia/Jakarta')
+    assert.equal(first.schedule.status, 'active')
+    assert.equal(calls.create.length, 1)
+    assert.equal(calls.create[0].target.kind, 'new')
+    assert.equal(calls.create[0].prompt, SCHEDULE_PROMPT)
+    assert.equal(existsSync(path.join(stateDir, 'state.json')), false, 'menyiapkan jadwal tidak mengaktifkan plugin')
+
+    const second = await ensureSchedule(fake)
+    assert.equal(second.ok, true)
+    assert.equal(second.created, false)
+    assert.equal(second.updated, false)
+    assert.equal(calls.create.length, 1)
+
+    // Nama jadwal diganti pemilik: tetap dikenali dari instruksi JagaLamar-nya.
+    entry = { ...entry, title: 'Jadwal milik pengguna', time: '06:30', prompt: 'Jalankan tugas harian JagaLamar. Prompt lama.' }
+    const refreshed = await ensureSchedule(fake)
+    assert.equal(refreshed.ok, true)
+    assert.equal(refreshed.created, false)
+    assert.equal(refreshed.updated, true)
+    assert.equal(refreshed.schedule.time, '06:30', 'jam yang sudah dipilih tidak ditimpa')
+    assert.equal(entry.prompt, SCHEDULE_PROMPT)
+    assert.equal(calls.create.length, 1)
+    assert.equal(calls.edit.length, 1)
+    assert.equal(calls.edit[0].patch.timing, undefined)
+    assert.equal(calls.edit[0].expectedUpdatedAt, 'rev-1')
+
+    // Jadwal yang dijeda di DSH tidak diaktifkan diam-diam oleh ensureSchedule.
+    entry = { ...entry, status: 'paused' }
+    const paused = await ensureSchedule(fake)
+    assert.equal(paused.ok, true)
+    assert.equal(paused.schedule.status, 'paused')
+    await expectCode(resumeSchedule(fake, {}), 'CONFIRMATION_REQUIRED')
+    assert.equal(entry.status, 'paused')
+    const resumed = await resumeSchedule(fake, { confirm: true })
+    assert.equal(resumed.ok, true)
+    assert.equal(resumed.applied, true)
+    assert.equal(resumed.schedule.status, 'active')
+    assert.equal(entry.status, 'active')
+    assert.equal(calls.edit.at(-1).patch.active, true)
+    await expectCode(resumeSchedule({ async catalog() { return [] } }, { confirm: true }), 'SCHEDULE_NOT_FOUND')
+    await expectCode(resumeSchedule({
+      async catalog() { return [{ ...entry, status: 'paused', updatedAt: 'rev-terbaru' }] },
+      async edit() { return { code: 'schedule_conflict' } },
+    }, { confirm: true }), 'SCHEDULE_STALE')
+    assert.equal(existsSync(path.join(stateDir, 'state.json')), false)
+  } finally {
+    rmSync(stateDir, { recursive: true, force: true })
+  }
+})
+
+test('tool kontrol mengaktifkan plugin dan tool status melaporkan jadwal DSH', async () => {
+  const env = workspace()
+  try {
+    let task = null
+    const created = []
+    const fake = {
+      async catalog() { return task ? [task] : [] },
+      async create(request) {
+        assertDshTiming(request.timing)
+        created.push(request)
+        task = {
+          id: 'sched-tool', kind: 'daily', title: request.title, prompt: request.prompt,
+          time: request.timing.daily.time, timeZone: request.timing.daily.time_zone, status: 'active',
+          scheduledAt: '2027-01-01T22:00:00.000Z', scheduledAtLocal: '2027-01-02T05:00:00+07:00', updatedAt: 'rev-1',
+        }
+        return task
+      },
+      async edit() { return { code: 'schedule_conflict' } },
+    }
+    const tools = createTools({ ...env.options, scheduleProvider: () => fake }, { info() {}, warn() {} })
+    const controlTool = tools.find(tool => tool.name === 'jagalamar_control')
+    const statusTool = tools.find(tool => tool.name === 'jagalamar_status')
+    const resumed = await controlTool.execute({ action: 'resume', confirm: true }, {})
+    assert.equal(resumed.ok, true)
+    assert.equal(resumed.state.paused, false)
+    assert.equal(resumed.scheduleCreated, true)
+    assert.equal(resumed.schedule.time, '05:00')
+    assert.equal(resumed.scheduleError, null)
+    assert.equal(created.length, 1)
+    assert.equal(created[0].target.kind, 'new')
+    assert.equal(created[0].prompt, SCHEDULE_PROMPT)
+    const status = await statusTool.execute({}, {})
+    assert.equal(status.ok, true)
+    assert.equal(status.schedule.available, true)
+    assert.equal(status.schedule.installed, true)
+    assert.equal(status.schedule.schedule.time, '05:00')
+    assert.equal(status.schedule.schedule.status, 'active')
+    const modeResult = await controlTool.execute({ action: 'mode', mode: 'preview', confirm: true }, {})
+    assert.equal(modeResult.ok, true)
+    assert.equal(modeResult.scheduleCreated, false)
+    assert.equal(modeResult.schedulePromptUpdated, false)
+    assert.equal(created.length, 1, 'jadwal yang sudah ada tidak dibuat ulang')
+  } finally {
+    cleanup(env)
   }
 })
 
@@ -1541,4 +1769,28 @@ test('UI Laporan memuat banner antrean, aksi per kartu, konfirmasi lokasi, dan t
   }
   // Judul backend untuk bagian review tidak diubah; UI yang memakai "Perlu keputusan".
   assert.equal(source.includes("section.title === 'Perlu keputusan'"), false)
+})
+
+test('UI Ringkasan menampilkan status jadwal DSH, peringatan, dan aksi pemulihan di dekat mode penjalanan', () => {
+  const source = readFileSync(path.join(HERE, '..', 'client.js'), 'utf8')
+  for (const key of [
+    'scheduleMissingTitle', 'scheduleMissingDesc', 'scheduleRunNote', 'scheduleModeNote',
+    'schedulePluginPausedNote', 'schedulePausedTitle', 'scheduleResumeButton', 'scheduleResumeDesc',
+    'scheduleResumeConfirm',
+  ]) {
+    assert.ok(source.includes(`${key}:`) || source.includes(`${key}: `), `kamus UI harus memuat ${key}`)
+  }
+  assert.match(source, /modeLockedWithSchedule:/)
+  assert.match(source, /resumeDoneWithSchedule:/)
+  assert.match(source, /scheduleInfo, pluginActive: !paused, mode: plugin\.runMode\?\.mode/)
+  assert.ok(source.includes("'/schedule/resume'"))
+  assert.ok(source.includes("'/schedule'"), 'jadwal dibaca ulang setelah aktivasi')
+  assert.match(source, /scheduleRunNote: 'Berjalan selama DeepSeek Harness terbuka dan plugin tidak dijeda\. Saat waktunya tiba, antrean apply berikutnya diproses lebih dulu sebelum pencarian lowongan baru\.'/)
+  assert.match(source, /schedulePaused: 'Dijeda di DSH'/)
+  assert.match(source, /scheduleMissing: 'Belum ada jadwal'/)
+  assert.match(source, /scheduleNext: 'Jadwal berikutnya'/, 'label waktu berikutnya tidak boleh menyisakan placeholder {time}')
+  const overview = source.slice(source.indexOf('function OverviewTab'), source.indexOf('function reportBadgeModifier'))
+  const schedulePosition = overview.indexOf('React.createElement(ScheduleCard')
+  const quotaPosition = overview.indexOf("t('todayQuota')")
+  assert.ok(schedulePosition >= 0 && quotaPosition > schedulePosition, 'kartu jadwal harus tampil sebelum kartu kuota')
 })

@@ -14,7 +14,7 @@ import {
   PROFILE_FIELDS, LETTER_PLACEHOLDERS, control, getStatus, normalizeConfig, reports, runAutomation, settings, setup, skillFilePath, verifySite,
 } from './src/core.js'
 import { registerUiRoutes } from './src/ui-api.js'
-import { applySchedule, ensureSchedulePrompt, getSchedule, planSchedule } from './src/schedule.js'
+import { applySchedule, ensureSchedule, getSchedule, planSchedule, SCHEDULE_DEFAULT_TIME } from './src/schedule.js'
 import { createAiService } from './src/ai.js'
 
 export const name = 'jagalamar'
@@ -53,12 +53,16 @@ export function createTools(options, logger) {
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     output: TEXT_OUTPUT,
     timeoutMs: options.statusTimeoutMs + 5000,
-    execute: toolResult(async () => getStatus(options), logger, 'jagalamar_status'),
+    execute: toolResult(async () => {
+      const status = await getStatus(options)
+      const schedule = await getSchedule(options.scheduleProvider)
+      return { ...status, schedule }
+    }, logger, 'jagalamar_status'),
   }
 
   const controlTool = {
     name: 'jagalamar_control',
-    description: 'Mengatur status aktif, jeda, atau mode penjalanan di plugin JagaLamar. action=pause langsung menjeda dan bersifat melindungi. action=resume mengaktifkan kembali untuk proses berikutnya dan WAJIB confirm:true. action=mode mengunci satu mode (preview, dry_run, atau apply) yang langsung aktif untuk jadwal otomatis maupun tombol aksi; WAJIB confirm:true dan tidak dapat diganti saat proses berjalan. Tindakan ini tidak membuka Chrome dan tidak mengirim lamaran.',
+    description: 'Mengatur status aktif, jeda, atau mode penjalanan di plugin JagaLamar. action=pause langsung menjeda dan bersifat melindungi. action=resume mengaktifkan kembali untuk proses berikutnya dan WAJIB confirm:true. action=mode mengunci satu mode (preview, dry_run, atau apply) yang langsung aktif untuk jadwal otomatis maupun tombol aksi; WAJIB confirm:true dan tidak dapat diganti saat proses berjalan. Saat resume atau mode, plugin memastikan jadwal harian DeepSeek Harness ada; bila belum ada, jadwal 05:00 WIB dibuat otomatis dengan instruksi aman yang tetap menghormati status jeda, mode terkunci, dan batas harian. Tindakan ini tidak membuka Chrome dan tidak mengirim lamaran.',
     parameters: {
       type: 'object',
       properties: {
@@ -75,9 +79,15 @@ export function createTools(options, logger) {
     timeoutMs: options.statusTimeoutMs + 5000,
     execute: toolResult(async args => {
       const result = await control(options, args)
-      if (result?.action === 'mode') {
-        const prompt = await ensureSchedulePrompt(options.scheduleProvider)
-        return { ...result, schedulePromptUpdated: prompt?.updated === true }
+      if (result?.action === 'mode' || result?.action === 'resume') {
+        const ensured = await ensureSchedule(options.scheduleProvider)
+        return {
+          ...result,
+          schedule: ensured.schedule ?? null,
+          scheduleCreated: ensured.created === true,
+          schedulePromptUpdated: ensured.updated === true,
+          scheduleError: ensured.ok ? null : (ensured.reason ?? 'Jadwal harian DSH belum siap.'),
+        }
       }
       return result
     }, logger, 'jagalamar_control'),
@@ -179,7 +189,7 @@ export function createTools(options, logger) {
 
   const scheduleTool = {
     name: 'jagalamar_schedule',
-    description: 'Membaca atau mengubah jam jadwal harian JagaLamar melalui layanan jadwal DeepSeek Harness. action=get menampilkan jadwal dan waktu berikutnya. action=plan memeriksa usulan jam HH:MM 24 jam WIB tanpa mengubah jadwal. action=apply dengan confirm:true dan expectedUpdatedAt menyimpan jam baru untuk jadwal harian yang ada, atau membuat jadwal harian bila belum ada. Jadwal memakai mode yang sedang terkunci dan tidak bisa memilih mode sendiri. Mengubah jadwal tidak mengaktifkan pelamaran dan tidak mengirim lamaran. Bila belum ada jadwal, jadwal baru memakai target sesi baru dan instruksi aman yang menghormati status jeda plugin serta mode terkunci.',
+    description: `Membaca atau mengubah jam jadwal harian JagaLamar melalui layanan jadwal DeepSeek Harness. action=get menampilkan jadwal dan waktu berikutnya. action=plan memeriksa usulan jam HH:MM 24 jam WIB tanpa mengubah jadwal. action=apply dengan confirm:true dan expectedUpdatedAt menyimpan jam baru untuk jadwal harian yang ada, atau membuat jadwal harian bila belum ada. Jadwal memakai mode yang sedang terkunci dan tidak bisa memilih mode sendiri. Mengubah jadwal tidak mengaktifkan pelamaran dan tidak mengirim lamaran. Bila belum ada jadwal, jadwal baru memakai target sesi baru dan instruksi aman yang menghormati status jeda plugin serta mode terkunci. Saat plugin diaktifkan atau mode dikunci, jadwal harian ${SCHEDULE_DEFAULT_TIME} WIB dibuat otomatis bila belum ada. Jadwal berjalan hanya selama DeepSeek Harness terbuka; pada mode apply antrean apply berikutnya diproses lebih dulu sebelum pencarian lowongan baru.`,
     parameters: {
       type: 'object',
       properties: {

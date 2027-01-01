@@ -14,7 +14,10 @@ import {
   JagaLamarError, PLUGIN_VERSION, addQueue, control, getQueue, getStatus, removeQueue, reports,
   runAutomation, settings, setup,
 } from './core.js'
-import { applySchedule, ensureSchedulePrompt, getSchedule, planSchedule } from './schedule.js'
+import {
+  applySchedule, ensureSchedule, getSchedule, planSchedule, resumeSchedule,
+  SCHEDULE_DEFAULT_TIME, SCHEDULE_TIMEZONE,
+} from './schedule.js'
 
 export const UI_ORIGIN_HEADER = 'x-jagalamar-client'
 export const UI_CLIENT_VALUE = 'ruang-kendali-v1'
@@ -272,11 +275,22 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider,
   return [
     route('/status', ['GET'], async () => {
       const result = await getStatus(options)
-      let schedule = null
-      if (typeof readSchedule === 'function') {
-        try { schedule = await readSchedule() } catch { schedule = null }
+      let scheduleInfo = null
+      const provider = scheduleProvider ?? options?.scheduleProvider
+      try {
+        if (provider !== undefined) {
+          scheduleInfo = await getSchedule(provider)
+        } else if (typeof readSchedule === 'function') {
+          const schedule = await readSchedule()
+          scheduleInfo = {
+            ok: true, available: true, installed: Boolean(schedule), schedule: schedule ?? null,
+            defaultTime: SCHEDULE_DEFAULT_TIME, timeZone: SCHEDULE_TIMEZONE,
+          }
+        }
+      } catch {
+        scheduleInfo = null
       }
-      return { ...result, ui: { version: PLUGIN_VERSION, schedule } }
+      return { ...result, ui: { version: PLUGIN_VERSION, schedule: scheduleInfo?.schedule ?? null, scheduleInfo } }
     }),
     route('/settings', ['GET'], async () => settings(options, { action: 'get' })),
     route('/settings/plan', ['POST'], async ({ body }) => {
@@ -301,11 +315,21 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider,
         error.uiStatus = 400
         throw error
       }
-      return control(options, {
+      const result = await control(options, {
         action,
         confirm: body.confirm === true,
         reason: typeof body.reason === 'string' ? body.reason.slice(0, 240) : undefined,
       })
+      if (result?.action !== 'resume') return result
+      // Aktivasi berarti sistem harus benar-benar siap berjalan terjadwal.
+      // Pastikan jadwal harian DSH ada tanpa mengubah status jeda plugin.
+      const ensured = await ensureSchedule(scheduleProvider ?? options?.scheduleProvider)
+      return {
+        ...result,
+        schedule: ensured.schedule ?? null,
+        scheduleCreated: ensured.created === true,
+        scheduleError: ensured.ok ? null : (ensured.reason ?? 'Jadwal harian DSH belum siap.'),
+      }
     }),
     route('/login', ['POST'], async ({ body, res }) => {
       if (body.confirm !== true) {
@@ -332,8 +356,14 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider,
         confirm: true,
         expectedUpdatedAt: body.expectedUpdatedAt,
       })
-      const prompt = await ensureSchedulePrompt(scheduleProvider ?? options?.scheduleProvider)
-      return { ...result, schedulePromptUpdated: prompt?.updated === true }
+      const ensured = await ensureSchedule(scheduleProvider ?? options?.scheduleProvider)
+      return {
+        ...result,
+        schedule: ensured.schedule ?? null,
+        schedulePromptUpdated: ensured.updated === true,
+        scheduleCreated: ensured.created === true,
+        scheduleError: ensured.ok ? null : (ensured.reason ?? 'Jadwal harian DSH belum siap.'),
+      }
     }),
     route('/run', ['POST'], async ({ body, res }) => {
       const mode = body.mode
@@ -376,6 +406,10 @@ export function buildUiRoutes(options, { origin, readSchedule, scheduleProvider,
       return applySchedule(scheduleProvider ?? options?.scheduleProvider, {
         time: body.time, confirm: true, expectedUpdatedAt: body.expectedUpdatedAt,
       })
+    }),
+    route('/schedule/resume', ['POST'], async ({ body }) => {
+      if (body.confirm !== true) throw new JagaLamarError('CONFIRMATION_REQUIRED', 'Mengaktifkan kembali jadwal DSH memerlukan konfirmasi eksplisit dari pemilik.')
+      return resumeSchedule(scheduleProvider ?? options?.scheduleProvider, { confirm: true })
     }),
     route('/reports', ['GET'], async ({ url }) => {
       const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 50

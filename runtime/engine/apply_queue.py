@@ -241,10 +241,7 @@ def is_active(job_id: Any) -> bool:
     jid = _text(job_id)
     if not jid:
         return False
-    try:
-        data = read_queue()
-    except QueueError:
-        return False
+    data = read_queue()
     return any(_text(item.get("job_id")) == jid for item in data["items"])
 
 
